@@ -6,9 +6,9 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "pnpm -r --parallel dev",
+    "dev": "pnpm --filter @app/shared build && pnpm -r --parallel dev",
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm --filter @app/shared build && pnpm -r typecheck"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
