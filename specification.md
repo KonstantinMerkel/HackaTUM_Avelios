@@ -28,6 +28,16 @@ Redanteil;
 Empathie-schätzung,
 Zielgrichtetheit,
 Laienverständlichkeit,
-fullfillment-graph => when did you find what (cumalative percent of the session)
+fullfillment-graph => when did you find what (cumalative percent of the session),
+
+## Patient Runner:
+
+patient runner answers the student's questions.
+It sticks to the given dataset of illnesses, emotions, and talkativeness,
+It tracks how long the conversation lasts,
+It tracks speaking time between patient and student,
+It responds within a few seconds,
+
+
 
 
