@@ -1,18 +1,24 @@
-## Idea
-An Anki-like web app for medical students to train real-world patient conversations (history taking / anamnesis) with simulated patients.
+## Problem:
+Medical students must practise with real world simulated-patient actors. However, there are too many students and not enough actors. There is no way to train as much as they want, whenever they want.
 
-## Language
-Everything in English (UI, patients, feedback, code, docs).
+## Language:
+Everything in english
 
-## Patient definition (first draft)
+## Idea:
+An Anki-like Webapp for medical students training simulated real-world patient conversations. 
+
+## Data Sources:
+The best way to achieve realistic simulated patients in our digital webapp is to use actual synthesized/pseudonymised patient medical historys from existing sources, such that digital patient personas can be generated based on real-world patient data.
+
+## Patient-definiton (first draft)
 ```json
 {
-  "personality-traits": [String],
-  "pre-existing-conditions": [String],
-  "sex": "Male" | "Female" | "Diverse",
-  "medication": [String],
-  ...,
-  "problem": String
+"personanlity-traits": [String],
+"vorerkrankungen": [String],
+"sex": "Male"|"Female"|"Diverse",
+"medicamentation": [String],
+...,
+"problem": String,
 }
 ```
 
