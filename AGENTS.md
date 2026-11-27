@@ -4,12 +4,12 @@
 
 ## Project overview
 
-Web app where medical students train conversations with simulated patients. The backend hosts the HTTP API and will host the agent loop and pipelines that import Anamnese data and PDFs; the frontend is a browser app. See [specification.md](./specification.md); everything in the app is in English.
+Colloquium Medicum is a web app where medical students train conversations with simulated patients. The backend hosts the HTTP API and will host the agent loop and pipelines that import Anamnese data and PDFs; the frontend is a browser app. See [specification.md](./specification.md); everything in the app is in English.
 
 ## Repo layout
 
 ```
-hackatum/
+colloquium-medicum/
   package.json          workspace root scripts
   pnpm-workspace.yaml
   tsconfig.base.json    shared strict TS config

@@ -1,5 +1,5 @@
 {
-  "name": "hackatum",
+  "name": "colloquium-medicum",
   "private": true,
   "packageManager": "pnpm@12.22.0",
   "engines": {

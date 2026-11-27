@@ -1,1 +1,1 @@
-# HackaTUM_Avelios
+# Colloquium Medicum
