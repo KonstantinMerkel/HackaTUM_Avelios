@@ -6,5 +6,7 @@ export * from "./feedback.js";
 export * from "./dashboard.js";
 export * from "./profile.js";
 export * from "./case-map.js";
+export * from "./organ-system.js";
 export * from "./patient-set.js";
 export * from "./score.js";
+export * from "./voice.js";

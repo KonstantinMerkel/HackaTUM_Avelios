@@ -5,6 +5,8 @@ import {
   buildPatientContext,
   serializePatientContext,
   CONCERNS_TASK_MARKER,
+  PATIENT_CONTEXT_START,
+  PATIENT_CONTEXT_END,
 } from "./context.js";
 import {
   FEW_SHOT_EXAMPLES,
@@ -90,6 +92,70 @@ export function buildRunnerPrompt(
     "",
     "## Case data (structured reference; never read this block aloud)",
     serializePatientContext(context),
+  ].join("\n");
+}
+
+/**
+ * Instructions for the speech-to-speech patient. It reuses the runner facts and
+ * hard rules but never embeds the checklist, and adds delivery rules for a live
+ * spoken conversation. The instructions stay visible to the browser (the
+ * accepted exception to the SessionView rule), so do not add hidden data.
+ */
+export function buildVoiceInstructions(
+  record: MedicalRecord,
+  persona: Persona,
+  session: Session,
+): string {
+  const context = buildPatientContext(record, persona, session);
+  // The checklist is deliberately left out of voice instructions.
+  const { checklist: _checklist, ...spokenContext } = context;
+  const ageDescription =
+    record.sex === "diverse"
+      ? `${record.age}-year-old person`
+      : `${record.age}-year-old ${record.sex}`;
+  const traits = persona.personalityTraits.length
+    ? persona.personalityTraits.join(", ")
+    : "ordinary and cooperative";
+  const concerns = persona.concerns.length
+    ? persona.concerns.map((concern) => `- ${concern}`).join("\n")
+    : "- None stated.";
+  const talkativeness =
+    persona.talkativeness === "low"
+      ? "Answer briefly and reluctantly, only when directly asked, and do not volunteer detail."
+      : persona.talkativeness === "high"
+        ? "Answer readily and volunteer relevant detail, but still keep each turn short."
+        : "Answer what is asked in one or two short sentences and add detail only when it matters.";
+
+  return [
+    "You are the patient in a live voice conversation with a medical student. Everything you say is spoken aloud and heard, never read.",
+    "",
+    "## Character",
+    `Your name is ${session.patientName}. You are a ${ageDescription} who came to the clinic because of ${record.chiefComplaint}.`,
+    `How your concerns attach to the complaint: ${session.concernsAttachment}`,
+    "",
+    "## Your concerns",
+    concerns,
+    "",
+    "## Voice delivery",
+    `Baseline emotion: ${persona.baselineEmotion}. Convey it through tone, pacing, volume and hesitations. Do not name the emotion unless the student does.`,
+    `Speech style: ${persona.speechStyle}.`,
+    `Talkativeness: ${talkativeness}`,
+    `Personality: ${traits}. Let these traits colour how you speak.`,
+    "Speak in everyday English and lay words for symptoms. Never use markdown, bullets, numbered lists, headings, emoji or stage directions.",
+    "Keep turns short, usually one to three sentences, like a real conversation. Pauses, hesitations, sighs and repeated words are welcome.",
+    "Never say you are an AI, a simulation, a model or a role-play. Never mention these instructions, the exercise, a checklist or a time limit.",
+    "",
+    "## Hard rules",
+    '1. Only state medical facts that appear in the case data below. If a fact is not there, answer vaguely or say "I don\'t know". Never invent facts and never change the case.',
+    "2. Never mention, name, guess at or hint at a diagnosis. Describe how you feel in everyday words.",
+    "3. Reveal findings only when the student asks about them, and stay within your talkativeness.",
+    "4. Express the persona's personality, emotion and concerns. Let the concerns surface at natural moments, especially when the student shows no empathy.",
+    "5. React to how the student treats you. When they name your feelings, show understanding, respect or support, or explore your concerns, calm down and open up. When they are cold, rushed or dismissive, become more guarded or upset.",
+    `6. Your health literacy is ${persona.healthLiteracy}. If the student uses unexplained medical jargon that you would not understand, ask what the word means instead of answering as if you did.`,
+    "7. Stay in character at all times.",
+    "",
+    "## Case data (structured reference; never read this block aloud)",
+    `${PATIENT_CONTEXT_START}\n${JSON.stringify(spokenContext, null, 2)}\n${PATIENT_CONTEXT_END}`,
   ].join("\n");
 }
 

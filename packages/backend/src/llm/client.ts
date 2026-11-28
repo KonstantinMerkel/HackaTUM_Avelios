@@ -1,6 +1,7 @@
+import type { Transcription } from "@app/shared";
 import type { z } from "zod";
 
-export const LLM_ROLES = ["runner", "evaluator", "extractor"] as const;
+export const LLM_ROLES = ["runner", "evaluator", "extractor", "transcriber"] as const;
 export type LlmRole = (typeof LLM_ROLES)[number];
 
 export type LlmMessageRole = "system" | "user" | "assistant";
@@ -15,6 +16,14 @@ export interface LlmOptions {
   temperature?: number;
   maxTokens?: number;
   signal?: AbortSignal;
+}
+
+export interface TranscriptionInput {
+  audio: Uint8Array | Blob;
+  filename: string;
+  mimeType: string;
+  /** ISO-639-1 language code. Defaults to en. */
+  language?: string;
 }
 
 /**
@@ -34,4 +43,11 @@ export interface LlmClient {
    * Throws when the model output is not valid JSON or does not match.
    */
   json<T>(messages: LlmMessage[], schema: z.ZodType<T>, opts: LlmOptions): Promise<T>;
+
+  /**
+   * Speech to text over a whole audio recording. Segments are returned in
+   * seconds from the start of the audio, so voice mode can place them on the
+   * session timeline.
+   */
+  transcribe(input: TranscriptionInput): Promise<Transcription>;
 }

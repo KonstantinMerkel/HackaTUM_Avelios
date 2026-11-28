@@ -7,12 +7,24 @@ import type {
   SessionStatus,
   Utterance,
 } from "@app/shared";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, lt, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { personas, records, sessions, utterances } from "../db/schema.js";
+import { personas, records, sessionDrafts, sessions, utterances } from "../db/schema.js";
 
 type SessionRow = typeof sessions.$inferSelect;
+type DraftRow = typeof sessionDrafts.$inferSelect;
 type UtteranceRow = typeof utterances.$inferSelect;
+
+export interface SessionDraftRecord {
+  id: string;
+  recordId: string;
+  personaId: string;
+  patientName: string;
+  voice: string;
+  concernsAttachment: string;
+  hardLimitMinutes: number;
+  createdAt: number;
+}
 
 export function rowToSession(row: SessionRow): Session {
   return {
@@ -131,4 +143,31 @@ export function setNextSteps(sessionId: string, nextSteps: string): void {
     .set({ nextSteps })
     .where(eq(sessions.id, sessionId))
     .run();
+}
+
+export function findDraftRow(draftId: string): DraftRow | undefined {
+  return db.select().from(sessionDrafts).where(eq(sessionDrafts.id, draftId)).get();
+}
+
+export function insertDraft(draft: SessionDraftRecord): void {
+  db.insert(sessionDrafts)
+    .values({
+      id: draft.id,
+      recordId: draft.recordId,
+      personaId: draft.personaId,
+      patientName: draft.patientName,
+      voice: draft.voice,
+      concernsAttachment: draft.concernsAttachment,
+      hardLimitMinutes: draft.hardLimitMinutes,
+      createdAt: draft.createdAt,
+    })
+    .run();
+}
+
+export function deleteDraft(draftId: string): void {
+  db.delete(sessionDrafts).where(eq(sessionDrafts.id, draftId)).run();
+}
+
+export function deleteDraftsOlderThan(cutoffMs: number): void {
+  db.delete(sessionDrafts).where(lt(sessionDrafts.createdAt, cutoffMs)).run();
 }

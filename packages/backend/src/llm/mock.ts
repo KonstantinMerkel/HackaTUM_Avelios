@@ -1,12 +1,25 @@
+import { TranscriptionSchema, type Transcription } from "@app/shared";
 import { z } from "zod";
-import type { LlmClient, LlmMessage, LlmOptions, LlmRole } from "./client.js";
+import type {
+  LlmClient,
+  LlmMessage,
+  LlmOptions,
+  LlmRole,
+  TranscriptionInput,
+} from "./client.js";
 
 /**
  * A mock handler may return a string (normal completion) or any JSON-safe
- * value (used by `json()`). Handlers are looked up per role at call time, so
- * feature modules can register them without importing the client factory.
+ * value (used by `json()` and `transcribe()`). Handlers are looked up per role
+ * at call time, so feature modules can register them without importing the
+ * client factory. Transcriber handlers receive the audio input as the third
+ * argument and must return a `Transcription`-shaped value.
  */
-export type MockHandler = (messages: LlmMessage[], opts: LlmOptions) => unknown;
+export type MockHandler = (
+  messages: LlmMessage[],
+  opts: LlmOptions,
+  input?: TranscriptionInput,
+) => unknown;
 
 const handlers = new Map<LlmRole, MockHandler>();
 
@@ -38,7 +51,32 @@ const FALLBACK_TEXT: Record<LlmRole, string> = {
   runner: "I am not sure. It started a few days ago and has been getting worse.",
   evaluator: "Mock evaluation: the student asked a structured set of questions.",
   extractor: "Mock extraction: no fields were extracted.",
+  transcriber: "I have had this chest pain since this morning.",
 };
+
+const FALLBACK_TRANSCRIPTION: Transcription = {
+  text: "I have had this chest pain since this morning. It gets worse when I breathe deeply.",
+  segments: [
+    { start: 0.4, end: 3.2, text: "I have had this chest pain since this morning." },
+    { start: 3.6, end: 6.1, text: "It gets worse when I breathe deeply." },
+  ],
+};
+
+/** Turns a plain handler string into a transcription with one timed segment. */
+function transcriptionFromText(text: string): Transcription {
+  const trimmed = text.trim();
+
+  if (!trimmed) {
+    return { text, segments: [] };
+  }
+
+  const wordCount = trimmed.split(/\s+/).length;
+
+  return {
+    text,
+    segments: [{ start: 0, end: Math.max(1, wordCount * 0.4), text: trimmed }],
+  };
+}
 
 async function invoke(
   role: LlmRole,
@@ -304,6 +342,17 @@ class MockLlmClient implements LlmClient {
         { cause: error },
       );
     }
+  }
+
+  async transcribe(input: TranscriptionInput): Promise<Transcription> {
+    const handler = handlers.get("transcriber");
+    const output = handler
+      ? await handler([], { role: "transcriber" }, input)
+      : FALLBACK_TRANSCRIPTION;
+
+    return TranscriptionSchema.parse(
+      typeof output === "string" ? transcriptionFromText(output) : output,
+    );
   }
 }
 

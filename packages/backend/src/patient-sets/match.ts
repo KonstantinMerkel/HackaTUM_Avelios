@@ -1,4 +1,4 @@
-import type { PatientSetFilter } from "@app/shared";
+import { systemsForTopics, type PatientSetFilter } from "@app/shared";
 
 /** The record fields a filter can look at. Deliberately no diagnosis. */
 export interface MatchableRecord {
@@ -17,6 +17,14 @@ function normalise(value: string): string {
  * matches when any of its values applies, and every non-empty facet must match.
  */
 export function matchesFilter(record: MatchableRecord, filter: PatientSetFilter): boolean {
+  if (filter.systems.length > 0) {
+    const wanted = new Set<string>(filter.systems);
+
+    if (!systemsForTopics(record.topics).some((system) => wanted.has(system))) {
+      return false;
+    }
+  }
+
   if (filter.topics.length > 0) {
     const wanted = new Set(filter.topics.map(normalise));
 

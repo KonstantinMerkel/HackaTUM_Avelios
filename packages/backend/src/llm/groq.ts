@@ -1,16 +1,25 @@
+import { TranscriptionSchema, type Transcription } from "@app/shared";
 import { z } from "zod";
-import type { LlmClient, LlmMessage, LlmOptions, LlmRole } from "./client.js";
+import type {
+  LlmClient,
+  LlmMessage,
+  LlmOptions,
+  LlmRole,
+  TranscriptionInput,
+} from "./client.js";
 
 const DEFAULT_MODELS: Record<LlmRole, string> = {
   runner: "openai/gpt-oss-120b",
   evaluator: "openai/gpt-oss-120b",
   extractor: "openai/gpt-oss-20b",
+  transcriber: "whisper-large-v3-turbo",
 };
 
 const MODEL_ENV_VARS: Record<LlmRole, string> = {
   runner: "GROQ_MODEL_RUNNER",
   evaluator: "GROQ_MODEL_EVALUATOR",
   extractor: "GROQ_MODEL_EXTRACTOR",
+  transcriber: "GROQ_MODEL_TRANSCRIBER",
 };
 
 const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
@@ -126,6 +135,99 @@ function stripCodeFence(value: string): string {
   const trimmed = value.trim();
   const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
   return match?.[1] ?? trimmed;
+}
+
+/**
+ * The verbose_json transcription response. Groq adds segment metadata such as
+ * avg_logprob and no_speech_prob; the schema keeps only what the app uses.
+ */
+const TranscriptionResponseSchema = z.object({
+  text: z.string(),
+  duration: z.number().nonnegative().optional(),
+  segments: z
+    .array(
+      z.object({
+        start: z.number(),
+        end: z.number(),
+        text: z.string(),
+      }),
+    )
+    .optional(),
+});
+
+/** Strips MIME parameters such as `;codecs=opus` from the upload type. */
+function baseMimeType(mimeType: string): string {
+  return mimeType.split(";")[0]?.trim() || "application/octet-stream";
+}
+
+/** Appends an extension when a client sends a bare filename. */
+function filenameWithExtension(filename: string, mimeType: string): string {
+  if (/\.[a-z0-9]+$/i.test(filename)) {
+    return filename;
+  }
+
+  const extension =
+    mimeType === "audio/ogg"
+      ? "ogg"
+      : mimeType === "audio/mp4"
+        ? "m4a"
+        : mimeType === "audio/wav"
+          ? "wav"
+          : "webm";
+
+  return `${filename}.${extension}`;
+}
+
+async function transcribeAudio(input: TranscriptionInput): Promise<Transcription> {
+  const apiKey = process.env.GROQ_API_KEY;
+
+  if (!apiKey) {
+    throw new Error("GROQ_API_KEY is not set");
+  }
+
+  const mimeType = baseMimeType(input.mimeType);
+  const audio =
+    input.audio instanceof Blob
+      ? new Blob([input.audio], { type: mimeType })
+      : new Blob([Uint8Array.from(input.audio).buffer], { type: mimeType });
+  const form = new FormData();
+  form.set("file", audio, filenameWithExtension(input.filename, mimeType));
+  form.set("model", modelForRole("transcriber"));
+  form.set("response_format", "verbose_json");
+  form.set("language", input.language ?? "en");
+  form.append("timestamp_granularities[]", "segment");
+
+  const response = await fetch(`${baseUrl()}/audio/transcriptions`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${apiKey}`,
+    },
+    body: form,
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(
+      `Groq transcription failed with ${response.status} ${response.statusText}${detail ? `: ${detail}` : ""}`,
+    );
+  }
+
+  const parsed = TranscriptionResponseSchema.parse(await response.json());
+  const segments = (parsed.segments ?? []).map((segment) => ({
+    start: segment.start,
+    end: segment.end,
+    text: segment.text.trim(),
+  }));
+  const text = parsed.text.trim();
+  const withFallback =
+    segments.length === 0 && text.length > 0
+      ? [{ start: 0, end: parsed.duration ?? 0, text }]
+      : segments;
+
+  return TranscriptionSchema.parse({
+    text: parsed.text,
+    segments: withFallback,
+  });
 }
 
 /** Returns undefined for non-payload lines, null for the [DONE] sentinel. */
@@ -244,6 +346,10 @@ class GroqClient implements LlmClient {
     }
 
     return schema.parse(parsed);
+  }
+
+  async transcribe(input: TranscriptionInput): Promise<Transcription> {
+    return transcribeAudio(input);
   }
 }
 

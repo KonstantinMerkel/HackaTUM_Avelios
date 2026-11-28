@@ -698,49 +698,67 @@ function buildLayComprehensibility(input: MetricInput): {
 }
 
 /**
- * Time effectiveness depends only on how the session ended: actual duration
- * against the hidden expected duration and the hard limit. Checklist coverage
- * is deliberately not part of the score; later it can be weighted in here.
+ * Coverage per normalised time. The reference line reaches 100% checklist
+ * coverage exactly at the expected duration (slope 1 with time measured in
+ * expected durations); the score is the student's slope against it, capped at
+ * 1. Time is floored at the expected duration, so ending early scores the
+ * coverage reached instead of an inflated slope.
  */
+export function timeEffectivenessScore(
+  coverageFraction: number,
+  durationMs: number,
+  expectedDurationMs: number,
+): number {
+  const coverage = Math.min(1, Math.max(0, coverageFraction));
+  const normalisedTime = Math.max(1, durationMs / Math.max(1, expectedDurationMs));
+
+  return clampScore(Math.min(1, coverage / normalisedTime) * 100);
+}
+
 function scoreTimeEffectiveness(input: MetricInput): {
   score: number;
   verdict: TimeEffectivenessVerdict;
+  coveragePercent: number;
 } {
-  let score: number;
-  let verdict: TimeEffectivenessVerdict;
+  const coverage = coverageFromSignals(input.checklist, input.signals);
+  const coveredCount = input.checklist.filter(
+    (entry) => (coverage.get(entry.itemId) ?? null) !== null,
+  ).length;
+  const coverageFraction =
+    input.checklist.length > 0 ? coveredCount / input.checklist.length : 0;
 
-  if (input.endReason === "time_limit") {
-    score = 0;
-    verdict = "time_limit";
-  } else if (input.durationMs <= input.expectedDurationMs) {
-    score = 100;
-    verdict = "within_expected";
-  } else {
-    const span = Math.max(1, input.hardLimitMs - input.expectedDurationMs);
-    score = clampScore((50 * (input.hardLimitMs - input.durationMs)) / span);
-    verdict = "over_expected";
-  }
+  const verdict: TimeEffectivenessVerdict =
+    input.endReason === "time_limit"
+      ? "time_limit"
+      : input.durationMs <= input.expectedDurationMs
+        ? "within_expected"
+        : "over_expected";
+  let score = timeEffectivenessScore(
+    coverageFraction,
+    input.durationMs,
+    input.expectedDurationMs,
+  );
 
-  // Fewer than three substantive turns cannot demonstrate good time use, even
-  // when the session ended quickly.
+  // Fewer than three substantive turns cannot demonstrate good time use.
   if (meaningfulStudentTurns(input.transcript).length < MIN_EVIDENCE_TURNS) {
     score = Math.min(score, 20);
   }
 
-  return { score, verdict };
+  return { score, verdict, coveragePercent: Math.round(coverageFraction * 100) };
 }
 
 function buildTimeEffectiveness(input: MetricInput): {
   metric: MetricResult;
   markers: TranscriptMarker[];
 } {
-  const { score, verdict } = scoreTimeEffectiveness(input);
-  const summary =
+  const { score, verdict, coveragePercent } = scoreTimeEffectiveness(input);
+  const pace =
     verdict === "within_expected"
-      ? "Finished in good time."
+      ? "Finished in good time"
       : verdict === "over_expected"
-        ? "Took longer than expected for this case."
-        : "Reached the time limit.";
+        ? "Took longer than expected for this case"
+        : "Reached the time limit";
+  const summary = `${pace} with ${coveragePercent}% of the checklist covered.`;
 
   return {
     metric: {
@@ -752,6 +770,7 @@ function buildTimeEffectiveness(input: MetricInput): {
         expectedDurationMs: input.expectedDurationMs,
         hardLimitMs: input.hardLimitMs,
         verdict,
+        coveragePercent,
       },
     },
     markers: [],

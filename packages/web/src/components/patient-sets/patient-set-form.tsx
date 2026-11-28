@@ -18,6 +18,7 @@ import { CheckboxGrid, FacetSection, PillPicker, TopicPicker } from "./facet-con
 import { createPatientSet, patientSetFacetsQuery, patientSetPreviewQuery } from "./queries";
 
 const EMPTY_FILTER: PatientSetFilter = {
+  systems: [],
   topics: [],
   complexity: [],
   checklistCategories: [],
@@ -32,7 +33,8 @@ function toggle(values: string[], value: string): string[] {
 /**
  * Builds a patient set from the coarse facets a student may see. The filter is
  * previewed live against the library, so the author knows how many cases a set
- * holds before saving it. There is no diagnosis facet on purpose.
+ * holds before saving it. There is no diagnosis facet on purpose, and the
+ * detailed topics, which can come close to one, sit under advanced options.
  */
 export function PatientSetForm() {
   const queryClient = useQueryClient();
@@ -40,6 +42,7 @@ export function PatientSetForm() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [filter, setFilter] = useState<PatientSetFilter>(EMPTY_FILTER);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const preview = useQuery(patientSetPreviewQuery(filter));
 
   const save = useMutation({
@@ -54,6 +57,7 @@ export function PatientSetForm() {
 
   const trimmedName = name.trim();
   const isEmptyFilter =
+    filter.systems.length === 0 &&
     filter.topics.length === 0 &&
     filter.complexity.length === 0 &&
     filter.checklistCategories.length === 0;
@@ -99,17 +103,20 @@ export function PatientSetForm() {
         ) : facets.data ? (
           <div className="flex flex-col gap-6">
             <FacetSection
-              title="Topics"
-              hint="Cases carrying any topic you pick."
-              testId="facet-topics"
-              selectedCount={filter.topics.length}
-              onClear={() => setFilter((current) => ({ ...current, topics: [] }))}
+              title="Organ systems"
+              hint="Cases involving any system you pick."
+              testId="facet-systems"
+              selectedCount={filter.systems.length}
+              onClear={() => setFilter((current) => ({ ...current, systems: [] }))}
             >
-              <TopicPicker
-                options={facets.data.topics}
-                selected={filter.topics}
+              <CheckboxGrid
+                options={facets.data.systems}
+                selected={filter.systems}
                 onToggle={(value) =>
-                  setFilter((current) => ({ ...current, topics: toggle(current.topics, value) }))
+                  setFilter((current) => ({
+                    ...current,
+                    systems: toggle(current.systems, value) as PatientSetFilter["systems"],
+                  }))
                 }
               />
             </FacetSection>
@@ -154,6 +161,42 @@ export function PatientSetForm() {
                 }
               />
             </FacetSection>
+
+            <details
+              className="group rounded-md border p-3"
+              data-testid="advanced-facets"
+              open={advancedOpen}
+              onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
+            >
+              <summary className="cursor-pointer text-sm font-medium">
+                Advanced options
+                {filter.topics.length > 0 ? (
+                  <Badge variant="secondary" className="ml-2">
+                    {filter.topics.length} topics
+                  </Badge>
+                ) : null}
+              </summary>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Detailed topics can give away the diagnosis.
+              </p>
+              <div className="mt-4">
+                <FacetSection
+                  title="Topics"
+                  hint="Cases carrying any topic you pick."
+                  testId="facet-topics"
+                  selectedCount={filter.topics.length}
+                  onClear={() => setFilter((current) => ({ ...current, topics: [] }))}
+                >
+                  <TopicPicker
+                    options={facets.data.topics}
+                    selected={filter.topics}
+                    onToggle={(value) =>
+                      setFilter((current) => ({ ...current, topics: toggle(current.topics, value) }))
+                    }
+                  />
+                </FacetSection>
+              </div>
+            </details>
           </div>
         ) : null}
 
@@ -175,9 +218,9 @@ export function PatientSetForm() {
                 <li key={index} className="flex flex-wrap items-center gap-2">
                   <span>{sample.chiefComplaint}</span>
                   <Badge variant="outline">{sample.complexity}</Badge>
-                  {sample.topics.map((topic) => (
-                    <Badge key={topic} variant="secondary">
-                      {topic}
+                  {sample.systems.map((system) => (
+                    <Badge key={system} variant="secondary">
+                      {system}
                     </Badge>
                   ))}
                 </li>

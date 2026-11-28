@@ -2,6 +2,8 @@ import {
   EndSessionRequestSchema,
   SendMessageRequestSchema,
   StartSessionRequestSchema,
+  VoiceAudioUploadQuerySchema,
+  type VoiceAudioUploadResult,
 } from "@app/shared";
 import { zValidator } from "@hono/zod-validator";
 import { Hono, type Context } from "hono";
@@ -13,8 +15,13 @@ import {
   getSessionDetail,
   sendStudentMessage,
   startSession,
+  startVoiceCall,
+  submitVoiceAudio,
   toSessionView,
 } from "../session/index.js";
+
+/** Groq's speech-to-text upload limit on the free tier. */
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
 function respondWithSessionError(c: Context, error: unknown) {
   if (error instanceof SessionError) {
@@ -28,8 +35,12 @@ function respondWithSessionError(c: Context, error: unknown) {
 export const sessionRoutes = new Hono()
   .post("/", zValidator("json", StartSessionRequestSchema), async (c) => {
     try {
-      const { mode, patientSetId } = c.req.valid("json");
-      const session = await startSession({ mode, ...(patientSetId ? { patientSetId } : {}) });
+      const { mode, patientSetId, draftId } = c.req.valid("json");
+      const session = await startSession({
+        mode,
+        ...(patientSetId ? { patientSetId } : {}),
+        ...(draftId ? { draftId } : {}),
+      });
       return c.json(toSessionView(session), 201);
     } catch (error) {
       return respondWithSessionError(c, error);
@@ -88,6 +99,54 @@ export const sessionRoutes = new Hono()
         }
       }
     });
+  })
+  .post("/:id/voice/call", async (c) => {
+    // SDP lines must stay CRLF-terminated; trimming drops the final line ending.
+    const sdp = await c.req.text();
+
+    if (!sdp.trim()) {
+      return c.json({ error: "An SDP offer body is required" }, 400);
+    }
+
+    try {
+      const { sdpAnswer } = await startVoiceCall(c.req.param("id"), sdp);
+      return c.body(sdpAnswer, 200, { "content-type": "application/sdp" });
+    } catch (error) {
+      return respondWithSessionError(c, error);
+    }
+  })
+  .post("/:id/voice/audio", async (c) => {
+    const query = VoiceAudioUploadQuerySchema.safeParse({
+      offsetMs: c.req.query("offsetMs"),
+    });
+
+    if (!query.success) {
+      return c.json({ error: "offsetMs must be a non-negative integer" }, 400);
+    }
+
+    const body = await c.req.parseBody().catch(() => undefined);
+    const file = body?.file;
+
+    if (!(file instanceof File)) {
+      return c.json({ error: "A multipart file field named 'file' is required" }, 400);
+    }
+
+    if (file.size > MAX_AUDIO_BYTES) {
+      return c.json({ error: "Audio file exceeds the 25 MB limit" }, 413);
+    }
+
+    try {
+      const result = await submitVoiceAudio(c.req.param("id"), {
+        audio: new Uint8Array(await file.arrayBuffer()),
+        filename: file.name,
+        mimeType: file.type || "application/octet-stream",
+        offsetMs: query.data.offsetMs,
+      });
+
+      return c.json({ ok: true, utterances: result.utterances } satisfies VoiceAudioUploadResult);
+    } catch (error) {
+      return respondWithSessionError(c, error);
+    }
   })
   .post("/:id/end", zValidator("json", EndSessionRequestSchema), (c) => {
     try {

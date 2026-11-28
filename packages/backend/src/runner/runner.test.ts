@@ -1,6 +1,6 @@
 import type { MedicalRecord, Persona, Session } from "@app/shared";
 import { describe, expect, it } from "vitest";
-import { buildRunnerPrompt, runPatientTurn } from "./index.js";
+import { buildRunnerPrompt, buildVoiceInstructions, runPatientTurn } from "./index.js";
 
 const record: MedicalRecord = {
   id: "runner-record",
@@ -94,6 +94,30 @@ describe("buildRunnerPrompt", () => {
   it("never includes the hidden diagnosis", () => {
     expect(prompt).not.toContain(record.diagnosis);
     expect(prompt).not.toMatch(/reveal[^.]{0,40}diagnosis/i);
+  });
+});
+
+describe("buildVoiceInstructions", () => {
+  const prompt = buildVoiceInstructions(record, persona, session);
+
+  it("adds spoken delivery rules derived from the persona", () => {
+    expect(prompt).toContain("## Voice delivery");
+    expect(prompt).toContain("Baseline emotion: worried");
+    expect(prompt).toContain("Speech style: short answers");
+    expect(prompt).toContain("Talkativeness:");
+    expect(prompt).toContain("anxious");
+    expect(prompt).toContain("Never use markdown");
+    expect(prompt).toContain("Keep turns short");
+    expect(prompt).toContain("Never say you are an AI");
+    expect(prompt).toContain("English");
+    expect(prompt).toContain("fear of a heart attack");
+  });
+
+  it("never includes the checklist or the diagnosis", () => {
+    expect(prompt).not.toContain("pain radiates to the left arm");
+    expect(prompt).not.toContain("takes metoprolol daily");
+    expect(prompt).not.toContain(record.diagnosis);
+    expect(prompt).not.toContain('"checklist"');
   });
 });
 

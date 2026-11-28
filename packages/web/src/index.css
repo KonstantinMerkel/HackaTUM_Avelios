@@ -284,6 +284,76 @@ h1, h2, [data-slot="card-title"], [data-slot="dialog-title"] {
   background: var(--secondary);
 }
 
+.mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
+  padding: 0.25rem;
+  background: var(--muted);
+  border-radius: var(--radius);
+}
+
+.voice-stage {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+  width: 100%;
+  max-width: 32rem;
+}
+
+.voice-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 10rem;
+  padding: 0.875rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-control);
+  transition: border-color var(--motion-duration) var(--motion-ease), box-shadow var(--motion-duration) var(--motion-ease);
+}
+
+.voice-indicator[data-speaking="true"] {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  box-shadow: var(--shadow-floating);
+}
+
+.voice-indicator-dot {
+  position: relative;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+}
+
+.voice-indicator[data-speaking="true"] .voice-indicator-dot {
+  background: var(--primary);
+}
+
+.voice-indicator[data-speaking="true"] .voice-indicator-dot::after {
+  content: "";
+  position: absolute;
+  inset: -0.375rem;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  animation: voice-pulse 1.6s ease-out infinite;
+}
+
+@keyframes voice-pulse {
+  from {
+    transform: scale(0.75);
+    opacity: 0.9;
+  }
+
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
 .conversation-panel {
   gap: 0;
   background: var(--card);

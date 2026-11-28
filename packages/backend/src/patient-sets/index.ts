@@ -1,5 +1,7 @@
 import {
   CHECKLIST_CATEGORIES,
+  ORGAN_SYSTEMS,
+  PatientSetFilterSchema,
   PATIENT_SET_BUNDLE_KIND,
   PATIENT_SET_BUNDLE_VERSION,
   type Complexity,
@@ -12,6 +14,7 @@ import {
   type PatientSetFilter,
   type PatientSetPreview,
   type PatientSetWithCount,
+  systemsForTopics,
 } from "@app/shared";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -36,11 +39,15 @@ function selectFilterableRecords() {
     .all();
 }
 
+/**
+ * Stored filters are parsed on read so rows saved before a facet existed get
+ * its default (an empty facet) instead of an undefined field.
+ */
 function toPatientSet(row: typeof patientSets.$inferSelect): PatientSet {
   return {
     id: row.id,
     name: row.name,
-    filter: row.filter,
+    filter: PatientSetFilterSchema.parse(row.filter),
     createdAt: row.createdAt,
     ...(row.description === null ? {} : { description: row.description }),
   };
@@ -51,7 +58,7 @@ export function createPatientSet(input: CreatePatientSetRequest): PatientSet {
     id: randomUUID(),
     name: input.name.trim(),
     description: input.description?.trim() || null,
-    filter: input.filter,
+    filter: PatientSetFilterSchema.parse(input.filter),
   };
 
   db.insert(patientSets).values(row).run();
@@ -100,8 +107,8 @@ export function matchingRecordIds(filter: PatientSetFilter): string[] {
 
 /**
  * What a filter currently selects, for the set editor. Samples carry the chief
- * complaint, topics and complexity only: previewing a set must not spoil the
- * diagnosis the student is meant to work out.
+ * complaint, broad systems and complexity only: previewing a set must not spoil
+ * the diagnosis the student is meant to work out, and detailed topics can.
  */
 export function previewPatientSet(filter: PatientSetFilter): PatientSetPreview {
   const matches = selectFilterableRecords().filter((record) => matchesFilter(record, filter));
@@ -110,7 +117,7 @@ export function previewPatientSet(filter: PatientSetFilter): PatientSetPreview {
     matchCount: matches.length,
     samples: matches.slice(0, PREVIEW_SAMPLE_LIMIT).map((record) => ({
       chiefComplaint: record.chiefComplaint,
-      topics: record.topics,
+      systems: systemsForTopics(record.topics),
       complexity: record.complexity,
     })),
   };
@@ -128,15 +135,21 @@ function countedInOrder(order: readonly string[], counts: Map<string, number>) {
 /**
  * The values a filter can be built from, each with how many records carry it.
  * Topics come from the library itself, since they are free text assigned at
- * import; the other two facets are the fixed domain enums, listed in full so a
+ * import; systems are derived from them through the curated map. Systems and
+ * the other two facets are fixed domain enums, listed in full so a
  * value no record uses is visibly empty rather than missing.
  */
 export function listFacets(): PatientSetFacets {
+  const systemCounts = new Map<string, number>();
   const topicCounts = new Map<string, number>();
   const complexityCounts = new Map<string, number>();
   const categoryCounts = new Map<string, number>();
 
   for (const record of selectFilterableRecords()) {
+    for (const system of systemsForTopics(record.topics)) {
+      increment(systemCounts, system);
+    }
+
     for (const topic of new Set(record.topics.map((entry) => entry.trim()).filter(Boolean))) {
       increment(topicCounts, topic);
     }
@@ -151,6 +164,7 @@ export function listFacets(): PatientSetFacets {
   }
 
   return {
+    systems: countedInOrder(ORGAN_SYSTEMS, systemCounts),
     topics: [...topicCounts.entries()]
       .map(([value, count]) => ({ value, count }))
       .sort((left, right) => left.value.localeCompare(right.value)),
