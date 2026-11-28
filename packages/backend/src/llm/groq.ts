@@ -1,0 +1,228 @@
+import { z } from "zod";
+import type { LlmClient, LlmMessage, LlmOptions, LlmRole } from "./client.js";
+
+const DEFAULT_MODELS: Record<LlmRole, string> = {
+  runner: "openai/gpt-oss-120b",
+  evaluator: "openai/gpt-oss-120b",
+  extractor: "openai/gpt-oss-20b",
+};
+
+const MODEL_ENV_VARS: Record<LlmRole, string> = {
+  runner: "GROQ_MODEL_RUNNER",
+  evaluator: "GROQ_MODEL_EVALUATOR",
+  extractor: "GROQ_MODEL_EXTRACTOR",
+};
+
+const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
+
+function baseUrl(): string {
+  return process.env.GROQ_BASE_URL ?? DEFAULT_BASE_URL;
+}
+
+export function modelForRole(role: LlmRole): string {
+  return process.env[MODEL_ENV_VARS[role]] ?? DEFAULT_MODELS[role];
+}
+
+interface CompletionRequest {
+  model: string;
+  messages: LlmMessage[];
+  temperature?: number;
+  max_tokens?: number;
+  stream?: boolean;
+  response_format?: { type: "json_object" };
+}
+
+const CompletionSchema = z.object({
+  choices: z
+    .array(
+      z.object({
+        message: z.object({
+          content: z.string().nullable(),
+        }),
+      }),
+    )
+    .min(1),
+});
+
+const ChunkSchema = z.object({
+  choices: z
+    .array(
+      z.object({
+        delta: z
+          .object({
+            content: z.string().nullable().optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+});
+
+async function post(body: CompletionRequest, signal?: AbortSignal): Promise<Response> {
+  const apiKey = process.env.GROQ_API_KEY;
+
+  if (!apiKey) {
+    throw new Error("GROQ_API_KEY is not set");
+  }
+
+  const response = await fetch(`${baseUrl()}/chat/completions`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${apiKey}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(
+      `Groq request failed with ${response.status} ${response.statusText}${detail ? `: ${detail}` : ""}`,
+    );
+  }
+
+  return response;
+}
+
+async function complete(
+  messages: LlmMessage[],
+  opts: LlmOptions,
+  json: boolean,
+): Promise<string> {
+  const response = await post(
+    {
+      model: modelForRole(opts.role),
+      messages,
+      temperature: opts.temperature,
+      max_tokens: opts.maxTokens,
+      response_format: json ? { type: "json_object" } : undefined,
+    },
+    opts.signal,
+  );
+
+  const parsed = CompletionSchema.parse(await response.json());
+  const content = parsed.choices[0]?.message.content;
+
+  if (content == null) {
+    throw new Error("Groq returned an empty completion");
+  }
+
+  return content;
+}
+
+/** Removes a Markdown fence that some models add around JSON output. */
+function stripCodeFence(value: string): string {
+  const trimmed = value.trim();
+  const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  return match?.[1] ?? trimmed;
+}
+
+/** Returns undefined for non-payload lines, null for the [DONE] sentinel. */
+function parseSseLine(line: string): string | null | undefined {
+  if (!line.startsWith("data:")) {
+    return undefined;
+  }
+
+  const data = line.slice("data:".length).trim();
+
+  if (!data || data === "[DONE]") {
+    return null;
+  }
+
+  const chunk = ChunkSchema.parse(JSON.parse(data));
+  const token = chunk.choices?.[0]?.delta?.content;
+  return token ?? undefined;
+}
+
+class GroqClient implements LlmClient {
+  async chat(messages: LlmMessage[], opts: LlmOptions): Promise<string> {
+    return complete(messages, opts, false);
+  }
+
+  async *stream(messages: LlmMessage[], opts: LlmOptions): AsyncIterable<string> {
+    const response = await post(
+      {
+        model: modelForRole(opts.role),
+        messages,
+        temperature: opts.temperature,
+        max_tokens: opts.maxTokens,
+        stream: true,
+      },
+      opts.signal,
+    );
+
+    if (!response.body) {
+      throw new Error("Groq returned no response body for a streaming request");
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+
+        if (done) {
+          break;
+        }
+
+        buffer += decoder.decode(value, { stream: true });
+
+        let newline = buffer.indexOf("\n");
+
+        while (newline !== -1) {
+          const line = buffer.slice(0, newline).replace(/\r$/, "");
+          buffer = buffer.slice(newline + 1);
+          const parsed = parseSseLine(line);
+
+          if (parsed === null) {
+            return;
+          }
+
+          if (parsed !== undefined) {
+            yield parsed;
+          }
+
+          newline = buffer.indexOf("\n");
+        }
+      }
+
+      const tail = buffer.trim();
+
+      if (tail) {
+        const parsed = parseSseLine(tail);
+
+        if (typeof parsed === "string") {
+          yield parsed;
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  async json<T>(
+    messages: LlmMessage[],
+    schema: z.ZodType<T>,
+    opts: LlmOptions,
+  ): Promise<T> {
+    const content = await complete(messages, opts, true);
+    let parsed: unknown;
+
+    try {
+      parsed = JSON.parse(stripCodeFence(content));
+    } catch (error) {
+      throw new Error(
+        `Groq returned invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    return schema.parse(parsed);
+  }
+}
+
+export function createGroqClient(): LlmClient {
+  return new GroqClient();
+}

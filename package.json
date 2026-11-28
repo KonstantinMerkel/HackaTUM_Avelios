@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "pnpm --filter @app/shared build && pnpm -r --parallel dev",
     "build": "pnpm -r build",
-    "typecheck": "pnpm --filter @app/shared build && pnpm -r typecheck"
+    "typecheck": "pnpm --filter @app/shared build && pnpm -r typecheck",
+    "test": "pnpm --filter @app/shared build && pnpm -r test"
   },
   "devDependencies": {
     "typescript": "^7.0.2"

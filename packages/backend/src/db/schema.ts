@@ -1,12 +1,108 @@
+import type { ChecklistItem, Complexity, Feedback, SchedulerState, Sex } from "@app/shared";
 import { sql } from "drizzle-orm";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
-export const patients = sqliteTable("patients", {
+const createdAt = integer("created_at")
+  .notNull()
+  .default(sql`(unixepoch() * 1000)`);
+
+export const records = sqliteTable("records", {
   id: text("id").primaryKey(),
-  personalityTraits: text("personality_traits", { mode: "json" }).$type<string[]>().notNull(),
-  preExistingConditions: text("pre_existing_conditions", { mode: "json" }).$type<string[]>().notNull(),
-  sex: text("sex", { enum: ["male", "female", "diverse"] }).notNull(),
+  /** SHA-256 of the normalised content, used for import deduplication. */
+  contentHash: text("content_hash").notNull().unique(),
+  source: text("source").notNull(),
+  age: integer("age").notNull(),
+  sex: text("sex", { enum: ["male", "female", "diverse"] }).$type<Sex>().notNull(),
+  chiefComplaint: text("chief_complaint").notNull(),
+  historyOfPresentIllness: text("history_of_present_illness").notNull(),
+  preExistingConditions: text("pre_existing_conditions", { mode: "json" })
+    .$type<string[]>()
+    .notNull(),
   medication: text("medication", { mode: "json" }).$type<string[]>().notNull(),
-  problem: text("problem").notNull(),
-  createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
+  allergies: text("allergies", { mode: "json" }).$type<string[]>().notNull(),
+  familyHistory: text("family_history", { mode: "json" }).$type<string[]>().notNull(),
+  socialHistory: text("social_history", { mode: "json" }).$type<string[]>().notNull(),
+  diagnosis: text("diagnosis").notNull(),
+  topics: text("topics", { mode: "json" }).$type<string[]>().notNull(),
+  complexity: text("complexity", { enum: ["low", "medium", "high"] }).$type<Complexity>().notNull(),
+  expectedDurationMinutes: integer("expected_duration_minutes").notNull(),
+  briefing: text("briefing").notNull(),
+  checklist: text("checklist", { mode: "json" }).$type<ChecklistItem[]>().notNull(),
+  createdAt,
+});
+
+export const personas = sqliteTable("personas", {
+  id: text("id").primaryKey(),
+  /** SHA-256 of the normalised content, used for import deduplication. */
+  contentHash: text("content_hash").notNull().unique(),
+  personalityTraits: text("personality_traits", { mode: "json" }).$type<string[]>().notNull(),
+  baselineEmotion: text("baseline_emotion").notNull(),
+  talkativeness: text("talkativeness", { enum: ["low", "medium", "high"] }).notNull(),
+  healthLiteracy: text("health_literacy", { enum: ["low", "medium", "high"] }).notNull(),
+  speechStyle: text("speech_style").notNull(),
+  concerns: text("concerns", { mode: "json" }).$type<string[]>().notNull(),
+  createdAt,
+});
+
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    recordId: text("record_id")
+      .notNull()
+      .references(() => records.id),
+    personaId: text("persona_id")
+      .notNull()
+      .references(() => personas.id),
+    patientName: text("patient_name").notNull(),
+    voice: text("voice").notNull(),
+    concernsAttachment: text("concerns_attachment").notNull(),
+    mode: text("mode", { enum: ["text", "voice"] }).notNull(),
+    status: text("status", { enum: ["active", "ended"] }).notNull().default("active"),
+    startedAt: integer("started_at").notNull(),
+    endedAt: integer("ended_at"),
+    hardLimitMinutes: integer("hard_limit_minutes").notNull(),
+    suspectedDiagnosis: text("suspected_diagnosis"),
+    endReason: text("end_reason", { enum: ["student", "time_limit"] }),
+    createdAt,
+  },
+  (table) => [
+    // There is one local student, so a record/persona pair may only be played once.
+    uniqueIndex("sessions_record_persona_unique").on(table.recordId, table.personaId),
+  ],
+);
+
+export const utterances = sqliteTable(
+  "utterances",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id),
+    speaker: text("speaker", { enum: ["student", "patient"] }).notNull(),
+    text: text("text").notNull(),
+    /** Milliseconds relative to sessions.startedAt. */
+    startMs: integer("start_ms").notNull(),
+    endMs: integer("end_ms").notNull(),
+    createdAt,
+  },
+  (table) => [index("utterances_session_id_index").on(table.sessionId)],
+);
+
+export const feedback = sqliteTable("feedback", {
+  sessionId: text("session_id")
+    .primaryKey()
+    .references(() => sessions.id),
+  payload: text("payload", { mode: "json" }).$type<Feedback>().notNull(),
+  createdAt,
+});
+
+export const studentProfile = sqliteTable("student_profile", {
+  /** Always "local" until user accounts exist. */
+  id: text("id").primaryKey(),
+  schedulerState: text("scheduler_state", { mode: "json" }).$type<SchedulerState>().notNull(),
+  createdAt,
+  updatedAt: integer("updated_at")
+    .notNull()
+    .default(sql`(unixepoch() * 1000)`),
 });

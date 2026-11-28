@@ -10,7 +10,7 @@ function RootLayout() {
       <header className="border-b">
         <nav className="mx-auto flex max-w-4xl gap-4 p-4 text-sm">
           <Link to="/" activeProps={{ className: "font-semibold underline" }}>
-            Patients
+            Train
           </Link>
           <Link to="/dashboard" activeProps={{ className: "font-semibold underline" }}>
             Dashboard

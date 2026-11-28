@@ -4,27 +4,46 @@
 
 ## Project overview
 
-Colloquium Medicum is a web app where medical students train conversations with simulated patients. The backend hosts the HTTP API and will host the agent loop and pipelines that import anamnesis data and PDFs; the frontend is a browser app. See [specification.md](./specification.md); everything in the app is in English.
+Colloquium Medicum is a web app where medical students train conversations with simulated patients. The backend hosts the HTTP API, the patient runner, evaluation, import pipelines and spaced-repetition scheduling; the frontend is a browser app. See [specification.md](./specification.md); everything in the app is in English.
+
+Phase 0 (current) implements the foundations: domain schemas, database, LLM client, module contracts and route shells. Text mode only; utterance timestamps are already relative to the session so voice can be added later.
 
 ## Repo layout
 
 ```
 colloquium-medicum/
-  package.json          workspace root scripts
+  package.json          workspace root scripts (dev, build, typecheck, test)
   pnpm-workspace.yaml
   tsconfig.base.json    shared strict TS config
   packages/
     shared/             Zod schemas and domain types, compiled to dist
-      src/patient.ts
-      src/index.ts
+      src/record.ts     MedicalRecord and checklist
+      src/persona.ts    Persona
+      src/import.ts     import request/result/stats DTOs
+      src/session.ts    Session, Utterance, SessionView, SSE events
+      src/feedback.ts   metrics, markers, fulfillment, Feedback
+      src/dashboard.ts  Dashboard aggregates
+      src/profile.ts    StudentProfile and scheduler state
+      src/index.ts      re-exports everything
       dist/             tsc output (gitignored)
     backend/            Hono API, Drizzle + better-sqlite3
-      src/app.ts        routes, exports AppType
+      src/app.ts        mounts routes, exports AppType
       src/index.ts      server entry
-      src/db/schema.ts
-      src/db/client.ts
+      src/db/schema.ts  records, personas, sessions, utterances, feedback, student_profile
+      src/db/client.ts  opens DB, honours DATABASE_URL, runs migrations on import
+      src/llm/          LlmClient interface, Groq adapter, deterministic mock
+      src/import/       importPdf, importRecord, importPersona, pseudonymise
+      src/session/      startSession, sendStudentMessage, endSession, reads/views
+      src/runner/       patient prompt and token stream
+      src/evaluation/   standard checklist and session scoring
+      src/scheduler/    profile state, pair selection, spaced repetition
+      src/dashboard/    long-term aggregates
+      src/routes/       thin Hono sub-apps for import, session, feedback, dashboard
+      src/app.test.ts   smoke test
+      vitest.config.ts  node env, in-memory DB, LLM_MOCK=1
       drizzle.config.ts
-      drizzle/          generated migrations
+      drizzle/          generated migrations, committed
+      .env.example      backend env template
     web/                React browser app
       index.html
       vite.config.ts    router plugin, React, Tailwind, /api proxy
@@ -34,6 +53,7 @@ colloquium-medicum/
       src/routes/       file-based routes
       src/components/ui/    shadcn components
       src/lib/api.ts    typed hc client
+      src/lib/sse.ts    POST SSE consumer for patient replies
       src/index.css
 ```
 
@@ -42,6 +62,8 @@ colloquium-medicum/
 - Backend: Hono, Drizzle ORM with better-sqlite3 (SQLite), Zod validation.
 - Shared: Zod schemas and inferred types in `@app/shared`.
 - Frontend: React, Vite, TanStack Router (file-based), TanStack Query, Tailwind CSS v4, shadcn/ui, Recharts.
+- Tests: Vitest (backend smoke test, per-package `test` scripts).
+- LLM: Groq through the OpenAI-compatible chat completions API, or the deterministic mock.
 
 ## Commands
 
@@ -50,12 +72,16 @@ pnpm install
 pnpm dev              # all packages in parallel
 pnpm build
 pnpm typecheck
+pnpm test             # builds shared, then runs tests in every package
 pnpm --filter @app/backend dev
+pnpm --filter @app/backend test
 pnpm --filter @app/backend db:generate
 pnpm --filter @app/backend db:migrate
 pnpm --filter @app/shared build
 pnpm --filter @app/web dev
 ```
+
+Backend env: copy `packages/backend/.env.example` to `packages/backend/.env`. The dev and start scripts load it with `--env-file-if-exists=.env`.
 
 Add shadcn components from `packages/web`:
 
@@ -63,13 +89,91 @@ Add shadcn components from `packages/web`:
 pnpm dlx shadcn@latest add <component>
 ```
 
+## API
+
+All routes are mounted in `packages/backend/src/app.ts` and typed through `AppType`. Call them through `packages/web/src/lib/api.ts` (hc), except the token stream which uses `packages/web/src/lib/sse.ts`.
+
+- `GET /api/health`
+- `POST /api/import/pdf` (multipart `file`)
+- `POST /api/import/records`
+- `POST /api/import/personas`
+- `GET /api/import/stats`
+- `POST /api/sessions` `{ mode?: "text" | "voice" }`
+- `GET /api/sessions/:id` (SessionView plus utterances)
+- `POST /api/sessions/:id/messages` (SSE `token`, `done`, `error` events)
+- `POST /api/sessions/:id/end` `{ suspectedDiagnosis? }`
+- `GET /api/sessions/:id/feedback`
+- `GET /api/dashboard`
+
+There is no `/api/patients` endpoint; records and personas replace the old patient model.
+
+## Domain conventions
+
+- Shared domain types and schemas live in `@app/shared` as Zod schemas; do not duplicate them in packages or define response shapes in routes.
+- Absolute session timestamps (`startedAt`, `endedAt`, dashboard `startedAt`) are epoch milliseconds. Utterance `startMs`/`endMs` are milliseconds relative to the session start. Feedback `durationMs`/`tMs` follow the same relative convention.
+- A medical record holds all medical facts, the diagnosis and the case checklist. A persona holds only how the patient talks. A session combines one record with one persona; the pair is unique for the single local student.
+- `SessionView` is the only session shape the student may see. It omits diagnosis, checklist and raw record fields; the chief complaint is only revealed through `briefing`.
+- Expectation: the patient runner and evaluator only use `getLlm()`, never Groq directly.
+
+## Module ownership
+
+Each backend module is owned by one feature agent. Keep changes inside your module and expose what routes or other modules need through that module's `index.ts`. Do not edit another module's files; if a contract is missing, add it to `@app/shared` and update this file.
+
+- `src/import`: PDF and dataset import, pseudonymisation, deduplication by `contentHash`, `getImportStats`.
+- `src/session`: session lifecycle, transcript persistence, student-visible views.
+- `src/runner`: patient system prompt and patient token stream.
+- `src/evaluation`: standard checklist, metric scoring, diagnosis comparison, persisted feedback.
+- `src/scheduler`: single local `student_profile`, pair selection and spaced-repetition state.
+- `src/dashboard`: long-term aggregates.
+- `src/routes`: thin HTTP adapters; validate with shared schemas and call module functions.
+- `src/llm`: provider seam and mock registry; owned by the foundation.
+- `src/db`: schema and client; owned by the foundation. Generate migrations, never hand-edit `drizzle/`.
+- `packages/shared`: contracts; owned by the foundation. Add, do not fork, domain shapes.
+
+## Database
+
+- SQLite through `better-sqlite3`; `DATABASE_URL` selects the file path and `:memory:` is supported for tests.
+- `src/db/client.ts` runs Drizzle migrations when imported. `pnpm --filter @app/backend db:migrate` remains available for explicit runs.
+- JSON columns use Drizzle text mode `json`; list and object fields are stored as JSON, not as joined tables.
+- `records.content_hash` and `personas.content_hash` are unique. `sessions` has a unique `(record_id, persona_id)` index.
+- Schema changes: edit `src/db/schema.ts`, run `pnpm --filter @app/backend db:generate`, commit the generated SQL and meta files.
+
+## LLM and environment
+
+All inference goes through `getLlm()` in `src/llm/index.ts`, which returns the Groq client when `GROQ_API_KEY` is set and `LLM_MOCK` is not `1`, and the deterministic mock otherwise. Tests set `LLM_MOCK=1`.
+
+Mock registrations are per role and live in memory:
+
+```ts
+import { registerMockHandler } from "../llm/index.js";
+
+const unregister = registerMockHandler("evaluator", (messages, opts) => {
+  return JSON.stringify({ /* schema-shaped output */ });
+});
+```
+
+Handlers receive the messages and options and may return a string or a JSON-safe value. `json()` parses handler output against the caller's Zod schema. Without a handler, the mock returns role-specific text and synthesises a schema-shaped value for `json()`. `resetMockHandlers(role?)` clears registrations; `resetLlm()` drops the cached client.
+
+Environment variables (see `packages/backend/.env.example`):
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `PORT` | HTTP port | `3000` |
+| `DATABASE_URL` | SQLite path, or `:memory:` | `packages/backend/data/app.db` |
+| `GROQ_API_KEY` | Enables the Groq client | unset (mock) |
+| `GROQ_BASE_URL` | OpenAI-compatible base URL | `https://api.groq.com/openai/v1` |
+| `GROQ_MODEL_RUNNER` | Model for the patient runner | `openai/gpt-oss-120b` |
+| `GROQ_MODEL_EVALUATOR` | Model for evaluation | `openai/gpt-oss-120b` |
+| `GROQ_MODEL_EXTRACTOR` | Model for PDF/data extraction | `openai/gpt-oss-20b` |
+| `LLM_MOCK` | Force the deterministic mock with `1` | unset |
+
 ## Conventions
 
 - pnpm only, never npm or yarn.
 - TypeScript strict mode; do not loosen compiler options.
-- Shared domain types and schemas live in `@app/shared` as Zod schemas; do not duplicate them in packages.
 - Call the API through the typed Hono `hc` client in `packages/web/src/lib/api.ts`. Do not hand-write fetch request or response types.
-- `@app/shared` is compiled to `dist` with tsc and consumed through its package exports. Build it before typechecking dependents: root `dev` and `typecheck` scripts handle this, and `pnpm -r build` is topological. Relative imports inside shared use `.js` extensions.
+- The only exception is the POST SSE stream, consumed with `streamSessionMessage` in `packages/web/src/lib/sse.ts`.
+- `@app/shared` is compiled to `dist` with tsc and consumed through its package exports. Build it before typechecking dependents: root `dev`, `typecheck` and `test` scripts handle this, and `pnpm -r build` is topological. Relative imports inside shared use `.js` extensions.
 - `src/routeTree.gen.ts` is generated by TanStack Router and committed. Never edit it by hand; regenerate with the Vite plugin or `tsr generate`.
 - shadcn/ui components under `src/components/ui/` are generated source. Keep them as-is unless a change is explicitly needed.
 - No emojis, no em dashes.
