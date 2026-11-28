@@ -1,0 +1,21 @@
+export type SessionErrorCode =
+  | "not_found"
+  | "ended"
+  | "time_limit"
+  | "no_pair"
+  | "unavailable";
+
+/**
+ * A session failure with an HTTP status attached, so routes can map it without
+ * inspecting messages.
+ */
+export class SessionError extends Error {
+  constructor(
+    message: string,
+    readonly code: SessionErrorCode,
+    readonly status: 404 | 409 | 500 = 409,
+  ) {
+    super(message);
+    this.name = "SessionError";
+  }
+}

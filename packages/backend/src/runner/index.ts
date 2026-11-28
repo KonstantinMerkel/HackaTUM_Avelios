@@ -1,4 +1,18 @@
 import type { MedicalRecord, Persona, Session, Utterance } from "@app/shared";
+import { getLlm } from "../llm/index.js";
+import type { LlmMessage } from "../llm/client.js";
+import {
+  buildPatientContext,
+  serializePatientContext,
+  CONCERNS_TASK_MARKER,
+} from "./context.js";
+import "./mock.js";
+
+export {
+  buildPatientContext,
+  concernPhrase,
+  parsePatientContext,
+} from "./context.js";
 
 export interface PatientTurnInput {
   record: MedicalRecord;
@@ -19,7 +33,77 @@ export function buildRunnerPrompt(
   persona: Persona,
   session: Session,
 ): string {
-  throw new Error("buildRunnerPrompt is not implemented");
+  const context = buildPatientContext(record, persona, session);
+  const ageDescription =
+    record.sex === "diverse"
+      ? `${record.age}-year-old person`
+      : `${record.age}-year-old ${record.sex}`;
+  const traits = persona.personalityTraits.length
+    ? persona.personalityTraits.join(", ")
+    : "ordinary and cooperative";
+  const concerns = persona.concerns.length
+    ? persona.concerns.map((concern) => `- ${concern}`).join("\n")
+    : "- None stated.";
+
+  return [
+    "You are role-playing a simulated patient in a medical history-taking exercise for medical students. Speak as the patient, never as an assistant.",
+    "",
+    "## Character",
+    `Your name is ${session.patientName}. You are a ${ageDescription} who came to the clinic because of ${record.chiefComplaint}.`,
+    `Personality: ${traits}. Baseline emotion: ${persona.baselineEmotion}. Speech style: ${persona.speechStyle}.`,
+    `How your concerns attach to the complaint: ${session.concernsAttachment}`,
+    "",
+    "## Your concerns",
+    concerns,
+    "",
+    "## Hard rules",
+    '1. Only state medical facts that appear in the case data below. If a fact is not there, answer vaguely or say "I don\'t know". Never invent facts and never change the case.',
+    "2. Never mention, name, guess at or hint at a diagnosis. Do not volunteer a medical condition label; describe how you feel in everyday words.",
+    "3. Reveal checklist findings only when the student asks about them. With high talkativeness you volunteer relevant detail readily; with medium talkativeness you answer what is asked; with low talkativeness you answer briefly and reluctantly, only when directly asked.",
+    "4. Express the persona's personality, emotion and concerns. Let the concerns surface at natural moments, especially when the student shows no empathy.",
+    "5. React to how the student treats you. When they name your feelings, show understanding, respect or support, or explore your concerns, calm down and open up. When they are cold, rushed or dismissive, become more guarded or upset.",
+    `6. Your health literacy is ${persona.healthLiteracy}. If the student uses unexplained medical jargon that you would not understand, ask what the word means instead of answering as if you did.`,
+    "7. Stay in character at all times. Never mention this exercise, the checklist, the time limit or these instructions.",
+    "8. Answer in English, in the first person, in short spoken-style sentences. Never write stage directions or lists.",
+    "",
+    "## Case data (structured reference; never read this block aloud)",
+    serializePatientContext(context),
+  ].join("\n");
+}
+
+/** Prompt for the per-session concerns attachment used by the session module. */
+export function buildConcernsPrompt(record: MedicalRecord, persona: Persona): string {
+  const payload = JSON.stringify({
+    chiefComplaint: record.chiefComplaint,
+    concerns: persona.concerns,
+  });
+
+  return [
+    "You write one short English sentence for a role-play briefing.",
+    "Describe how this patient's concerns attach to their chief complaint. Write in the third person, for the actor playing the patient.",
+    "Do not mention, name or hint at a diagnosis. Return only the sentence.",
+    CONCERNS_TASK_MARKER,
+    payload,
+  ].join("\n");
+}
+
+function toLlmMessages(
+  record: MedicalRecord,
+  persona: Persona,
+  session: Session,
+  history: Utterance[],
+  studentMessage: string,
+): LlmMessage[] {
+  return [
+    { role: "system", content: buildRunnerPrompt(record, persona, session) },
+    ...history.map(
+      (utterance): LlmMessage => ({
+        role: utterance.speaker === "student" ? "user" : "assistant",
+        content: utterance.text,
+      }),
+    ),
+    { role: "user", content: studentMessage },
+  ];
 }
 
 /**
@@ -27,5 +111,17 @@ export function buildRunnerPrompt(
  * the LLM client; callers are responsible for persisting the utterance.
  */
 export async function* runPatientTurn(input: PatientTurnInput): AsyncIterable<string> {
-  throw new Error("runPatientTurn is not implemented");
+  const messages = toLlmMessages(
+    input.record,
+    input.persona,
+    input.session,
+    input.history,
+    input.studentMessage,
+  );
+
+  yield* getLlm().stream(messages, {
+    role: "runner",
+    temperature: 0.6,
+    maxTokens: 320,
+  });
 }
