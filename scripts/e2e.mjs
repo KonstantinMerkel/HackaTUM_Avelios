@@ -611,6 +611,10 @@ async function assertSessionViewIsHidden(apiBase, db, view) {
 
   assert.ok(!serialized.includes('"diagnosis"'), "SessionView has no diagnosis field");
   assert.ok(!serialized.includes('"checklist"'), "SessionView has no checklist field");
+  assert.ok(
+    !serialized.includes('"expectedDurationMinutes"'),
+    "SessionView has no expected duration field",
+  );
 
   const hidden = db
     .prepare(
@@ -824,7 +828,11 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
       const timerBefore = String(
         await evaluate("document.querySelector('[data-testid=timer]').innerText"),
       );
-      assert.match(timerBefore, /expected \d{2}:\d{2} \/ limit \d{2}:\d{2}/, "timer shows the limit");
+      assert.match(
+        timerBefore,
+        /limit \d{2}:\d{2} \/ \d{2}:\d{2} left/,
+        "timer shows the hard limit and remaining time",
+      );
       await sleep(1_200);
       const timerAfter = String(
         await evaluate("document.querySelector('[data-testid=timer]').innerText"),
@@ -886,6 +894,28 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
       "document.querySelectorAll('[data-testid=metric-score]').length >= 4",
       "metric scores",
     );
+    await waitFor(
+      exists("[data-testid=metric-score][data-metric=timeEffectiveness]"),
+      "the time effectiveness metric",
+    );
+    assert.match(
+      String(
+        await evaluate(
+          "document.querySelector('[data-testid=metric-score][data-metric=timeEffectiveness]').innerText",
+        ),
+      ),
+      /Finished in good time|Took longer than expected|Reached the time limit/,
+      "time effectiveness shows a plain-language verdict",
+    );
+    assert.doesNotMatch(
+      String(
+        await evaluate(
+          "document.querySelector('[data-testid=metric-score][data-metric=timeEffectiveness]').innerText",
+        ),
+      ),
+      /expected \d/,
+      "time effectiveness does not show the expected minutes",
+    );
     await waitFor(exists("[data-testid=forgotten-items]"), "forgotten items");
     await waitFor(exists("[data-testid=fulfillment-chart]"), "fulfillment chart");
     await waitFor(exists("[data-testid=diagnosis-comparison]"), "diagnosis comparison");
@@ -895,12 +925,11 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
       /Jev decision model/,
       "the feedback names the Jev evaluator",
     );
-    await waitFor(
-      exists("[data-testid=marker-uncertain]"),
-      "an uncertain transcript marker",
-    );
-
     if (round === 1) {
+      await waitFor(
+        exists("[data-testid=marker-uncertain]"),
+        "an uncertain transcript marker",
+      );
       shot("e2e-04-feedback.png");
     }
 
@@ -922,6 +951,12 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
 
   assert.ok(await present("[data-testid=missed-categories]"), "missed categories");
   assert.ok(await present("[data-testid=weakest-metric]"), "weakest metric");
+  await waitFor(exists("[data-testid=time-effectiveness]"), "the time effectiveness card");
+  assert.match(
+    String(await evaluate("document.querySelector('[data-testid=time-effectiveness]').innerText")),
+    /Time effectiveness/,
+    "the time effectiveness card is rendered",
+  );
   assert.ok(
     Number(await evaluate("document.querySelectorAll('[data-testid=session-list-item]').length")) >= 3,
     "session list has three sessions",
@@ -937,9 +972,9 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
   await waitFor(exists("[data-testid=dashboard-page]"), "the dashboard again");
   await waitFor(exists("[data-testid=session-list-item]"), "the dashboard session list");
 
-  // Deep link from the weakest metric to a transcript moment. Time management
-  // has no transcript markers, so when it is the weakest skill the card shows
-  // an empty state; in that case exercise the same deep link from feedback.
+  // Deep link from the weakest metric to a transcript moment. When the weakest
+  // skill has no markers, the card shows an empty state; in that case exercise
+  // the same deep link from feedback.
   const weakestLink = await evaluate(
     `(() => {
       const link = document.querySelector("[data-testid=weakest-metric] a[href*='u=']");
