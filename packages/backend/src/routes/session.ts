@@ -28,7 +28,8 @@ function respondWithSessionError(c: Context, error: unknown) {
 export const sessionRoutes = new Hono()
   .post("/", zValidator("json", StartSessionRequestSchema), async (c) => {
     try {
-      const session = await startSession({ mode: c.req.valid("json").mode });
+      const { mode, patientSetId } = c.req.valid("json");
+      const session = await startSession({ mode, ...(patientSetId ? { patientSetId } : {}) });
       return c.json(toSessionView(session), 201);
     } catch (error) {
       return respondWithSessionError(c, error);

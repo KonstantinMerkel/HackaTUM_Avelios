@@ -82,7 +82,7 @@ function FeedbackPage() {
         <div className="flex flex-wrap gap-2">
           <Button
             data-testid="next-case"
-            onClick={() => startCase.mutate()}
+            onClick={() => startCase.mutate({})}
             disabled={startCase.isPending}
           >
             {startCase.isPending ? (

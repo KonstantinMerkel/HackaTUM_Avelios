@@ -3,10 +3,11 @@ import {
   ArrowRightIcon,
   ChartLineIcon,
   ClipboardCheckIcon,
+  LayersIcon,
   LoaderCircleIcon,
   MessageSquareIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ALL_PATIENTS, PatientSetPicker } from "@/components/patient-sets/patient-set-picker";
 import { useStartCase } from "@/components/session/use-start-case";
 
 export const Route = createFileRoute("/")({
@@ -24,6 +26,7 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   const startCase = useStartCase();
+  const [patientSetId, setPatientSetId] = useState(ALL_PATIENTS);
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,12 +41,22 @@ function HomePage() {
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
             Every case pairs one medical record with one persona, so no conversation repeats. Read
             the briefing, take the history in text mode, and review your feedback right after.
+            Pick a patient set to narrow what you practise; the next case is still chosen for you.
           </p>
           <div className="flex flex-wrap items-center gap-3">
+            <PatientSetPicker
+              value={patientSetId}
+              onChange={setPatientSetId}
+              disabled={startCase.isPending}
+            />
             <Button
               data-testid="start-case"
               size="lg"
-              onClick={() => startCase.mutate()}
+              onClick={() =>
+                startCase.mutate(
+                  patientSetId === ALL_PATIENTS ? {} : { patientSetId },
+                )
+              }
               disabled={startCase.isPending}
             >
               {startCase.isPending ? (
@@ -52,6 +65,14 @@ function HomePage() {
                 <MessageSquareIcon data-icon="inline-start" />
               )}
               Start next case
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" size="lg" asChild>
+              <Link to="/patient-sets" data-testid="manage-patient-sets">
+                <LayersIcon data-icon="inline-start" />
+                Patient sets
+              </Link>
             </Button>
             <Button variant="outline" size="lg" asChild>
               <Link to="/dashboard">

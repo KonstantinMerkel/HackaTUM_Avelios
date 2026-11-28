@@ -79,6 +79,8 @@ export type SessionDetail = z.infer<typeof SessionDetailSchema>;
 
 export const StartSessionRequestSchema = z.object({
   mode: SessionModeSchema.default("text"),
+  /** Restricts the draw to the records matching this patient set. */
+  patientSetId: z.string().optional(),
 });
 export type StartSessionRequest = z.infer<typeof StartSessionRequestSchema>;
 

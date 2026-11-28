@@ -11,16 +11,21 @@ export type { SelectedPair, SelectionTrace };
 /**
  * Picks the next pair after making sure every record and persona has a current
  * embedding. Embedding failures never block a session: the scalar draw runs
- * on whatever vectors exist.
+ * on whatever vectors exist. `allowedRecordIds` narrows the candidate records,
+ * which is how a patient set scopes the draw; the caller resolves the set,
+ * because the scheduler knows nothing about patient sets.
  */
-export async function selectNextPair(profile: StudentProfile = getStudentProfile()): Promise<SelectedPair> {
+export async function selectNextPair(
+  profile: StudentProfile = getStudentProfile(),
+  allowedRecordIds?: ReadonlySet<string>,
+): Promise<SelectedPair> {
   try {
     await syncEmbeddings();
   } catch (error) {
     console.error("[scheduler] embedding sync failed", error);
   }
 
-  return selectPair(profile);
+  return selectPair(profile, Math.random, allowedRecordIds);
 }
 
 export interface SchedulerPatternSummary {

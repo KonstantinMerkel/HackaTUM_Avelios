@@ -7,7 +7,9 @@ import type {
   Utterance,
 } from "@app/shared";
 import { evaluateSession } from "../evaluation/index.js";
+import { getPatientSet, matchingRecordIds } from "../patient-sets/index.js";
 import {
+  getStudentProfile,
   selectNextPair,
   updateProfileAfterFeedback,
   type SelectedPair,
@@ -30,6 +32,8 @@ import { runPatientTurn } from "../runner/index.js";
 
 export interface StartSessionInput {
   mode: SessionMode;
+  /** Scopes the draw to one patient set. Absent means the whole library. */
+  patientSetId?: string;
 }
 
 const MINUTE_MS = 60_000;
@@ -48,11 +52,41 @@ function noPairError(): SessionError {
 }
 
 /**
- * Asks the scheduler for an unused record/persona pair. The scheduler never
- * repeats a pair, because the conversation would repeat.
+ * Turns a patient set id into the records the scheduler may draw from. A set
+ * that matches nothing fails here rather than inside the scheduler, so the
+ * message can name the set.
  */
-function resolvePair(): Promise<SelectedPair> {
-  return selectNextPair();
+function resolveAllowedRecordIds(patientSetId?: string): Set<string> | undefined {
+  if (patientSetId === undefined) {
+    return undefined;
+  }
+
+  const set = getPatientSet(patientSetId);
+
+  if (set === undefined) {
+    throw new SessionError("Patient set not found", "not_found", 404);
+  }
+
+  const ids = matchingRecordIds(set.filter);
+
+  if (ids.length === 0) {
+    throw new SessionError(
+      `The patient set "${set.name}" matches no records. Widen the set or pick another one.`,
+      "no_pair",
+      409,
+    );
+  }
+
+  return new Set(ids);
+}
+
+/**
+ * Asks the scheduler for an unused record/persona pair, optionally restricted
+ * to a patient set. The scheduler never repeats a pair, because the
+ * conversation would repeat.
+ */
+function resolvePair(patientSetId?: string): Promise<SelectedPair> {
+  return selectNextPair(getStudentProfile(), resolveAllowedRecordIds(patientSetId));
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -107,7 +141,7 @@ async function createSession(
  */
 export async function startSession(input: StartSessionInput = { mode: "text" }): Promise<Session> {
   const sessionId = crypto.randomUUID();
-  const pair = await resolvePair();
+  const pair = await resolvePair(input.patientSetId);
 
   try {
     return await createSession(sessionId, pair, input.mode);
@@ -117,7 +151,7 @@ export async function startSession(input: StartSessionInput = { mode: "text" }):
     }
   }
 
-  const retryPair = await resolvePair();
+  const retryPair = await resolvePair(input.patientSetId);
 
   return createSession(sessionId, retryPair, input.mode);
 }

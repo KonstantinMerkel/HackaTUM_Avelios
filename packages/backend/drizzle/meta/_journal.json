@@ -29,6 +29,13 @@
       "when": 1795864994867,
       "tag": "0003_white_vampiro",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795871674045,
+      "tag": "0004_sparkling_outlaw_kid",
+      "breakpoints": true
     }
   ]
 }

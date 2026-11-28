@@ -266,6 +266,49 @@ describe("getStudentProfile", () => {
 });
 
 describe("selectPair", () => {
+  it("draws only from the allowed records when the pool is scoped", () => {
+    seedRecord("record-1", { topics: ["cardiology"] });
+    seedRecord("record-2", { topics: ["pulmonology"] });
+    seedRecord("record-3", { topics: ["neurology"] });
+    seedPersona("persona-1");
+    seedPersona("persona-2");
+
+    const allowed = new Set(["record-2", "record-3"]);
+
+    for (let index = 0; index < 4; index += 1) {
+      const pair = selectPair(getStudentProfile(), Math.random, allowed);
+
+      expect(allowed.has(pair.recordId)).toBe(true);
+      addSession(`session-${index}`, pair.recordId, pair.personaId);
+    }
+
+    // The scoped pool is exhausted while record-1 is still unplayed.
+    const error = (() => {
+      try {
+        selectPair(getStudentProfile(), Math.random, allowed);
+        return null;
+      } catch (caught) {
+        return caught;
+      }
+    })();
+
+    expect(error).toBeInstanceOf(SessionError);
+    expect((error as SessionError).code).toBe("no_pair");
+    expect((error as SessionError).message).toContain("patient set");
+
+    // Unscoped selection still has record-1 available.
+    expect(selectPair(getStudentProfile()).recordId).toBe("record-1");
+  });
+
+  it("throws the scoped no-pair error when the allowlist matches no record", () => {
+    seedRecord("record-1", { topics: ["cardiology"] });
+    seedPersona("persona-1");
+
+    expect(() => selectPair(getStudentProfile(), Math.random, new Set(["missing"]))).toThrow(
+      SessionError,
+    );
+  });
+
   it("never repeats a pair and throws the no-pair error when exhausted", () => {
     seedRecord("record-1", { topics: ["cardiology"] });
     seedRecord("record-2", { topics: ["pulmonology"] });

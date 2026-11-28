@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as PatientSetsRouteImport } from './routes/patient-sets'
 import { Route as SessionSessionIdRouteImport } from './routes/session.$sessionId'
 import { Route as SessionSessionIdIndexRouteImport } from './routes/session.$sessionId.index'
 import { Route as SessionSessionIdFeedbackRouteImport } from './routes/session.$sessionId.feedback'
@@ -23,6 +24,11 @@ const IndexRoute = IndexRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PatientSetsRoute = PatientSetsRouteImport.update({
+  id: '/patient-sets',
+  path: '/patient-sets',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SessionSessionIdRoute = SessionSessionIdRouteImport.update({
@@ -45,6 +51,7 @@ const SessionSessionIdFeedbackRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
+  '/patient-sets': typeof PatientSetsRoute
   '/session/$sessionId': typeof SessionSessionIdRouteWithChildren
   '/session/$sessionId/feedback': typeof SessionSessionIdFeedbackRoute
   '/session/$sessionId/': typeof SessionSessionIdIndexRoute
@@ -52,6 +59,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
+  '/patient-sets': typeof PatientSetsRoute
   '/session/$sessionId/feedback': typeof SessionSessionIdFeedbackRoute
   '/session/$sessionId': typeof SessionSessionIdIndexRoute
 }
@@ -59,6 +67,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
+  '/patient-sets': typeof PatientSetsRoute
   '/session/$sessionId': typeof SessionSessionIdRouteWithChildren
   '/session/$sessionId/feedback': typeof SessionSessionIdFeedbackRoute
   '/session/$sessionId/': typeof SessionSessionIdIndexRoute
@@ -68,16 +77,22 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/dashboard'
+    | '/patient-sets'
     | '/session/$sessionId'
     | '/session/$sessionId/feedback'
     | '/session/$sessionId/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/dashboard' | '/session/$sessionId/feedback' | '/session/$sessionId'
+    | '/'
+    | '/dashboard'
+    | '/patient-sets'
+    | '/session/$sessionId/feedback'
+    | '/session/$sessionId'
   id:
     | '__root__'
     | '/'
     | '/dashboard'
+    | '/patient-sets'
     | '/session/$sessionId'
     | '/session/$sessionId/feedback'
     | '/session/$sessionId/'
@@ -86,6 +101,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DashboardRoute: typeof DashboardRoute
+  PatientSetsRoute: typeof PatientSetsRoute
   SessionSessionIdRoute: typeof SessionSessionIdRouteWithChildren
 }
 
@@ -103,6 +119,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/patient-sets': {
+      id: '/patient-sets'
+      path: '/patient-sets'
+      fullPath: '/patient-sets'
+      preLoaderRoute: typeof PatientSetsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/session/$sessionId': {
@@ -145,6 +168,7 @@ const SessionSessionIdRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DashboardRoute: DashboardRoute,
+  PatientSetsRoute: PatientSetsRoute,
   SessionSessionIdRoute: SessionSessionIdRouteWithChildren,
 }
 export const routeTree = rootRouteImport

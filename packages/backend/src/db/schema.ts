@@ -1,4 +1,11 @@
-import type { ChecklistItem, Complexity, Feedback, SchedulerState, Sex } from "@app/shared";
+import type {
+  ChecklistItem,
+  Complexity,
+  Feedback,
+  PatientSetFilter,
+  SchedulerState,
+  Sex,
+} from "@app/shared";
 import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
@@ -108,6 +115,19 @@ export const studentProfile = sqliteTable("student_profile", {
   updatedAt: integer("updated_at")
     .notNull()
     .default(sql`(unixepoch() * 1000)`),
+});
+
+/**
+ * Named, saved case filters. A set stores only the filter, never a frozen list
+ * of record ids, so imported records join matching sets automatically. Sets have
+ * no owner: there are no accounts, and every set is usable by anyone.
+ */
+export const patientSets = sqliteTable("patient_sets", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  filter: text("filter", { mode: "json" }).$type<PatientSetFilter>().notNull(),
+  createdAt,
 });
 
 /**

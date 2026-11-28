@@ -169,9 +169,11 @@ function pickWeighted<T>(items: T[], weightOf: (item: T) => number, rng: () => n
   return last;
 }
 
-function noPairError(): SessionError {
+function noPairError(scoped: boolean): SessionError {
   return new SessionError(
-    "No unused record and persona pair is available. Import more records or personas to continue.",
+    scoped
+      ? "No unused record and persona pair is left in this patient set. Widen the set or pick another one."
+      : "No unused record and persona pair is available. Import more records or personas to continue.",
     "no_pair",
     409,
   );
@@ -187,12 +189,18 @@ function noPairError(): SessionError {
  * different it is from recent personas. Pairs already played are never
  * repeated, and the weighted draw keeps the selection varied. Without stored
  * embeddings the latent factor is 1, which is the plain scalar draw.
+ *
+ * `allowedRecordIds` restricts the candidate records, which is how a patient
+ * set scopes the draw. Scoping only narrows the pool: weighting, clustering and
+ * the no-repeat rule work the same way inside it.
  */
 export function selectPair(
   profile: StudentProfile,
   rng: () => number = Math.random,
+  allowedRecordIds?: ReadonlySet<string>,
 ): SelectedPair {
-  const recordRows = db
+  const scoped = allowedRecordIds !== undefined;
+  const allRecordRows = db
     .select({
       id: records.id,
       topics: records.topics,
@@ -201,6 +209,9 @@ export function selectPair(
     })
     .from(records)
     .all();
+  const recordRows = scoped
+    ? allRecordRows.filter((record) => allowedRecordIds.has(record.id))
+    : allRecordRows;
   const personaRows = db
     .select({
       id: personas.id,
@@ -215,7 +226,7 @@ export function selectPair(
     .all();
 
   if (recordRows.length === 0 || personaRows.length === 0) {
-    throw noPairError();
+    throw noPairError(scoped);
   }
 
   const used = listUsedPairKeys();
@@ -232,7 +243,7 @@ export function selectPair(
   }
 
   if (groups.length === 0) {
-    throw noPairError();
+    throw noPairError(scoped);
   }
 
   const recordVectors = loadVectors("record").vectors;

@@ -26,8 +26,18 @@ async function readErrorMessage(response: ErrorResponse): Promise<string> {
   return `Request failed (${response.status})`;
 }
 
-export async function startSession(): Promise<SessionView> {
-  const response = await api.api.sessions.$post({ json: { mode: "text" } });
+export interface StartSessionOptions {
+  /** Scopes the draw to one patient set. Absent means the whole library. */
+  patientSetId?: string;
+}
+
+export async function startSession(options: StartSessionOptions = {}): Promise<SessionView> {
+  const response = await api.api.sessions.$post({
+    json: {
+      mode: "text",
+      ...(options.patientSetId ? { patientSetId: options.patientSetId } : {}),
+    },
+  });
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response));

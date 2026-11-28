@@ -2,11 +2,13 @@ import { Hono } from "hono";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { feedbackRoutes } from "./routes/feedback.js";
 import { importRoutes } from "./routes/import.js";
+import { patientSetRoutes } from "./routes/patient-sets.js";
 import { sessionRoutes } from "./routes/session.js";
 
 const app = new Hono()
   .get("/api/health", (c) => c.json({ ok: true }))
   .route("/api/import", importRoutes)
+  .route("/api/patient-sets", patientSetRoutes)
   .route("/api/sessions", sessionRoutes)
   .route("/api/sessions", feedbackRoutes)
   .route("/api/dashboard", dashboardRoutes);
