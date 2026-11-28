@@ -219,6 +219,7 @@ function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: Tran
 
   const addressed = opportunities.filter((opportunity) => opportunity.addressed).length;
   const enoughEvidence = studentTurns.length >= MIN_EVIDENCE_TURNS;
+  const unrelatedFlags = conduct.filter((flag) => flag.kind !== "rude");
   const markers: TranscriptMarker[] = [];
   let score: number;
   let summary: string;
@@ -239,11 +240,14 @@ function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: Tran
     summary = `You responded to ${addressed} of ${opportunities.length} emotional moment(s).`;
   }
 
-  score = clampScore(score - rudeFlags.length * 20);
+  score = clampScore(score - rudeFlags.length * 20 - unrelatedFlags.length * 10);
 
   if (rudeFlags.length > 0) {
     score = Math.min(score, 60);
     summary += ` ${rudeFlags.length} rude or dismissive turn(s) were penalised.`;
+  } else if (unrelatedFlags.length > 0) {
+    score = Math.min(score, 70);
+    summary += ` ${unrelatedFlags.length} unrelated or unintelligible turn(s) were penalised.`;
   }
 
   if (!enoughEvidence && !input.empathy.failed) {
