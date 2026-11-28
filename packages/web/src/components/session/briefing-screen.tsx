@@ -22,7 +22,9 @@ export function BriefingScreen({ session, onBegin }: BriefingScreenProps) {
     <Card data-testid="briefing" className="mx-auto w-full max-w-2xl">
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">Text consultation</Badge>
+          <Badge variant="outline">
+            {session.mode === "voice" ? "Voice consultation" : "Text consultation"}
+          </Badge>
           <Badge variant="secondary">{session.age} years</Badge>
           <Badge variant="secondary">{sexLabel(session.sex)}</Badge>
         </div>

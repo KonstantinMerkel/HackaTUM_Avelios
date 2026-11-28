@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRightIcon, CircleAlertIcon, LoaderCircleIcon, RotateCcwIcon } from "lucide-react";
@@ -16,6 +17,7 @@ import { FeedbackView } from "@/components/feedback";
 import { feedbackQuery, sessionDetailQuery } from "@/components/session/queries";
 import { formatDateTime, sexLabel } from "@/components/session/time";
 import { useStartCase } from "@/components/session/use-start-case";
+import { clearVoiceUploadNotice, getVoiceUploadNotice } from "@/lib/voice-notice";
 
 export const Route = createFileRoute("/session/$sessionId/feedback")({
   validateSearch: (search: Record<string, unknown>): { u?: string } => ({
@@ -30,6 +32,7 @@ function FeedbackPage() {
   const detailQuery = useQuery(sessionDetailQuery(sessionId));
   const feedback = useQuery(feedbackQuery(sessionId));
   const startCase = useStartCase();
+  const [uploadNotice, setUploadNotice] = useState(() => getVoiceUploadNotice(sessionId));
 
   if (detailQuery.isError) {
     return (
@@ -98,6 +101,25 @@ function FeedbackPage() {
         </div>
       </header>
 
+      {uploadNotice ? (
+        <Alert data-testid="voice-upload-notice">
+          <CircleAlertIcon />
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            <span>{uploadNotice}</span>
+            <button
+              type="button"
+              className="font-medium underline underline-offset-4"
+              onClick={() => {
+                clearVoiceUploadNotice(sessionId);
+                setUploadNotice(null);
+              }}
+            >
+              Dismiss
+            </button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       {startCase.isError ? (
         <Alert variant="destructive">
           <CircleAlertIcon />
@@ -121,6 +143,8 @@ function FeedbackPage() {
           utterances={utterances}
           highlightUtteranceId={u}
         />
+      ) : feedback.data === null ? (
+        <FeedbackPreparing />
       ) : (
         <FeedbackSkeleton />
       )}
@@ -183,6 +207,29 @@ function FeedbackPending({
               Back to conversation
             </Link>
           </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function FeedbackPreparing() {
+  return (
+    <Card data-testid="feedback-pending">
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <LoaderCircleIcon className="size-4 animate-spin text-muted-foreground" aria-hidden />
+          <CardTitle>Preparing your transcript and feedback</CardTitle>
+        </div>
+        <CardDescription>
+          The recording of your conversation is being transcribed and scored. This page refreshes
+          automatically, usually within a minute.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+          <p>Your student turns come from the call recording; patient turns come from the call itself.</p>
+          <p>You can leave this page open. It will show the feedback as soon as it is ready.</p>
         </div>
       </CardContent>
     </Card>

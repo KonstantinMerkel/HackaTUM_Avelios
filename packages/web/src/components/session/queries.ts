@@ -1,5 +1,5 @@
-import { FeedbackSchema, SessionDetailSchema, SessionViewSchema } from "@app/shared";
-import type { Feedback, SessionDetail, SessionView } from "@app/shared";
+import { FeedbackPendingSchema, FeedbackSchema, SessionDetailSchema, SessionViewSchema } from "@app/shared";
+import type { Feedback, SessionDetail, SessionMode, SessionView } from "@app/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -26,8 +26,8 @@ async function readErrorMessage(response: ErrorResponse): Promise<string> {
   return `Request failed (${response.status})`;
 }
 
-export async function startSession(): Promise<SessionView> {
-  const response = await api.api.sessions.$post({ json: { mode: "text" } });
+export async function startSession(mode: SessionMode = "text"): Promise<SessionView> {
+  const response = await api.api.sessions.$post({ json: { mode } });
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response));
@@ -63,14 +63,21 @@ export async function fetchSessionDetail(sessionId: string): Promise<SessionDeta
   return SessionDetailSchema.parse(await response.json());
 }
 
-export async function fetchFeedback(sessionId: string): Promise<Feedback> {
+export async function fetchFeedback(sessionId: string): Promise<Feedback | null> {
   const response = await api.api.sessions[":id"].feedback.$get({ param: { id: sessionId } });
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response));
   }
 
-  return FeedbackSchema.parse(await response.json());
+  const body: unknown = await response.json();
+
+  // 202 with { status: "pending" } while a voice transcript is assembled.
+  if (FeedbackPendingSchema.safeParse(body).success) {
+    return null;
+  }
+
+  return FeedbackSchema.parse(body);
 }
 
 export const sessionDetailQuery = (sessionId: string) =>
@@ -85,8 +92,14 @@ export const feedbackQuery = (sessionId: string) =>
     queryKey: ["feedback", sessionId],
     queryFn: () => fetchFeedback(sessionId),
     refetchOnWindowFocus: false,
-    // Evaluation runs on the first read and can take a moment. While the
-    // request is failing or still pending, keep polling until it is ready.
-    refetchInterval: (query) => (query.state.status === "error" ? 4000 : false),
+    // null means the voice transcript is still being prepared (HTTP 202), so
+    // poll until the feedback is ready. Errors retry more slowly.
+    refetchInterval: (query) => {
+      if (query.state.data === null) {
+        return 2000;
+      }
+
+      return query.state.status === "error" ? 4000 : false;
+    },
     retry: false,
   });

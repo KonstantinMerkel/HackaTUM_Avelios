@@ -5,8 +5,9 @@ import {
   ClipboardCheckIcon,
   LoaderCircleIcon,
   MessageSquareIcon,
+  MicIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import type { SessionMode } from "@app/shared";
 import { useStartCase } from "@/components/session/use-start-case";
 
 export const Route = createFileRoute("/")({
@@ -24,6 +26,7 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   const startCase = useStartCase();
+  const [mode, setMode] = useState<SessionMode>("text");
 
   return (
     <div className="flex flex-col gap-6">
@@ -37,17 +40,56 @@ function HomePage() {
         <CardContent className="flex flex-col gap-5">
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
             Every case pairs one medical record with one persona, so no conversation repeats. Read
-            the briefing, take the history in text mode, and review your feedback right after.
+            the briefing, choose text or voice for the conversation, and review your feedback right
+            after.
           </p>
+
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Conversation style
+            </span>
+            <div className="mode-toggle" role="group" aria-label="Conversation style">
+              <Button
+                data-testid="start-mode-text"
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={mode === "text"}
+                onClick={() => setMode("text")}
+              >
+                <MessageSquareIcon data-icon="inline-start" />
+                Text
+              </Button>
+              <Button
+                data-testid="start-mode-voice"
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={mode === "voice"}
+                onClick={() => setMode("voice")}
+              >
+                <MicIcon data-icon="inline-start" />
+                Voice
+              </Button>
+            </div>
+            <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+              {mode === "voice"
+                ? "Voice mode is a spoken conversation with the simulated patient. Your microphone is recorded for the transcript; feedback appears after the call."
+                : "Text mode is the default: type your questions and read the patient's replies."}
+            </p>
+          </div>
+
           <div className="flex flex-wrap items-center gap-3">
             <Button
               data-testid="start-case"
               size="lg"
-              onClick={() => startCase.mutate()}
+              onClick={() => startCase.mutate(mode)}
               disabled={startCase.isPending}
             >
               {startCase.isPending ? (
                 <LoaderCircleIcon className="animate-spin" aria-hidden />
+              ) : mode === "voice" ? (
+                <MicIcon data-icon="inline-start" />
               ) : (
                 <MessageSquareIcon data-icon="inline-start" />
               )}
@@ -78,7 +120,7 @@ function HomePage() {
         <StepCard
           icon={<MessageSquareIcon className="size-4" aria-hidden />}
           title="Conversation"
-          text="Ask your questions in text mode and keep an eye on the timer."
+          text="Ask your questions in text or voice and keep an eye on the timer."
         />
         <StepCard
           icon={<ClipboardCheckIcon className="size-4" aria-hidden />}
