@@ -1,6 +1,9 @@
 import { Hono } from "hono";
-import { evaluateSession, getFeedback } from "../evaluation/index.js";
-import { getSession } from "../session/index.js";
+import {
+  evaluateSession,
+  getFeedback,
+  getSessionFeedbackStatus,
+} from "../evaluation/index.js";
 
 /**
  * Feedback is produced on first read after a session ended, and is then served
@@ -8,9 +11,9 @@ import { getSession } from "../session/index.js";
  */
 export const feedbackRoutes = new Hono().get("/:id/feedback", async (c) => {
   const sessionId = c.req.param("id");
-  const session = getSession(sessionId);
+  const status = getSessionFeedbackStatus(sessionId);
 
-  if (!session) {
+  if (status === "missing") {
     return c.json({ error: "Session not found" }, 404);
   }
 
@@ -20,9 +23,16 @@ export const feedbackRoutes = new Hono().get("/:id/feedback", async (c) => {
     return c.json(existing);
   }
 
-  if (session.status !== "ended") {
+  if (status === "active") {
     return c.json({ error: "Session is still active" }, 409);
   }
 
-  return c.json(await evaluateSession(sessionId));
+  try {
+    return c.json(await evaluateSession(sessionId));
+  } catch (error) {
+    return c.json(
+      { error: error instanceof Error ? error.message : "Evaluation failed" },
+      500,
+    );
+  }
 });

@@ -1,0 +1,457 @@
+import type { Feedback, MedicalRecord, MetricKey, Persona } from "@app/shared";
+import { beforeEach, describe, expect, it } from "vitest";
+import { app } from "../app.js";
+import { db } from "../db/client.js";
+import { feedback, personas, records, sessions, utterances } from "../db/schema.js";
+import { evaluateSession, getFeedback, standardChecklist } from "./index.js";
+
+const baseRecord: Omit<MedicalRecord, "id"> = {
+  source: "test",
+  age: 28,
+  sex: "female",
+  chiefComplaint: "Chest pain since this morning",
+  historyOfPresentIllness: "Sudden crushing chest pain radiating to the left arm.",
+  preExistingConditions: ["Hypertension"],
+  medication: ["Metoprolol"],
+  allergies: ["Penicillin"],
+  familyHistory: ["Father had a myocardial infarction at 55"],
+  socialHistory: ["Non-smoker", "Wine on weekends"],
+  diagnosis: "Myocardial infarction",
+  topics: ["acute chest pain", "cardiology"],
+  complexity: "medium",
+  expectedDurationMinutes: 12,
+  briefing: "Emergency department, chest pain.",
+  checklist: [
+    {
+      id: "case:pain-onset",
+      category: "current complaint",
+      finding: "Chest pain started this morning and is crushing",
+    },
+    {
+      id: "case:radiation",
+      category: "current complaint",
+      finding: "Pain radiates to the left arm",
+    },
+    {
+      id: "case:smoking",
+      category: "social history",
+      finding: "Smoking history",
+    },
+  ],
+};
+
+function recordFor(id: string, overrides: Partial<MedicalRecord> = {}): MedicalRecord {
+  return { ...baseRecord, id, ...overrides };
+}
+
+function insertRecord(record: MedicalRecord): MedicalRecord {
+  db.insert(records)
+    .values({
+      id: record.id,
+      contentHash: `hash-${record.id}`,
+      source: record.source,
+      age: record.age,
+      sex: record.sex,
+      chiefComplaint: record.chiefComplaint,
+      historyOfPresentIllness: record.historyOfPresentIllness,
+      preExistingConditions: record.preExistingConditions,
+      medication: record.medication,
+      allergies: record.allergies,
+      familyHistory: record.familyHistory,
+      socialHistory: record.socialHistory,
+      diagnosis: record.diagnosis,
+      topics: record.topics,
+      complexity: record.complexity,
+      expectedDurationMinutes: record.expectedDurationMinutes,
+      briefing: record.briefing,
+      checklist: record.checklist,
+    })
+    .run();
+
+  return record;
+}
+
+function insertPersona(persona: Persona): Persona {
+  db.insert(personas)
+    .values({
+      id: persona.id,
+      contentHash: `hash-${persona.id}`,
+      personalityTraits: persona.personalityTraits,
+      baselineEmotion: persona.baselineEmotion,
+      talkativeness: persona.talkativeness,
+      healthLiteracy: persona.healthLiteracy,
+      speechStyle: persona.speechStyle,
+      concerns: persona.concerns,
+    })
+    .run();
+
+  return persona;
+}
+
+interface SessionSeed {
+  id: string;
+  recordId: string;
+  personaId: string;
+  mode?: "text" | "voice";
+  status?: "active" | "ended";
+  startedAt?: number;
+  endedAt?: number | null;
+  suspectedDiagnosis?: string | null;
+}
+
+function insertSession(seed: SessionSeed): void {
+  db.insert(sessions)
+    .values({
+      id: seed.id,
+      recordId: seed.recordId,
+      personaId: seed.personaId,
+      patientName: "Anna Weber",
+      voice: "female-1",
+      concernsAttachment: "Worried the chest pain is a heart attack.",
+      mode: seed.mode ?? "text",
+      status: seed.status ?? "ended",
+      startedAt: seed.startedAt ?? 1_000_000,
+      endedAt: seed.endedAt ?? 1_600_000,
+      hardLimitMinutes: 20,
+      suspectedDiagnosis: seed.suspectedDiagnosis ?? null,
+      endReason: (seed.status ?? "ended") === "ended" ? "student" : null,
+    })
+    .run();
+}
+
+interface UtteranceSeed {
+  id: string;
+  speaker: "student" | "patient";
+  text: string;
+  startMs: number;
+  endMs: number;
+}
+
+function insertUtterances(sessionId: string, seeds: UtteranceSeed[]): void {
+  db.insert(utterances)
+    .values(seeds.map((seed) => ({ ...seed, sessionId })))
+    .run();
+}
+
+function metric(feedbackValue: Feedback, key: MetricKey) {
+  return feedbackValue.metrics.find((entry) => entry.key === key);
+}
+
+beforeEach(() => {
+  db.delete(feedback).run();
+  db.delete(utterances).run();
+  db.delete(sessions).run();
+  db.delete(personas).run();
+  db.delete(records).run();
+});
+
+describe("standardChecklist", () => {
+  it("includes everyone items for a male patient", () => {
+    const items = standardChecklist(
+      recordFor("r-male", { sex: "male", age: 40, checklist: [] }),
+    );
+
+    expect(items.map((item) => item.id)).toEqual([
+      "standard:allergies",
+      "standard:medication",
+      "standard:pre-existing-conditions",
+      "standard:family-history",
+      "standard:smoking",
+      "standard:alcohol",
+    ]);
+  });
+
+  it("adds contraceptive and pregnancy items for a female patient of childbearing age", () => {
+    const items = standardChecklist(recordFor("r-female", { sex: "female", age: 28 }));
+
+    expect(items.map((item) => item.id)).toContain("standard:contraceptive-pill");
+    expect(items.map((item) => item.id)).toContain("standard:possible-pregnancy");
+  });
+
+  it("omits childbearing items outside the age window", () => {
+    const older = standardChecklist(recordFor("r-older", { sex: "female", age: 60 }));
+    const child = standardChecklist(recordFor("r-child", { sex: "female", age: 12 }));
+
+    expect(older.map((item) => item.id)).not.toContain("standard:contraceptive-pill");
+    expect(child.map((item) => item.id)).not.toContain("standard:possible-pregnancy");
+  });
+
+  it("skips standard items duplicated by a case item of the same category", () => {
+    const record = recordFor("r-dedup", {
+      checklist: [
+        { id: "case:a", category: "allergies", finding: "Allergy to penicillin" },
+        { id: "case:m", category: "medication", finding: "Current medication and adherence" },
+        { id: "case:f", category: "family history", finding: "Family history of heart disease" },
+        { id: "case:s", category: "social history", finding: "Smoking and alcohol" },
+      ],
+    });
+
+    expect(standardChecklist(record).map((item) => item.id)).toEqual([
+      "standard:pre-existing-conditions",
+      "standard:contraceptive-pill",
+      "standard:possible-pregnancy",
+    ]);
+  });
+});
+
+describe("evaluateSession in text mode", () => {
+  it("scores the transcript, lists forgotten questions and reports jargon", async () => {
+    insertRecord(recordFor("record-text"));
+    insertPersona({
+      id: "persona-text",
+      personalityTraits: ["anxious"],
+      baselineEmotion: "worried",
+      talkativeness: "medium",
+      healthLiteracy: "low",
+      speechStyle: "short answers",
+      concerns: ["fear of dying", "worried about her heart"],
+    });
+    insertSession({ id: "session-text", recordId: "record-text", personaId: "persona-text" });
+    insertUtterances("session-text", [
+      { id: "u1", speaker: "student", text: "Hello, what brings you in today?", startMs: 0, endMs: 4000 },
+      {
+        id: "u2",
+        speaker: "patient",
+        text: "I have crushing chest pain since this morning.",
+        startMs: 5000,
+        endMs: 9000,
+      },
+      { id: "u3", speaker: "student", text: "Does the pain spread anywhere?", startMs: 10000, endMs: 14000 },
+      { id: "u4", speaker: "patient", text: "Yes, it goes into my left arm.", startMs: 15000, endMs: 19000 },
+      { id: "u5", speaker: "student", text: "Do you have any allergies?", startMs: 20000, endMs: 24000 },
+      {
+        id: "u6",
+        speaker: "patient",
+        text: "Penicillin gives me a rash.",
+        startMs: 25000,
+        endMs: 29000,
+      },
+      {
+        id: "u7",
+        speaker: "student",
+        text: "Has your father had any heart problems?",
+        startMs: 30000,
+        endMs: 34000,
+      },
+      {
+        id: "u8",
+        speaker: "patient",
+        text: "He had a heart attack at 55.",
+        startMs: 35000,
+        endMs: 39000,
+      },
+      {
+        id: "u9",
+        speaker: "patient",
+        text: "I am really scared about this.",
+        startMs: 40000,
+        endMs: 44000,
+      },
+      {
+        id: "u10",
+        speaker: "student",
+        text: "I understand, that must be frightening. Let's take it step by step.",
+        startMs: 45000,
+        endMs: 50000,
+      },
+      {
+        id: "u11",
+        speaker: "student",
+        text: "Any dyspnoea when you lie flat?",
+        startMs: 51000,
+        endMs: 55000,
+      },
+    ]);
+
+    const value = await evaluateSession("session-text");
+
+    expect(value.forgotten).toContain("Contraceptive pill not asked");
+    expect(value.forgotten).toContain("Possible pregnancy or last menstrual period not asked");
+    expect(value.forgotten).toContain("Current medication not asked");
+    expect(value.forgotten).toContain("Alcohol use not asked");
+    expect(value.forgotten).toContain("Not asked: Smoking history");
+
+    const allergies = value.checklist.find((item) => item.itemId === "standard:allergies");
+    expect(allergies?.covered).toBe(true);
+    expect(allergies?.coveredAtUtteranceId).toBe("u5");
+
+    const balance = metric(value, "conversationBalance");
+    expect(balance?.score).toBeNull();
+
+    const empathy = metric(value, "empathy");
+    if (empathy?.key !== "empathy") {
+      throw new Error("empathy metric missing");
+    }
+    expect(empathy.details.opportunities).toBeGreaterThanOrEqual(2);
+    expect(empathy.details.addressed).toBeGreaterThanOrEqual(1);
+    expect(empathy.details.missedOpportunityUtteranceIds).toContain("u2");
+    expect(empathy.details.missedOpportunityUtteranceIds).not.toContain("u9");
+
+    const lay = metric(value, "layComprehensibility");
+    if (lay?.key !== "layComprehensibility") {
+      throw new Error("lay metric missing");
+    }
+    expect(lay.details.jargonTerms).toContainEqual({
+      term: "dyspnoea",
+      plainAlternative: "shortness of breath",
+    });
+
+    expect(value.fulfillment.length).toBeGreaterThan(0);
+    for (let index = 1; index < value.fulfillment.length; index += 1) {
+      const previous = value.fulfillment[index - 1];
+      const current = value.fulfillment[index];
+
+      if (!previous || !current) {
+        throw new Error("missing fulfillment point");
+      }
+
+      expect(current.percent).toBeGreaterThanOrEqual(previous.percent);
+      expect(current.tMs).toBeGreaterThanOrEqual(previous.tMs);
+    }
+
+    expect(value.fulfillment.at(-1)?.percent).toBeLessThan(100);
+    expect(value.durationMs).toBe(600_000);
+    expect(value.expectedDurationMs).toBe(720_000);
+    expect(value.markers.some((marker) => marker.metric === "empathy" && marker.kind === "positive")).toBe(
+      true,
+    );
+    expect(value.markers.some((marker) => marker.metric === "layComprehensibility")).toBe(true);
+  });
+
+  it("is idempotent and serves feedback through the route", async () => {
+    insertRecord(recordFor("record-repeat"));
+    insertPersona({
+      id: "persona-repeat",
+      personalityTraits: ["calm"],
+      baselineEmotion: "calm",
+      talkativeness: "low",
+      healthLiteracy: "medium",
+      speechStyle: "short answers",
+      concerns: [],
+    });
+    insertSession({ id: "session-repeat", recordId: "record-repeat", personaId: "persona-repeat" });
+    insertUtterances("session-repeat", [
+      { id: "r1", speaker: "student", text: "Do you have any allergies?", startMs: 0, endMs: 3000 },
+      { id: "r2", speaker: "patient", text: "No, none.", startMs: 4000, endMs: 6000 },
+    ]);
+
+    const first = await evaluateSession("session-repeat");
+    const second = await evaluateSession("session-repeat");
+
+    expect(second).toEqual(first);
+    expect(db.select().from(feedback).all()).toHaveLength(1);
+
+    const response = await app.request("/api/sessions/session-repeat/feedback");
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ sessionId: "session-repeat" });
+  });
+
+  it("refuses to score an active session through the route", async () => {
+    insertRecord(recordFor("record-active"));
+    insertPersona({
+      id: "persona-active",
+      personalityTraits: ["calm"],
+      baselineEmotion: "calm",
+      talkativeness: "low",
+      healthLiteracy: "medium",
+      speechStyle: "short answers",
+      concerns: [],
+    });
+    insertSession({
+      id: "session-active",
+      recordId: "record-active",
+      personaId: "persona-active",
+      status: "active",
+      endedAt: null,
+    });
+
+    const response = await app.request("/api/sessions/session-active/feedback");
+    expect(response.status).toBe(409);
+
+    const missing = await app.request("/api/sessions/does-not-exist/feedback");
+    expect(missing.status).toBe(404);
+  });
+
+  it("compares the suspected diagnosis with the case diagnosis", async () => {
+    insertRecord(recordFor("record-diagnosis"));
+    insertPersona({
+      id: "persona-diagnosis",
+      personalityTraits: ["calm"],
+      baselineEmotion: "calm",
+      talkativeness: "medium",
+      healthLiteracy: "medium",
+      speechStyle: "normal",
+      concerns: [],
+    });
+    insertSession({
+      id: "session-diagnosis",
+      recordId: "record-diagnosis",
+      personaId: "persona-diagnosis",
+      suspectedDiagnosis: "heart attack",
+    });
+    insertUtterances("session-diagnosis", [
+      { id: "d1", speaker: "student", text: "What brings you in?", startMs: 0, endMs: 3000 },
+      { id: "d2", speaker: "patient", text: "Chest pain.", startMs: 4000, endMs: 6000 },
+    ]);
+
+    const value = await evaluateSession("session-diagnosis");
+
+    expect(value.diagnosis).not.toBeNull();
+    expect(value.diagnosis?.match).toBe("correct");
+    expect(value.diagnosis?.actual).toBe("Myocardial infarction");
+    expect(value.diagnosis?.suspected).toBe("heart attack");
+  });
+});
+
+describe("evaluateSession in voice mode", () => {
+  it("computes conversation balance from utterance timings", async () => {
+    insertRecord(
+      recordFor("record-voice", {
+        sex: "male",
+        age: 45,
+        complexity: "low",
+        expectedDurationMinutes: 8,
+        checklist: [{ id: "case:pain", category: "current complaint", finding: "Chest pain" }],
+      }),
+    );
+    insertPersona({
+      id: "persona-voice",
+      personalityTraits: ["calm"],
+      baselineEmotion: "calm",
+      talkativeness: "low",
+      healthLiteracy: "medium",
+      speechStyle: "short answers",
+      concerns: [],
+    });
+    insertSession({
+      id: "session-voice",
+      recordId: "record-voice",
+      personaId: "persona-voice",
+      mode: "voice",
+      endedAt: 1_480_000,
+    });
+    insertUtterances("session-voice", [
+      { id: "v1", speaker: "student", text: "Tell me about the pain.", startMs: 0, endMs: 35000 },
+      { id: "v2", speaker: "patient", text: "It started today.", startMs: 34000, endMs: 40000 },
+      { id: "v3", speaker: "student", text: "I see.", startMs: 50000, endMs: 52000 },
+    ]);
+
+    const value = await evaluateSession("session-voice");
+    const balance = metric(value, "conversationBalance");
+
+    if (balance?.key !== "conversationBalance") {
+      throw new Error("balance metric missing");
+    }
+
+    expect(balance.score).not.toBeNull();
+    expect(balance.details.interruptionCount).toBe(1);
+    expect(balance.details.longestStudentMonologueMs).toBe(35000);
+    expect(balance.details.studentSharePercent).toBeGreaterThan(80);
+  });
+});
+
+describe("getFeedback", () => {
+  it("returns undefined before a session is scored", () => {
+    expect(getFeedback("unknown-session")).toBeUndefined();
+  });
+});
