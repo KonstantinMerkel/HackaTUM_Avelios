@@ -9,7 +9,8 @@
     "dev": "pnpm --filter @app/shared build && pnpm -r --parallel dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm --filter @app/shared build && pnpm -r typecheck",
-    "test": "pnpm --filter @app/shared build && pnpm -r test"
+    "test": "pnpm --filter @app/shared build && pnpm -r test",
+    "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
