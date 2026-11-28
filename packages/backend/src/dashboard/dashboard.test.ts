@@ -289,8 +289,14 @@ describe("buildDashboard", () => {
 
     expect(dashboard.sessions.map((session) => session.sessionId)).toEqual(["voice", "text"]);
     expect(dashboard.sessions[0]?.diagnosisHiddenTitle).toBe("Complaint for voice");
-    expect(dashboard.sessions[0]?.overallScore).toBe(64);
-    expect(dashboard.sessions[1]?.overallScore).toBe(63);
+    // Session score: skills 40%, coverage 30%, diagnosis 30%. Neither session has a
+    // checklist (weights renormalise) and neither entered a diagnosis (counts as 0).
+    // Unlisted metrics default to 70 (time effectiveness here).
+    // voice: (40+80+60+70+70)/5 = 64 -> 64*0.4/0.7 = 36.6
+    // text: balance is masked, (60+70+50+70)/4 = 62.5 -> 62.5*0.4/0.7 = 35.7
+    expect(dashboard.sessions[0]?.overallScore).toBe(36.6);
+    expect(dashboard.sessions[0]?.outcome).toBe("missing");
+    expect(dashboard.sessions[1]?.overallScore).toBe(35.7);
 
     expect(dashboard.weakestMetric).toEqual({
       key: "conversationBalance",
@@ -422,6 +428,8 @@ describe("buildDashboard", () => {
       startedAt: BASE_STARTED_AT,
       diagnosisHiddenTitle: "Complaint for unscored",
       overallScore: null,
+      outcome: null,
+      score: null,
     });
     expect(dashboard.trend).toEqual([]);
   });

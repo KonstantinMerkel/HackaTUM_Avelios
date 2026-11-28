@@ -1,6 +1,7 @@
 import {
   DASHBOARD_WINDOW_SESSIONS,
   FeedbackSchema,
+  computeSessionScore,
   METRIC_KEYS,
   type ChecklistResult,
   type Dashboard,
@@ -12,6 +13,7 @@ import {
   type DashboardWeakestMetric,
   type Feedback,
   type MetricKey,
+  type SessionScore,
   type MetricScore,
 } from "@app/shared";
 import { desc, eq } from "drizzle-orm";
@@ -59,10 +61,25 @@ function scoresForSession(session: {
   return scores;
 }
 
-function overallScore(scores: Record<MetricKey, MetricScore>): MetricScore {
-  return average(
-    METRIC_KEYS.map((key) => scores[key]).filter((score): score is number => score !== null),
-  );
+
+/**
+ * Stored session score, or for feedback saved before scores existed, the same
+ * formula over the mode-aware metrics (balance does not count in text mode).
+ */
+function sessionScore(session: { mode: "text" | "voice"; feedback: Feedback }): SessionScore {
+  if (session.feedback.score) {
+    return session.feedback.score;
+  }
+
+  const scores = scoresForSession(session);
+  return computeSessionScore({
+    ...session.feedback,
+    metrics: METRIC_KEYS.map((key) => ({ score: scores[key] })),
+  });
+}
+
+function summaryScore(score: SessionScore | null) {
+  return { overallScore: score?.total ?? null, outcome: score?.outcome ?? null, score };
 }
 
 /**
@@ -245,12 +262,12 @@ export function buildDashboard(): Dashboard {
     sessionId: row.id,
     startedAt: row.startedAt,
     diagnosisHiddenTitle: row.chiefComplaint.trim() || row.briefing,
-    overallScore:
+    // Old feedback rows still carry removed metrics and fields, so parse first.
+    ...summaryScore(
       row.result === null
         ? null
-        : overallScore(
-            scoresForSession({ mode: row.mode, feedback: FeedbackSchema.parse(row.result) }),
-          ),
+        : sessionScore({ mode: row.mode, feedback: FeedbackSchema.parse(row.result) }),
+    ),
   }));
 
   return {

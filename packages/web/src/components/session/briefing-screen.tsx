@@ -37,7 +37,7 @@ export function BriefingScreen({ session, onBegin }: BriefingScreenProps) {
           <div className="flex items-start gap-2 rounded-lg bg-muted/60 p-3">
             <TimerIcon className="mt-0.5 size-4 text-muted-foreground" aria-hidden />
             <div>
-              <dt className="text-xs text-muted-foreground">Hard time limit</dt>
+              <dt className="text-xs text-muted-foreground">Time limit</dt>
               <dd className="text-sm font-medium">{session.hardLimitMinutes} minutes</dd>
             </div>
           </div>

@@ -315,6 +315,13 @@ async function main() {
       `dashboard verified: ${dashboard.sessionCount} sessions, weakest ${dashboard.weakestMetric.key}`,
     );
 
+    // Every scored session carries an outcome; the time-limit session had no
+    // chance to enter a diagnosis, so at least one outcome is "missing".
+    const scored = dashboard.sessions.filter((session) => session.overallScore !== null);
+    assert.ok(scored.every((session) => session.outcome !== null), "scored sessions have an outcome");
+    assert.ok(scored.some((session) => session.outcome === "missing"), "a session without diagnosis is missing");
+    log(`session outcomes verified: ${scored.map((session) => session.outcome).join(", ")}`);
+
     const caseMap = await readJson(await fetch(`${apiBase}/api/dashboard/case-map`), "case map");
     const recordCount = db.prepare("SELECT count(*) AS n FROM records").get().n;
     assert.equal(caseMap.points.length, recordCount, "case map shows every record");
@@ -327,6 +334,8 @@ async function main() {
     for (const row of db.prepare("SELECT diagnosis FROM records").all()) {
       assert.ok(!caseMapJson.includes(row.diagnosis), `case map leaks diagnosis: ${row.diagnosis}`);
     }
+    const mapOutcomes = caseMap.points.flatMap((point) => point.sessions.map((session) => session.outcome));
+    assert.ok(mapOutcomes.filter((outcome) => outcome !== null).length >= 3, "case map shows session outcomes");
     log(`case map verified: ${caseMap.points.length} records, mode ${caseMap.mode}, ${caseMap.focus.length} focus areas`);
 
     await verifyLlmFallback({ env, dataDir });

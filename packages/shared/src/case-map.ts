@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ComplexitySchema } from "./record.js";
+import { SessionOutcomeSchema } from "./score.js";
 
 /**
  * One medical record on the 2D case map. Coordinates come from a projection
@@ -21,6 +22,8 @@ export const CaseMapPointSchema = z.object({
       sessionId: z.string(),
       startedAt: z.number().int(),
       status: z.enum(["active", "ended"]),
+      /** Diagnostic outcome once scored, null while active or pending. */
+      outcome: SessionOutcomeSchema.nullable(),
     }),
   ),
 });

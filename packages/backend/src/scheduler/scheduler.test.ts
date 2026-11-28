@@ -433,11 +433,33 @@ describe("updateProfileAfterFeedback", () => {
     expect(state.patterns["skill:timeEffectiveness"]?.lastScore).toBe(70);
     expect(state.patterns["category:medication"]?.lastScore).toBe(0);
     expect(state.patterns["category:allergies"]?.lastScore).toBe(100);
-    expect(state.patterns["topic:cardiology"]?.lastScore).toBe(52);
-    expect(state.patterns["topic:acute chest pain"]?.lastScore).toBe(52);
+    // Topics take the clinical score: coverage 1/2 = 50 and partial diagnosis = 50,
+    // weighted 30/30 -> 50.
+    expect(state.patterns["topic:cardiology"]?.lastScore).toBe(50);
+    expect(state.patterns["topic:acute chest pain"]?.lastScore).toBe(50);
     expect(state.missedCategoryCounts.medication).toBe(1);
     expect(state.seenPairs).toEqual([{ recordId: "record-1", personaId: "persona-1" }]);
     expect(state.lastFeedbackAt).not.toBeNull();
+  });
+});
+
+describe("topic scores from the diagnosis", () => {
+  it("scores a missing diagnosis exactly like an incorrect one", () => {
+    seedRecord("record-a", { topics: ["topic-missing"] });
+    seedRecord("record-b", { topics: ["topic-incorrect"] });
+    seedPersona("persona-1");
+    const checklist = [
+      { category: "medication", covered: true },
+      { category: "allergies", covered: true },
+    ];
+
+    applyFeedback("session-a", "record-a", "persona-1", { checklist, diagnosis: null });
+    applyFeedback("session-b", "record-b", "persona-1", { checklist, diagnosis: { match: "incorrect" } });
+
+    const { patterns } = getStudentProfile().schedulerState;
+    // Full coverage (100) and diagnosis 0 -> 50 in both cases.
+    expect(patterns["topic:topic-missing"]?.lastScore).toBe(50);
+    expect(patterns["topic:topic-incorrect"]?.lastScore).toBe(50);
   });
 });
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SessionOutcomeSchema, SessionScoreSchema } from "./score.js";
 import {
   MetricKeySchema,
   MetricScoreSchema,
@@ -40,7 +41,12 @@ export const DashboardSessionSummarySchema = z.object({
   startedAt: z.number().int(),
   /** Case title safe to show, for example the chief complaint. */
   diagnosisHiddenTitle: z.string(),
+  /** Weighted session score (skills, coverage, diagnosis); null until scored. */
   overallScore: MetricScoreSchema,
+  /** Diagnostic outcome; null until scored. */
+  outcome: SessionOutcomeSchema.nullable(),
+  /** Full score with its parts, for the expandable breakdown; null until scored. */
+  score: SessionScoreSchema.nullable(),
 });
 export type DashboardSessionSummary = z.infer<typeof DashboardSessionSummarySchema>;
 

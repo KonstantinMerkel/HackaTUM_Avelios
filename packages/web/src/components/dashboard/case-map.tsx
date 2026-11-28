@@ -1,13 +1,19 @@
-import type { CaseMap, CaseMapFocus, CaseMapGroupLabel, CaseMapPoint } from "@app/shared";
+import type {
+  CaseMap,
+  CaseMapFocus,
+  CaseMapGroupLabel,
+  CaseMapPoint,
+  SessionOutcome,
+} from "@app/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis, usePlotArea } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { OUTCOME_COLOR, OUTCOME_LABEL } from "../outcome";
 
 const config = {
-  played: { label: "Played", color: "var(--map-played)" },
   unplayed: { label: "Not played yet", color: "var(--map-unplayed)" },
   focus: { label: "Focus area", color: "var(--map-focus)" },
 } satisfies ChartConfig;
@@ -59,25 +65,73 @@ interface ShapeProps {
   payload?: Datum;
 }
 
+/** What a point shows: its latest session's outcome, or its play state. */
+type MarkKind = SessionOutcome | "pending" | "unplayed";
+
+function markKind(point: CaseMapPoint): MarkKind {
+  const latest = point.sessions[0];
+  if (!latest) {
+    return "unplayed";
+  }
+  return latest.outcome ?? "pending";
+}
+
+/**
+ * Colour carries the outcome and the shape repeats it, so the map never relies
+ * on colour alone: circle correct, diamond partial, crossed circle incorrect
+ * or missing, hollow ring in progress.
+ */
+function OutcomeMark({ kind, cx, cy }: { kind: MarkKind; cx: number; cy: number }) {
+  if (kind === "unplayed") {
+    return <circle cx={cx} cy={cy} r={4} fill="var(--map-unplayed)" stroke="var(--card)" strokeWidth={2} />;
+  }
+
+  if (kind === "pending") {
+    return <circle cx={cx} cy={cy} r={5} fill="var(--card)" stroke="var(--muted-foreground)" strokeWidth={2} />;
+  }
+
+  const color = OUTCOME_COLOR[kind];
+
+  if (kind === "partial") {
+    return (
+      <path
+        d={`M ${cx} ${cy - 8} L ${cx + 8} ${cy} L ${cx} ${cy + 8} L ${cx - 8} ${cy} Z`}
+        fill={color}
+        stroke="var(--card)"
+        strokeWidth={2}
+      />
+    );
+  }
+
+  if (kind === "incorrect" || kind === "missing") {
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={7} fill={color} stroke="var(--card)" strokeWidth={2} />
+        <path
+          d={`M ${cx - 3} ${cy - 3} L ${cx + 3} ${cy + 3} M ${cx + 3} ${cy - 3} L ${cx - 3} ${cy + 3}`}
+          stroke="var(--card)"
+          strokeWidth={1.8}
+          strokeLinecap="round"
+        />
+      </g>
+    );
+  }
+
+  return <circle cx={cx} cy={cy} r={7} fill={color} stroke="var(--card)" strokeWidth={2} />;
+}
+
 function PointShape({ cx = 0, cy = 0, payload }: ShapeProps) {
   if (!payload || payload.kind !== "point") {
     return null;
   }
 
-  const played = payload.sessions.length > 0;
+  const kind = markKind(payload);
 
   return (
-    <g style={{ cursor: played ? "pointer" : "default" }}>
+    <g style={{ cursor: kind === "unplayed" ? "default" : "pointer" }}>
       {/* Larger invisible hit target than the visible mark. */}
       <circle cx={cx} cy={cy} r={11} fill="transparent" />
-      <circle
-        cx={cx}
-        cy={cy}
-        r={played ? 6 : 4}
-        fill={played ? "var(--map-played)" : "var(--map-unplayed)"}
-        stroke="var(--card)"
-        strokeWidth={2}
-      />
+      <OutcomeMark kind={kind} cx={cx} cy={cy} />
     </g>
   );
 }
@@ -150,6 +204,16 @@ function MapTooltip({ active, payload }: { active?: boolean; payload?: { payload
               ? "not played yet"
               : `played ${datum.sessions.length === 1 ? "once" : `${datum.sessions.length} times`}, click to open`}
           </p>
+          {datum.sessions.length > 0 ? (
+            <ul className="mt-1 space-y-0.5">
+              {datum.sessions.map((session, index) => (
+                <li key={session.sessionId}>
+                  {index === 0 ? "Latest: " : ""}
+                  {session.outcome ? OUTCOME_LABEL[session.outcome] : "In progress or not scored yet"}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </>
       )}
     </div>
@@ -168,6 +232,17 @@ function LegendSwatch({ color, label, dashed }: { color: string; label: string; 
             : { backgroundColor: color }
         }
       />
+      {label}
+    </span>
+  );
+}
+
+function LegendMark({ kind, label }: { kind: MarkKind; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <svg aria-hidden width={18} height={18} viewBox="0 0 18 18" className="shrink-0">
+        <OutcomeMark kind={kind} cx={9} cy={9} />
+      </svg>
       {label}
     </span>
   );
@@ -203,6 +278,7 @@ export function CaseMapView() {
   const points: PointDatum[] = map.points.map((point) => ({ ...point, kind: "point" }));
   const unplayed = points.filter((point) => point.sessions.length === 0);
   const played = points.filter((point) => point.sessions.length > 0);
+  const countKind = (kind: MarkKind) => points.filter((point) => markKind(point) === kind).length;
   const domainX = domainOf(map.points.map((point) => point.x));
   const domainY = domainOf(map.points.map((point) => point.y));
   const focus: FocusDatum[] = map.focus.map((item) => ({
@@ -263,8 +339,13 @@ export function CaseMapView() {
       </ChartContainer>
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <LegendSwatch color="var(--map-played)" label={`Played (${played.length})`} />
-        <LegendSwatch color="var(--map-unplayed)" label={`Not played yet (${unplayed.length})`} />
+        <LegendMark kind="correct" label={`Correct (${countKind("correct")})`} />
+        <LegendMark kind="partial" label={`Partly correct (${countKind("partial")})`} />
+        <LegendMark kind="incorrect" label={`Incorrect or none (${countKind("incorrect") + countKind("missing")})`} />
+        {countKind("pending") > 0 ? (
+          <LegendMark kind="pending" label={`In progress (${countKind("pending")})`} />
+        ) : null}
+        <LegendMark kind="unplayed" label={`Not played yet (${unplayed.length})`} />
         <LegendSwatch color="var(--map-focus)" label="Focus area" dashed />
       </div>
 
