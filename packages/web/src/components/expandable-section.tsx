@@ -2,7 +2,7 @@ import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "cn";
 
-export interface FeedbackSectionProps {
+export interface ExpandableSectionProps {
   title: string;
   /** Short status next to the title, readable while the section is closed. */
   meta?: ReactNode;
@@ -14,11 +14,11 @@ export interface FeedbackSectionProps {
 }
 
 /**
- * One expandable block of the feedback page. Built on <details>, so the
+ * One expandable block of the feedback and dashboard pages. Built on <details>, so the
  * content stays in the DOM while closed (deep links and checks can find it)
  * and the toggle works with keyboard and screen readers without extra code.
  */
-export function FeedbackSection({
+export function ExpandableSection({
   title,
   meta,
   open,
@@ -26,7 +26,7 @@ export function FeedbackSection({
   testId,
   className,
   children,
-}: FeedbackSectionProps) {
+}: ExpandableSectionProps) {
   return (
     <details
       data-testid={testId}

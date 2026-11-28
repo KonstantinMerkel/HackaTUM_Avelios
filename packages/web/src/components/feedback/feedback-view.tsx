@@ -9,7 +9,7 @@ import { DECISION_COLOR, DECISION_LABEL, decisionSummary } from "../outcome";
 import { ScoreBreakdown } from "../score-breakdown";
 import { SlideReveal } from "../slide-reveal";
 import { DiagnosisCard } from "./diagnosis-card";
-import { FeedbackSection } from "./feedback-section";
+import { ExpandableSection } from "../expandable-section";
 import { FulfillmentChart } from "./fulfillment-chart";
 import { InvestigationsFeedbackView, investigationsMeta } from "./investigations-section";
 import { MetricScores } from "./metric-scores";
@@ -115,7 +115,7 @@ export function FeedbackView({
 
       {revealOpen ? <PatientRevealDetails sessionId={session.id} /> : null}
 
-      <FeedbackSection
+      <ExpandableSection
         title="Moments"
         meta={`${positiveMarkers.length} strengths, ${negativeMarkers.length} to improve`}
         testId="feedback-moments"
@@ -141,9 +141,9 @@ export function FeedbackView({
             emptyText="Nothing major was flagged as lacking."
           />
         </div>
-      </FeedbackSection>
+      </ExpandableSection>
 
-      <FeedbackSection
+      <ExpandableSection
         title="Checklist"
         meta={
           forgottenCount === 0
@@ -170,18 +170,18 @@ export function FeedbackView({
           </div>
           <FulfillmentChart feedback={feedback} bare />
         </div>
-      </FeedbackSection>
+      </ExpandableSection>
 
-      <FeedbackSection
+      <ExpandableSection
         title="Tests"
         meta={investigationsMeta(feedback.investigations)}
         testId="feedback-investigations"
         {...section("investigations")}
       >
         <InvestigationsFeedbackView value={feedback.investigations} />
-      </FeedbackSection>
+      </ExpandableSection>
 
-      <FeedbackSection
+      <ExpandableSection
         title="Transcript"
         meta={`${utterances.length} turns`}
         testId="feedback-transcript"
@@ -194,7 +194,7 @@ export function FeedbackView({
           highlightUtteranceId={highlightUtteranceId}
           bare
         />
-      </FeedbackSection>
+      </ExpandableSection>
     </div>
   );
 }

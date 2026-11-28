@@ -437,8 +437,9 @@ h1, h2, [data-slot="card-title"], [data-slot="dialog-title"] {
   box-shadow: var(--shadow-panel);
 }
 
-/* Feedback page: expandable sections and the reveal card share the panel look. */
+/* Feedback and dashboard: expandable sections, the reveal card and first-screen panels share the panel look. */
 .feedback-section,
+.dashboard-panel,
 [data-testid="patient-reveal"] {
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-panel);
@@ -522,4 +523,52 @@ h1, h2, [data-slot="card-title"], [data-slot="dialog-title"] {
 
 [data-testid="weakest-metric"] {
   border: 1px solid color-mix(in srgb, var(--destructive) 25%, transparent);
+}
+
+/*
+ * Dashboard: on large screens the page is exactly one viewport high (below the
+ * app header and the main padding), so nothing scrolls but the session list.
+ * Very short windows fall back to page scrolling.
+ */
+@media (min-width: 1024px) {
+  /* Subtracts the 77px app header and the main padding (1.5rem top, 1rem bottom here). */
+  .dashboard-fit {
+    height: calc(100dvh - 77px - 1.5rem - 1rem);
+    min-height: 40rem;
+  }
+
+  .app-content:has(.dashboard-fit) {
+    padding-bottom: 1rem;
+  }
+
+  .dashboard-insight {
+    height: 11.5rem;
+  }
+
+  .dashboard-insight [data-testid="radar-chart"] [data-slot="chart"] {
+    max-height: 9rem;
+  }
+
+  .dashboard-insight [data-testid="trend-chart"] [data-slot="chart"] {
+    height: 8rem;
+  }
+
+  /* One line of metric buttons; it scrolls sideways instead of wrapping. */
+  .dashboard-insight [data-testid="trend-chart"] [role="group"] {
+    max-width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .dashboard-insight [data-testid="trend-chart"] [role="group"] > * {
+    flex-shrink: 0;
+  }
+}
+
+.dashboard-tabs {
+  width: fit-content;
+  padding: 0.25rem;
+  border-radius: var(--radius);
+  background: var(--muted);
 }

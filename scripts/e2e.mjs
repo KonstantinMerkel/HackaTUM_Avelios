@@ -1257,13 +1257,37 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
 
   ab(["open", `${webBase}/dashboard`]);
   await waitFor(exists("[data-testid=dashboard-page]"), "the dashboard");
-  await waitFor(
-    "!!document.querySelector('[data-testid=radar-chart] .recharts-polygon') && !!document.querySelector('[data-testid=trend-chart] .recharts-line-curve')",
-    "the dashboard charts to paint",
-  );
 
-  assert.ok(await present("[data-testid=missed-categories]"), "missed categories");
-  assert.ok(await present("[data-testid=weakest-metric]"), "weakest metric");
+  // One screen: tiles, the case map with the next-case button, the insights
+  // tabs (skills, trends, checklist gaps), the focus area and the sessions.
+  for (const testId of [
+    "dashboard-average-score",
+    "dashboard-session-count",
+    "dashboard-coverage",
+    "dashboard-next-case",
+    "dashboard-case-map",
+    "dashboard-insights",
+    "weakest-metric",
+    "session-list",
+  ]) {
+    assert.ok(await present(`[data-testid=${testId}]`), `dashboard first screen shows ${testId}`);
+  }
+
+  assert.ok(await present("[data-testid=missed-categories]"), "missed categories stay in the DOM");
+  const fits = await evaluate(
+    "document.documentElement.scrollHeight <= window.innerHeight + 1 || window.innerHeight < 800",
+  );
+  assert.ok(fits, "the desktop dashboard fits the viewport without page scrolling");
+  ab(["click", "[data-testid=dashboard-tab-trends]"]);
+  await waitFor(
+    "!!document.querySelector('[data-testid=trend-chart] .recharts-line-curve')",
+    "the trend chart to paint",
+  );
+  ab(["click", "[data-testid=dashboard-tab-skills]"]);
+  await waitFor(
+    "!!document.querySelector('[data-testid=radar-chart] .recharts-polygon')",
+    "the radar chart to paint",
+  );
   await waitFor(exists("[data-testid=case-map]"), "the case map");
   await sleep(600);
   shot("e2e-05-dashboard.png", { full: false });
