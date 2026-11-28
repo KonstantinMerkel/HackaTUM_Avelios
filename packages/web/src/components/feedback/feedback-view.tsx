@@ -46,7 +46,7 @@ export function FeedbackView({
         <SummaryStat
           label="Duration"
           value={formatClock(feedback.durationMs)}
-          hint={`expected ${formatClock(feedback.expectedDurationMs)}`}
+          hint="time spent in the conversation"
         />
         <SummaryStat
           label="Checklist"

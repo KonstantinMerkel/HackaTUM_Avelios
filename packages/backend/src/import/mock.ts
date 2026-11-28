@@ -1,6 +1,7 @@
 import {
   CHECKLIST_CATEGORIES,
   expectedDurationForComplexity,
+  hardLimitForComplexity,
   type ChecklistItem,
   type Complexity,
   type NewMedicalRecord,
@@ -141,6 +142,7 @@ export function mockExtractRecord(text: string, source = "unstructured-case-file
     topics: topics.length > 0 ? topics : ["unstructured case"],
     complexity,
     expectedDurationMinutes: expectedDurationForComplexity(complexity),
+    hardLimitMinutes: hardLimitForComplexity(complexity),
     briefing:
       normaliseText(section(text, ["Briefing"])) ||
       `A patient presents with: ${chiefComplaint.toLowerCase()}.`,

@@ -26,6 +26,7 @@ export const records = sqliteTable("records", {
   topics: text("topics", { mode: "json" }).$type<string[]>().notNull(),
   complexity: text("complexity", { enum: ["low", "medium", "high"] }).$type<Complexity>().notNull(),
   expectedDurationMinutes: integer("expected_duration_minutes").notNull(),
+  hardLimitMinutes: integer("hard_limit_minutes").notNull(),
   briefing: text("briefing").notNull(),
   checklist: text("checklist", { mode: "json" }).$type<ChecklistItem[]>().notNull(),
   createdAt,

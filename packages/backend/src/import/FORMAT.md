@@ -60,8 +60,10 @@ space. List sections take one item per bullet; semicolons also separate items.
 `None`, `none known`, `no known allergies`, `nil` and `n/a` produce an empty
 list.
 
-`expectedDurationMinutes` is derived from complexity (low 8, medium 12, high 15)
-and never read from the file.
+`expectedDurationMinutes` (low 8, medium 12, high 15) and `hardLimitMinutes`
+(low 12, medium 18, high 23) are derived from complexity and never read from
+the file. The expected duration is hidden from the student and only scores time
+effectiveness; the hard limit is the visible session deadline.
 
 ## Checklist categories
 

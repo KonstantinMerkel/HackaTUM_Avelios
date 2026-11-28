@@ -19,6 +19,7 @@ const record: MedicalRecord = {
   topics: ["acute chest pain", "cardiology"],
   complexity: "medium",
   expectedDurationMinutes: 12,
+  hardLimitMinutes: 18,
   briefing: "A 54-year-old woman presents with chest pain.",
   checklist: [
     { id: "c1", category: "current complaint", finding: "pain radiates to the left arm" },

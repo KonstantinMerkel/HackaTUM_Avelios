@@ -5,7 +5,7 @@ export const MetricKeySchema = z.enum([
   "empathy",
   "goalDirectedness",
   "layComprehensibility",
-  "timeManagement",
+  "timeEffectiveness",
 ]);
 export type MetricKey = z.infer<typeof MetricKeySchema>;
 
@@ -51,12 +51,20 @@ export const LayComprehensibilityDetailsSchema = z.object({
 });
 export type LayComprehensibilityDetails = z.infer<typeof LayComprehensibilityDetailsSchema>;
 
-export const TimeManagementDetailsSchema = z.object({
+export const TimeEffectivenessVerdictSchema = z.enum([
+  "within_expected",
+  "over_expected",
+  "time_limit",
+]);
+export type TimeEffectivenessVerdict = z.infer<typeof TimeEffectivenessVerdictSchema>;
+
+export const TimeEffectivenessDetailsSchema = z.object({
   actualDurationMs: z.number().int().nonnegative(),
   expectedDurationMs: z.number().int().nonnegative(),
-  checklistCoveragePercent: z.number().min(0).max(100),
+  hardLimitMs: z.number().int().nonnegative(),
+  verdict: TimeEffectivenessVerdictSchema,
 });
-export type TimeManagementDetails = z.infer<typeof TimeManagementDetailsSchema>;
+export type TimeEffectivenessDetails = z.infer<typeof TimeEffectivenessDetailsSchema>;
 
 /**
  * One scored skill. Discriminated on `key` so `details` is typed per metric.
@@ -87,10 +95,10 @@ export const MetricResultSchema = z.discriminatedUnion("key", [
     details: LayComprehensibilityDetailsSchema,
   }),
   z.object({
-    key: z.literal("timeManagement"),
+    key: z.literal("timeEffectiveness"),
     score: MetricScoreSchema,
     summary: z.string(),
-    details: TimeManagementDetailsSchema,
+    details: TimeEffectivenessDetailsSchema,
   }),
 ]);
 export type MetricResult = z.infer<typeof MetricResultSchema>;
@@ -140,7 +148,7 @@ export const DiagnosisComparisonSchema = z.object({
 });
 export type DiagnosisComparison = z.infer<typeof DiagnosisComparisonSchema>;
 
-export const FeedbackSchema = z.object({
+const FeedbackObjectSchema = z.object({
   sessionId: z.string(),
   metrics: z.array(MetricResultSchema),
   wentWell: z.array(z.string()),
@@ -151,8 +159,41 @@ export const FeedbackSchema = z.object({
   markers: z.array(TranscriptMarkerSchema),
   checklist: z.array(ChecklistResultSchema),
   durationMs: z.number().int().nonnegative(),
-  expectedDurationMs: z.number().int().nonnegative(),
   /** Which evaluator produced the signals behind this feedback. */
   evaluator: z.enum(["jev", "llm"]).optional(),
 });
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Feedback persisted before the time-management metric was removed still
+ * carries that metric, its markers and an expected duration. Drop those fields
+ * before validation so old rows can be read.
+ */
+function withoutLegacyFeedbackFields(value: unknown): unknown {
+  if (!isRecord(value)) {
+    return value;
+  }
+
+  const next: Record<string, unknown> = { ...value };
+  delete next.expectedDurationMs;
+
+  if (Array.isArray(next.metrics)) {
+    next.metrics = next.metrics.filter(
+      (metric) => !isRecord(metric) || metric.key !== "timeManagement",
+    );
+  }
+
+  if (Array.isArray(next.markers)) {
+    next.markers = next.markers.filter(
+      (marker) => !isRecord(marker) || marker.metric !== "timeManagement",
+    );
+  }
+
+  return next;
+}
+
+export const FeedbackSchema = z.preprocess(withoutLegacyFeedbackFields, FeedbackObjectSchema);
 export type Feedback = z.infer<typeof FeedbackSchema>;

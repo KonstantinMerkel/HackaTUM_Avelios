@@ -4,18 +4,19 @@ import { formatClock } from "./time";
 
 export interface SessionTimerProps {
   elapsedMs: number;
-  expectedDurationMs: number;
   hardLimitMs: number;
   ended?: boolean;
   className?: string;
 }
 
-function timerTone(elapsedMs: number, expectedDurationMs: number, hardLimitMs: number): string {
-  if (elapsedMs >= expectedDurationMs || elapsedMs >= hardLimitMs * 0.9) {
+const WARNING_REMAINING_MS = 2 * 60_000;
+
+function timerTone(elapsedMs: number, hardLimitMs: number): string {
+  if (elapsedMs >= hardLimitMs) {
     return "text-destructive";
   }
 
-  if (elapsedMs >= expectedDurationMs * 0.8 || elapsedMs >= hardLimitMs * 0.75) {
+  if (hardLimitMs - elapsedMs <= WARNING_REMAINING_MS) {
     return "text-amber-600 dark:text-amber-500";
   }
 
@@ -24,30 +25,32 @@ function timerTone(elapsedMs: number, expectedDurationMs: number, hardLimitMs: n
 
 export function SessionTimer({
   elapsedMs,
-  expectedDurationMs,
   hardLimitMs,
   ended = false,
   className,
 }: SessionTimerProps) {
+  const remainingMs = Math.max(0, hardLimitMs - elapsedMs);
+
   return (
     <div
       data-testid="timer"
       role="timer"
-      aria-label={`Elapsed ${formatClock(elapsedMs)}`}
+      aria-label={`Elapsed ${formatClock(elapsedMs)}, ${formatClock(remainingMs)} remaining`}
       className={cn("flex items-center gap-2", className)}
     >
       <TimerIcon className="size-4 text-muted-foreground" aria-hidden />
       <span
         className={cn(
           "font-mono text-xl leading-none font-medium tabular-nums",
-          timerTone(elapsedMs, expectedDurationMs, hardLimitMs),
+          timerTone(elapsedMs, hardLimitMs),
         )}
       >
         {formatClock(elapsedMs)}
       </span>
       <span className="text-xs text-muted-foreground">
-        expected {formatClock(expectedDurationMs)}
-        {ended ? "" : ` / limit ${formatClock(hardLimitMs)}`}
+        {ended
+          ? "session ended"
+          : `limit ${formatClock(hardLimitMs)} / ${formatClock(remainingMs)} left`}
       </span>
     </div>
   );

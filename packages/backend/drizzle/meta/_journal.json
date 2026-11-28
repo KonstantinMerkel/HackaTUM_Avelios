@@ -8,6 +8,13 @@
       "when": 1795826682443,
       "tag": "0000_gray_stick",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795858078421,
+      "tag": "0001_slow_barracuda",
+      "breakpoints": true
     }
   ]
 }

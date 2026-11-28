@@ -14,6 +14,7 @@
     "topics": ["cardiology", "acute chest pain", "myocardial infarction"],
     "complexity": "high",
     "expectedDurationMinutes": 15,
+    "hardLimitMinutes": 23,
     "briefing": "You are on the emergency department rotation. A 62-year-old man was brought in by ambulance with chest pain that started while he was shovelling snow.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Radiation of the pain to the left arm or jaw" },
@@ -43,6 +44,7 @@
     "topics": ["cardiology", "palpitations", "arrhythmia"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 74-year-old woman comes to the outpatient clinic because of episodes of a racing, irregular heartbeat since yesterday.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Palpitations described as fast and irregular" },
@@ -70,6 +72,7 @@
     "topics": ["cardiology", "dyspnoea", "heart failure"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 70-year-old man with known heart failure attends the clinic with worsening breathlessness and ankle swelling over the past week.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Orthopnoea or need for extra pillows" },
@@ -97,6 +100,7 @@
     "topics": ["pulmonology", "dyspnoea", "COPD"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 66-year-old man with known COPD presents to the practice with four days of worsening breathlessness and green sputum.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Increased sputum volume and change to green colour" },
@@ -124,6 +128,7 @@
     "topics": ["pulmonology", "infection", "fever"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 34-year-old woman attends the walk-in clinic with three days of fever, productive cough and pleuritic chest pain.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Fever and productive cough with yellow sputum" },
@@ -152,6 +157,7 @@
     "topics": ["pulmonology", "wheeze", "asthma"],
     "complexity": "low",
     "expectedDurationMinutes": 8,
+    "hardLimitMinutes": 12,
     "briefing": "A 24-year-old student comes to the practice after a week of night-time wheeze following a cold.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Night-time wheeze and cough after a viral infection" },
@@ -179,6 +185,7 @@
     "topics": ["gastroenterology", "gastrointestinal bleeding", "acute abdominal pain"],
     "complexity": "high",
     "expectedDurationMinutes": 15,
+    "hardLimitMinutes": 23,
     "briefing": "A 48-year-old man is brought to the emergency department after vomiting blood and passing black stools.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Haematemesis and melaena" },
@@ -208,6 +215,7 @@
     "topics": ["gastroenterology", "acute abdominal pain", "pancreatitis"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 41-year-old woman comes to the emergency department with sudden severe upper abdominal pain radiating to the back after a fatty meal.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Constant epigastric pain radiating to the back" },
@@ -236,6 +244,7 @@
     "topics": ["gastroenterology", "chronic abdominal pain", "irritable bowel syndrome"],
     "complexity": "low",
     "expectedDurationMinutes": 8,
+    "hardLimitMinutes": 12,
     "briefing": "A 29-year-old nurse attends the practice with eight months of crampy abdominal pain, bloating and alternating bowel habits.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Alternating diarrhoea and constipation for eight months" },
@@ -263,6 +272,7 @@
     "topics": ["neurology", "headache", "migraine"],
     "complexity": "low",
     "expectedDurationMinutes": 8,
+    "hardLimitMinutes": 12,
     "briefing": "A 32-year-old graphic designer comes to the practice with recurrent one-sided throbbing headaches and nausea.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Unilateral throbbing headache lasting hours" },
@@ -290,6 +300,7 @@
     "topics": ["neurology", "stroke", "focal neurological deficit"],
     "complexity": "high",
     "expectedDurationMinutes": 15,
+    "hardLimitMinutes": 23,
     "briefing": "A 71-year-old man is brought to the emergency department by his daughter because of sudden right arm weakness and slurred speech that started two hours ago.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Time the symptoms started and last known well" },
@@ -319,6 +330,7 @@
     "topics": ["neurology", "seizure", "loss of consciousness"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 19-year-old student is brought to the emergency department after a witnessed collapse with shaking at a party.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Witness description of the event and duration" },
@@ -346,6 +358,7 @@
     "topics": ["endocrinology", "diabetes", "metabolic emergency"],
     "complexity": "high",
     "expectedDurationMinutes": 15,
+    "hardLimitMinutes": 23,
     "briefing": "A 22-year-old woman with type 1 diabetes is brought to the emergency department with vomiting, abdominal pain and drowsiness after running out of insulin.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Vomiting, abdominal pain, thirst and polyuria" },
@@ -374,6 +387,7 @@
     "topics": ["endocrinology", "fatigue", "thyroid disease"],
     "complexity": "low",
     "expectedDurationMinutes": 8,
+    "hardLimitMinutes": 12,
     "briefing": "A 45-year-old accountant attends the practice with six months of fatigue, weight gain, cold intolerance and constipation.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Fatigue, weight gain and cold intolerance" },
@@ -401,6 +415,7 @@
     "topics": ["endocrinology", "palpitations", "thyroid disease"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 28-year-old marketing assistant presents with three months of palpitations, weight loss, heat intolerance and anxiety.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Palpitations, heat intolerance and sweating" },
@@ -429,6 +444,7 @@
     "topics": ["infectious disease", "headache", "meningitis"],
     "complexity": "high",
     "expectedDurationMinutes": 15,
+    "hardLimitMinutes": 23,
     "briefing": "A 26-year-old childcare worker is brought to the emergency department with severe headache, fever and neck stiffness for two days.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Severe headache, fever and neck stiffness" },
@@ -457,6 +473,7 @@
     "topics": ["infectious disease", "fever", "endocarditis"],
     "complexity": "high",
     "expectedDurationMinutes": 15,
+    "hardLimitMinutes": 23,
     "briefing": "A 55-year-old man with a mechanical aortic valve presents with three weeks of fever, night sweats and weight loss.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Fever pattern and drenching night sweats" },
@@ -486,6 +503,7 @@
     "topics": ["infectious disease", "sore throat", "fatigue"],
     "complexity": "low",
     "expectedDurationMinutes": 8,
+    "hardLimitMinutes": 12,
     "briefing": "A 20-year-old student comes to the campus clinic with a week of severe sore throat, fever, fatigue and swollen neck glands.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Severe sore throat and fever" },
@@ -513,6 +531,7 @@
     "topics": ["gynecology", "acute abdominal pain", "pregnancy"],
     "complexity": "high",
     "expectedDurationMinutes": 15,
+    "hardLimitMinutes": 23,
     "briefing": "A 27-year-old woman is brought to the emergency department with sudden left lower abdominal pain, dizziness and seven weeks of amenorrhoea.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Sudden severe unilateral lower abdominal pain" },
@@ -544,6 +563,7 @@
     "topics": ["gynecology", "acute abdominal pain", "ovarian torsion"],
     "complexity": "high",
     "expectedDurationMinutes": 15,
+    "hardLimitMinutes": 23,
     "briefing": "A 31-year-old woman comes to the emergency department with sudden severe right lower abdominal pain and vomiting.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Sudden severe colicky right lower abdominal pain" },
@@ -573,6 +593,7 @@
     "topics": ["gynecology", "pelvic pain", "dysmenorrhoea"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 24-year-old student attends the gynecology clinic with three years of severe period pain and pain during intercourse.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Cyclical severe pelvic pain during menstruation" },
@@ -601,6 +622,7 @@
     "topics": ["urology", "renal colic", "acute abdominal pain"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 38-year-old man comes to the emergency department with severe colicky left flank pain radiating to the groin.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Colicky flank pain radiating to the groin" },
@@ -628,6 +650,7 @@
     "topics": ["urology", "lower urinary tract symptoms", "benign prostatic hyperplasia"],
     "complexity": "low",
     "expectedDurationMinutes": 8,
+    "hardLimitMinutes": 12,
     "briefing": "A 68-year-old retired electrician attends the practice with two years of nocturia, weak stream and urinary hesitancy.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Nocturia, weak stream and hesitancy" },
@@ -654,6 +677,7 @@
     "topics": ["urology", "urinary tract infection", "fever"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 25-year-old woman presents with three days of urinary burning and new fever with right flank pain.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Dysuria, frequency and lower abdominal discomfort" },
@@ -682,6 +706,7 @@
     "topics": ["psychiatry", "low mood", "depression"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 35-year-old teacher attends the practice with four months of low mood, loss of interest and disturbed sleep.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Persistent low mood and anhedonia for four months" },
@@ -711,6 +736,7 @@
     "topics": ["psychiatry", "panic attack", "anxiety"],
     "complexity": "low",
     "expectedDurationMinutes": 8,
+    "hardLimitMinutes": 12,
     "briefing": "A 28-year-old software developer presents with recurrent sudden attacks of palpitations, breathlessness and fear of dying.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Sudden episodes peaking within minutes" },
@@ -738,6 +764,7 @@
     "topics": ["psychiatry", "substance misuse", "withdrawal"],
     "complexity": "high",
     "expectedDurationMinutes": 15,
+    "hardLimitMinutes": 23,
     "briefing": "A 44-year-old man presents with tremor, sweating and agitation two days after stopping heavy alcohol use.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Time since last drink and daily amount" },
@@ -767,6 +794,7 @@
     "topics": ["musculoskeletal", "low back pain", "radiculopathy"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 42-year-old warehouse worker presents with low back pain radiating down the left leg after lifting a heavy crate.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Radiating leg pain in a dermatomal pattern" },
@@ -794,6 +822,7 @@
     "topics": ["musculoskeletal", "joint pain", "inflammatory arthritis"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "A 36-year-old graphic designer presents with four months of symmetrical hand and wrist pain, swelling and morning stiffness.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Symmetrical small joint pain and swelling" },
@@ -822,6 +851,7 @@
     "topics": ["musculoskeletal", "knee pain", "osteoarthritis"],
     "complexity": "low",
     "expectedDurationMinutes": 8,
+    "hardLimitMinutes": 12,
     "briefing": "A 67-year-old woman attends the practice with a year of right knee pain and stiffness on walking.",
     "checklist": [
       { "id": "current-complaint-1", "category": "current complaint", "finding": "Pain on weight bearing and climbing stairs" },

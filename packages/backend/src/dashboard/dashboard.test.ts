@@ -36,6 +36,7 @@ function insertRecord(id: string, chiefComplaint: string): void {
       topics: ["cardiology"],
       complexity: "low",
       expectedDurationMinutes: 8,
+      hardLimitMinutes: 12,
       briefing: `Briefing for ${id}`,
       checklist: [],
     })
@@ -122,7 +123,7 @@ function metricResult(key: MetricKey, score: MetricScore): MetricResult {
         summary: "Language summary",
         details: { jargonTerms: [], averageSentenceWords: 12, readabilityScore: score },
       };
-    case "timeManagement":
+    case "timeEffectiveness":
       return {
         key,
         score,
@@ -130,7 +131,8 @@ function metricResult(key: MetricKey, score: MetricScore): MetricResult {
         details: {
           actualDurationMs: 600_000,
           expectedDurationMs: 720_000,
-          checklistCoveragePercent: 50,
+          hardLimitMs: 1_080_000,
+          verdict: "within_expected",
         },
       };
   }
@@ -181,7 +183,6 @@ function makeFeedback(
     markers: options.markers ?? [],
     checklist: options.checklist ?? [],
     durationMs: 600_000,
-    expectedDurationMs: 720_000,
   };
 }
 
@@ -226,7 +227,6 @@ describe("buildDashboard", () => {
           empathy: 60,
           goalDirectedness: 70,
           layComprehensibility: 50,
-          timeManagement: 80,
         },
         fulfillmentPercents: [0, 40, 60],
         markers: [
@@ -249,7 +249,6 @@ describe("buildDashboard", () => {
           empathy: 80,
           goalDirectedness: 60,
           layComprehensibility: 70,
-          timeManagement: 60,
         },
         fulfillmentPercents: [0, 30, 80],
         markers: [
@@ -278,7 +277,7 @@ describe("buildDashboard", () => {
       empathy: 70,
       goalDirectedness: 65,
       layComprehensibility: 60,
-      timeManagement: 70,
+      timeEffectiveness: 70,
     });
 
     expect(dashboard.trend.map((point) => point.sessionId)).toEqual(["text", "voice"]);
@@ -290,8 +289,8 @@ describe("buildDashboard", () => {
 
     expect(dashboard.sessions.map((session) => session.sessionId)).toEqual(["voice", "text"]);
     expect(dashboard.sessions[0]?.diagnosisHiddenTitle).toBe("Complaint for voice");
-    expect(dashboard.sessions[0]?.overallScore).toBe(62);
-    expect(dashboard.sessions[1]?.overallScore).toBe(65);
+    expect(dashboard.sessions[0]?.overallScore).toBe(64);
+    expect(dashboard.sessions[1]?.overallScore).toBe(63);
 
     expect(dashboard.weakestMetric).toEqual({
       key: "conversationBalance",
@@ -351,7 +350,6 @@ describe("buildDashboard", () => {
             empathy: index * 10,
             goalDirectedness: 100,
             layComprehensibility: 100,
-            timeManagement: 100,
           },
         }),
       );
@@ -368,6 +366,45 @@ describe("buildDashboard", () => {
     expect(dashboard.weakestMetric?.key).toBe("empathy");
   });
 
+  it("aggregates time effectiveness over all evaluated sessions, not only the window", () => {
+    const verdicts: { verdict: "within_expected" | "over_expected" | "time_limit"; score: number }[] =
+      [
+        ...Array.from({ length: 3 }, () => ({ verdict: "within_expected" as const, score: 100 })),
+        ...Array.from({ length: 5 }, () => ({ verdict: "over_expected" as const, score: 40 })),
+        ...Array.from({ length: 4 }, () => ({ verdict: "time_limit" as const, score: 0 })),
+      ];
+
+    verdicts.forEach((entry, index) => {
+      const id = `time-${index}`;
+      insertSession(id, BASE_STARTED_AT + index * DAY_MS);
+      const value = makeFeedback(id);
+      value.metrics = value.metrics.map((metric) =>
+        metric.key === "timeEffectiveness"
+          ? {
+              ...metric,
+              score: entry.score,
+              details: { ...metric.details, verdict: entry.verdict },
+            }
+          : metric,
+      );
+      insertFeedback(id, value);
+    });
+
+    const dashboard = buildDashboard();
+
+    expect(dashboard.timeEffectiveness).toEqual({
+      averageScore: 42,
+      withinExpectedPercent: 25,
+      sessionCount: 12,
+      verdictCounts: {
+        within_expected: 3,
+        over_expected: 5,
+        time_limit: 4,
+      },
+    });
+    expect(dashboard.trend).toHaveLength(DASHBOARD_WINDOW_SESSIONS);
+  });
+
   it("includes ended sessions that have not been evaluated yet", () => {
     insertSession("unscored", BASE_STARTED_AT);
 
@@ -381,6 +418,45 @@ describe("buildDashboard", () => {
       overallScore: null,
     });
     expect(dashboard.trend).toEqual([]);
+  });
+
+  it("reads legacy feedback that still has timeManagement and expectedDurationMs", async () => {
+    insertSession("legacy", BASE_STARTED_AT);
+    const legacy = {
+      ...makeFeedback("legacy", { scores: { empathy: 40 } }),
+      expectedDurationMs: 720_000,
+    };
+    legacy.metrics = [
+      ...legacy.metrics,
+      {
+        key: "timeManagement",
+        score: 80,
+        summary: "Legacy time score",
+        details: {
+          actualDurationMs: 600_000,
+          expectedDurationMs: 720_000,
+          checklistCoveragePercent: 50,
+        },
+      },
+    ] as unknown as Feedback["metrics"];
+    insertFeedback("legacy", legacy);
+
+    const dashboard = buildDashboard();
+
+    expect(dashboard.radar.map((point) => point.key)).not.toContain("timeManagement");
+    expect(dashboard.trend[0]?.scores).not.toHaveProperty("timeManagement");
+    expect(dashboard.weakestMetric?.key).toBe("empathy");
+
+    const feedbackResponse = await app.request("/api/sessions/legacy/feedback");
+    expect(feedbackResponse.status).toBe(200);
+    const payload = (await feedbackResponse.json()) as Record<string, unknown>;
+    expect(payload).not.toHaveProperty("expectedDurationMs");
+    expect(JSON.stringify(payload)).not.toContain("timeManagement");
+
+    const dashboardResponse = await app.request("/api/dashboard");
+    expect(dashboardResponse.status).toBe(200);
+    const dashboardPayload = DashboardSchema.parse(await dashboardResponse.json());
+    expect(dashboardPayload.sessions[0]?.sessionId).toBe("legacy");
   });
 
   it("serves the dashboard through GET /api/dashboard", async () => {

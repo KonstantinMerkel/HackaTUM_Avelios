@@ -73,7 +73,6 @@ export function ConversationScreen({
         <div className="flex flex-wrap items-center gap-3">
           <SessionTimer
             elapsedMs={elapsedMs}
-            expectedDurationMs={session.expectedDurationMinutes * 60_000}
             hardLimitMs={session.hardLimitMinutes * 60_000}
             ended={ended}
           />

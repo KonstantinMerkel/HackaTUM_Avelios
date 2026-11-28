@@ -5,7 +5,7 @@ export const METRIC_LABELS: Record<MetricKey, string> = {
   empathy: "Empathy",
   goalDirectedness: "Goal-directedness",
   layComprehensibility: "Lay comprehensibility",
-  timeManagement: "Time management",
+  timeEffectiveness: "Time effectiveness",
 };
 
 const sessionDate = new Intl.DateTimeFormat("en-GB", {

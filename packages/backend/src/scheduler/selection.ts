@@ -17,20 +17,12 @@ interface RecordGroup {
   personas: Persona[];
 }
 
-const COMPLEXITY_WEIGHT: Record<Complexity, number> = {
-  low: 0.4,
-  medium: 0.8,
-  high: 1.2,
-};
-
 /** New students start varied, but favour shorter and easier cases. */
 const START_COMPLEXITY_BIAS: Record<Complexity, number> = {
   low: 1.6,
   medium: 1,
   high: 0.55,
 };
-
-const CHECKLIST_DEPTH_REFERENCE = 8;
 
 function pairKey(recordId: string, personaId: string): string {
   return `${recordId}::${personaId}`;
@@ -82,8 +74,7 @@ function averageUrgency(profile: StudentProfile, kind: "category" | "topic", nam
 
 /**
  * Record weight from the patterns it trains: its topics, the checklist
- * categories it covers, and how much it exercises structure and time
- * management through complexity and checklist depth.
+ * categories it covers and how much it exercises goal-directed structure.
  */
 function recordWeight(profile: StudentProfile, record: RecordCandidate, rng: () => number): number {
   const { sessionCount, patterns } = profile.schedulerState;
@@ -97,11 +88,7 @@ function recordWeight(profile: StudentProfile, record: RecordCandidate, rng: () 
   const topicUrgency = averageUrgency(profile, "topic", record.topics);
   const categoryUrgency = averageUrgency(profile, "category", categories);
   const goalUrgency = skillUrgency(profile, "goalDirectedness");
-  const timeUrgency = skillUrgency(profile, "timeManagement");
-  const depth = Math.min(1.5, record.checklist.length / CHECKLIST_DEPTH_REFERENCE);
-  const traitScore =
-    0.6 * goalUrgency * COMPLEXITY_WEIGHT[record.complexity] +
-    0.5 * timeUrgency * Math.max(0.4, depth);
+  const traitScore = 0.6 * goalUrgency;
 
   const weight = 0.4 + 2.4 * topicUrgency + 2 * categoryUrgency + traitScore;
   return weight * (0.85 + 0.3 * rng());

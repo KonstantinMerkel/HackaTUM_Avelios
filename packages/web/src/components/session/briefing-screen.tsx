@@ -1,5 +1,5 @@
 import type { SessionView } from "@app/shared";
-import { ArrowRightIcon, ClockIcon, TimerIcon } from "lucide-react";
+import { ArrowRightIcon, TimerIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,13 +34,6 @@ export function BriefingScreen({ session, onBegin }: BriefingScreenProps) {
           {session.briefing}
         </p>
         <dl className="grid gap-3 sm:grid-cols-2">
-          <div className="flex items-start gap-2 rounded-lg bg-muted/60 p-3">
-            <ClockIcon className="mt-0.5 size-4 text-muted-foreground" aria-hidden />
-            <div>
-              <dt className="text-xs text-muted-foreground">Expected duration</dt>
-              <dd className="text-sm font-medium">{session.expectedDurationMinutes} minutes</dd>
-            </div>
-          </div>
           <div className="flex items-start gap-2 rounded-lg bg-muted/60 p-3">
             <TimerIcon className="mt-0.5 size-4 text-muted-foreground" aria-hidden />
             <div>

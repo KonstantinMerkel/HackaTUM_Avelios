@@ -4,6 +4,7 @@ import {
   NewMedicalRecordSchema,
   SexSchema,
   expectedDurationForComplexity,
+  hardLimitForComplexity,
   type ChecklistItem,
   type Complexity,
   type NewMedicalRecord,
@@ -299,6 +300,7 @@ export function parseCaseFile(text: string, options: { source?: string } = {}): 
     topics: slugTopics(byKey.get("topics")),
     complexity,
     expectedDurationMinutes: expectedDurationForComplexity(complexity),
+    hardLimitMinutes: hardLimitForComplexity(complexity),
     briefing: scalar(byKey.get("briefing")),
     checklist: parseChecklist(byKey.get("checklist")),
   };

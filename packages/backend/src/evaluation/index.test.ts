@@ -22,6 +22,7 @@ const baseRecord: Omit<MedicalRecord, "id"> = {
   topics: ["acute chest pain", "cardiology"],
   complexity: "medium",
   expectedDurationMinutes: 12,
+  hardLimitMinutes: 18,
   briefing: "Emergency department, chest pain.",
   checklist: [
     {
@@ -65,6 +66,7 @@ function insertRecord(record: MedicalRecord): MedicalRecord {
       topics: record.topics,
       complexity: record.complexity,
       expectedDurationMinutes: record.expectedDurationMinutes,
+      hardLimitMinutes: record.hardLimitMinutes,
       briefing: record.briefing,
       checklist: record.checklist,
     })
@@ -99,6 +101,7 @@ interface SessionSeed {
   startedAt?: number;
   endedAt?: number | null;
   suspectedDiagnosis?: string | null;
+  endReason?: "student" | "time_limit";
 }
 
 function insertSession(seed: SessionSeed): void {
@@ -114,9 +117,10 @@ function insertSession(seed: SessionSeed): void {
       status: seed.status ?? "ended",
       startedAt: seed.startedAt ?? 1_000_000,
       endedAt: seed.endedAt ?? 1_600_000,
-      hardLimitMinutes: 20,
+      hardLimitMinutes: 18,
       suspectedDiagnosis: seed.suspectedDiagnosis ?? null,
-      endReason: (seed.status ?? "ended") === "ended" ? "student" : null,
+      endReason:
+        seed.endReason ?? ((seed.status ?? "ended") === "ended" ? "student" : null),
     })
     .run();
 }
@@ -372,7 +376,6 @@ describe("evaluateSession in text mode", () => {
 
     expect(value.fulfillment.at(-1)?.percent).toBeLessThan(100);
     expect(value.durationMs).toBe(600_000);
-    expect(value.expectedDurationMs).toBe(720_000);
     expect(value.markers.some((marker) => marker.metric === "empathy" && marker.kind === "positive")).toBe(
       true,
     );
@@ -472,6 +475,7 @@ describe("evaluateSession in voice mode", () => {
         age: 45,
         complexity: "low",
         expectedDurationMinutes: 8,
+        hardLimitMinutes: 12,
         checklist: [{ id: "case:pain", category: "current complaint", finding: "Chest pain" }],
       }),
     );
@@ -508,6 +512,105 @@ describe("evaluateSession in voice mode", () => {
     expect(balance.details.interruptionCount).toBe(1);
     expect(balance.details.longestStudentMonologueMs).toBe(35000);
     expect(balance.details.studentSharePercent).toBeGreaterThan(80);
+  });
+});
+
+describe("time effectiveness", () => {
+  let counter = 0;
+  const enoughTurns = exchange([
+    "Do you have any allergies?",
+    "What medication do you take?",
+    "Is there any family history of heart problems?",
+  ]);
+
+  async function scoreTime(options: {
+    durationMs: number;
+    endReason?: "student" | "time_limit";
+    utterances?: UtteranceSeed[];
+  }): Promise<Feedback> {
+    counter += 1;
+    const id = `time-effectiveness-${counter}`;
+
+    insertRecord(recordFor(`record-${id}`));
+    insertPersona({
+      id: `persona-${id}`,
+      personalityTraits: ["calm"],
+      baselineEmotion: "calm",
+      talkativeness: "medium",
+      healthLiteracy: "medium",
+      speechStyle: "normal",
+      concerns: [],
+    });
+    insertSession({
+      id,
+      recordId: `record-${id}`,
+      personaId: `persona-${id}`,
+      startedAt: 1_000_000,
+      endedAt: 1_000_000 + options.durationMs,
+      endReason: options.endReason ?? "student",
+    });
+    insertUtterances(
+      id,
+      (options.utterances ?? enoughTurns).map((seed) => ({ ...seed, id: `${id}-${seed.id}` })),
+    );
+
+    return evaluateSession(id);
+  }
+
+  function timeDetails(value: Feedback) {
+    const entry = metric(value, "timeEffectiveness");
+
+    if (entry?.key !== "timeEffectiveness") {
+      throw new Error("time effectiveness metric missing");
+    }
+
+    return entry;
+  }
+
+  it("scores 100 when the student ends at or before the expected duration", async () => {
+    const value = await scoreTime({ durationMs: 600_000 });
+    const entry = timeDetails(value);
+
+    expect(entry.score).toBe(100);
+    expect(entry.details.verdict).toBe("within_expected");
+    expect(entry.details.expectedDurationMs).toBe(720_000);
+    expect(entry.details.hardLimitMs).toBe(1_080_000);
+    expect(value.metrics).toHaveLength(5);
+    expect(value.markers.some((marker) => marker.metric === "timeEffectiveness")).toBe(false);
+  });
+
+  it("treats the exact expected duration as within expected", async () => {
+    const value = await scoreTime({ durationMs: 720_000 });
+
+    expect(timeDetails(value).score).toBe(100);
+    expect(timeDetails(value).details.verdict).toBe("within_expected");
+  });
+
+  it("falls linearly from 50 to 0 between expected duration and hard limit", async () => {
+    const halfway = await scoreTime({ durationMs: 900_000 });
+    const nearLimit = await scoreTime({ durationMs: 1_000_000 });
+
+    expect(timeDetails(halfway).score).toBe(25);
+    expect(timeDetails(halfway).details.verdict).toBe("over_expected");
+    expect(timeDetails(nearLimit).score).toBe(11);
+    expect(timeDetails(nearLimit).score).toBeLessThan(timeDetails(halfway).score ?? 0);
+  });
+
+  it("scores 0 when the hard limit ended the session", async () => {
+    const value = await scoreTime({ durationMs: 1_080_000, endReason: "time_limit" });
+
+    expect(timeDetails(value).score).toBe(0);
+    expect(timeDetails(value).details.verdict).toBe("time_limit");
+  });
+
+  it("caps the score at 20 with fewer than three substantive turns", async () => {
+    const value = await scoreTime({
+      durationMs: 600_000,
+      utterances: exchange(["hi"], "Hello."),
+    });
+
+    expect(timeDetails(value).score).toBe(20);
+    expect(timeDetails(value).details.verdict).toBe("within_expected");
   });
 });
 
@@ -568,7 +671,6 @@ describe("evidence-based scoring", () => {
     expectBelow(value, "empathy", 25);
     expectBelow(value, "goalDirectedness", 20);
     expectBelow(value, "layComprehensibility", 50);
-    expectBelow(value, "timeManagement", 25);
     expect(
       value.markers.some(
         (marker) => marker.metric === "empathy" && marker.kind === "negative",
@@ -591,7 +693,6 @@ describe("evidence-based scoring", () => {
     expectBelow(value, "empathy", 50);
     expectBelow(value, "goalDirectedness", 20);
     expectBelow(value, "layComprehensibility", 60);
-    expectBelow(value, "timeManagement", 25);
   });
 
   it("caps every skill after a single message", async () => {
@@ -603,7 +704,6 @@ describe("evidence-based scoring", () => {
     expectBelow(value, "empathy", 30);
     expectBelow(value, "goalDirectedness", 40);
     expectBelow(value, "layComprehensibility", 40);
-    expectBelow(value, "timeManagement", 25);
   });
 
   it("gives empathy a neutral score, never 100, when the patient shows no emotion", async () => {
@@ -634,12 +734,10 @@ describe("evidence-based scoring", () => {
     const empathy = metric(value, "empathy");
     const goal = metric(value, "goalDirectedness");
     const lay = metric(value, "layComprehensibility");
-    const time = metric(value, "timeManagement");
 
     expect(empathy?.score).toBeGreaterThanOrEqual(70);
     expect(goal?.score).toBeGreaterThanOrEqual(60);
     expect(lay?.score).toBeGreaterThanOrEqual(80);
-    expect(time?.score).toBeGreaterThanOrEqual(60);
   });
 });
 
@@ -747,8 +845,7 @@ describe("decision-model evaluation", () => {
       expectBelow(value, "empathy", 25);
       expectBelow(value, "goalDirectedness", 20);
       expectBelow(value, "layComprehensibility", 50);
-      expectBelow(value, "timeManagement", 25);
-    }
+      }
   });
 
   it("penalises nonsense and off-topic questions on both paths", async () => {
@@ -766,8 +863,7 @@ describe("decision-model evaluation", () => {
       expectBelow(value, "empathy", 50);
       expectBelow(value, "goalDirectedness", 20);
       expectBelow(value, "layComprehensibility", 60);
-      expectBelow(value, "timeManagement", 25);
-    }
+      }
   });
 
   it("caps every skill after a single message on both paths", async () => {
@@ -779,8 +875,7 @@ describe("decision-model evaluation", () => {
       expectBelow(value, "empathy", 30);
       expectBelow(value, "goalDirectedness", 40);
       expectBelow(value, "layComprehensibility", 40);
-      expectBelow(value, "timeManagement", 25);
-    }
+      }
   });
 
   it("keeps empathy neutral without emotion on both paths", async () => {
@@ -812,12 +907,10 @@ describe("decision-model evaluation", () => {
       const empathy = metric(value, "empathy");
       const goal = metric(value, "goalDirectedness");
       const lay = metric(value, "layComprehensibility");
-      const time = metric(value, "timeManagement");
 
       expect(empathy?.score).toBeGreaterThanOrEqual(70);
       expect(goal?.score).toBeGreaterThanOrEqual(60);
       expect(lay?.score).toBeGreaterThanOrEqual(80);
-      expect(time?.score).toBeGreaterThanOrEqual(60);
     }
   });
 

@@ -153,6 +153,7 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
   const endedAt = session.endedAt ?? session.startedAt + lastUtteranceEndMs;
   const durationMs = Math.max(0, Math.round(endedAt - session.startedAt));
   const expectedDurationMs = record.expectedDurationMinutes * 60000;
+  const hardLimitMs = session.hardLimitMinutes * 60000;
 
   const suspectedDiagnosis = session.suspectedDiagnosis?.trim() ?? null;
   const context: SignalContext = {
@@ -181,6 +182,8 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
     signals,
     durationMs,
     expectedDurationMs,
+    hardLimitMs,
+    endReason: session.endReason ?? "student",
   });
 
   const fulfillment = buildFulfillment(checklist, coverage, transcript);
@@ -217,7 +220,6 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
       coveredAtUtteranceId: coverage.get(entry.itemId) ?? null,
     })),
     durationMs,
-    expectedDurationMs,
     evaluator: signals.provider,
   });
 

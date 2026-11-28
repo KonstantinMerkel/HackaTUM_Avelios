@@ -46,7 +46,7 @@ const METRIC_COLUMNS: MetricKey[] = [
   "empathy",
   "goalDirectedness",
   "layComprehensibility",
-  "timeManagement",
+  "timeEffectiveness",
 ];
 
 function providerLabel(variant: ProviderVariant): string {
@@ -159,6 +159,7 @@ async function main(): Promise<void> {
             topics: record.topics,
             complexity: record.complexity,
             expectedDurationMinutes: record.expectedDurationMinutes,
+            hardLimitMinutes: record.hardLimitMinutes,
             briefing: record.briefing,
             checklist: record.checklist,
           })
@@ -265,7 +266,7 @@ async function main(): Promise<void> {
     }
 
     console.log("");
-    console.log("Metric columns: conversationBalance, empathy, goalDirectedness, layComprehensibility, timeManagement.");
+    console.log("Metric columns: conversationBalance, empathy, goalDirectedness, layComprehensibility, timeEffectiveness.");
     console.log("Uncertain counts transcript markers whose signal stayed below the confidence threshold.");
   } finally {
     db.$client.close();

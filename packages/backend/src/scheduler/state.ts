@@ -18,12 +18,20 @@ const DIAGNOSIS_SCORES = {
   incorrect: 10,
 } as const;
 
-/** Merges a persisted state with the current defaults, so old rows still load. */
+/**
+ * Merges a persisted state with the current defaults, so old rows still load.
+ * The time-management skill was removed; legacy keys are dropped on read.
+ */
 function normaliseState(value: unknown): StudentProfile["schedulerState"] {
-  return SchedulerStateSchema.parse({
+  const state = SchedulerStateSchema.parse({
     ...createDefaultSchedulerState(),
     ...(typeof value === "object" && value !== null ? value : {}),
   });
+
+  delete state.patterns["skill:timeManagement"];
+  delete state.metricAverages.timeManagement;
+
+  return state;
 }
 
 /**

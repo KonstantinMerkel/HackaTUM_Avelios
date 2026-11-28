@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { MetricKeySchema, MetricScoreSchema, TranscriptMarkerKindSchema } from "./feedback.js";
+import {
+  MetricKeySchema,
+  MetricScoreSchema,
+  TimeEffectivenessVerdictSchema,
+  TranscriptMarkerKindSchema,
+} from "./feedback.js";
 
 /** Dashboard radar and trend aggregates use the most recent N sessions. */
 export const DASHBOARD_WINDOW_SESSIONS = 10;
@@ -56,6 +61,16 @@ export const DashboardWeakestMetricSchema = z.object({
 });
 export type DashboardWeakestMetric = z.infer<typeof DashboardWeakestMetricSchema>;
 
+/** Time effectiveness over every evaluated session, not just the recent window. */
+export const DashboardTimeEffectivenessSchema = z.object({
+  averageScore: MetricScoreSchema,
+  /** Share of evaluated sessions finished at or before the expected duration. */
+  withinExpectedPercent: z.number().min(0).max(100).nullable(),
+  sessionCount: z.number().int().nonnegative(),
+  verdictCounts: z.record(TimeEffectivenessVerdictSchema, z.number().int().nonnegative()),
+});
+export type DashboardTimeEffectiveness = z.infer<typeof DashboardTimeEffectivenessSchema>;
+
 export const DashboardSchema = z.object({
   sessionCount: z.number().int().nonnegative(),
   windowSize: z.number().int().positive(),
@@ -64,5 +79,6 @@ export const DashboardSchema = z.object({
   mostMissedCategories: z.array(DashboardMissedCategorySchema),
   sessions: z.array(DashboardSessionSummarySchema),
   weakestMetric: DashboardWeakestMetricSchema.nullable(),
+  timeEffectiveness: DashboardTimeEffectivenessSchema,
 });
 export type Dashboard = z.infer<typeof DashboardSchema>;

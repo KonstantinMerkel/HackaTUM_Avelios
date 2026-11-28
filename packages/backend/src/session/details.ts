@@ -59,11 +59,6 @@ export function voiceFor(sex: Sex, age: number): string {
   return `${sex}-${band}`;
 }
 
-/** Hard limit is 1.5 times the case's expected duration, rounded up. */
-export function hardLimitMinutesFor(expectedDurationMinutes: number): number {
-  return Math.ceil(expectedDurationMinutes * 1.5);
-}
-
 function fallbackConcernsAttachment(record: MedicalRecord, persona: Persona): string {
   const concern = persona.concerns[0];
 

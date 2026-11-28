@@ -15,6 +15,7 @@
     "topics": ["acute chest pain", "cardiology"],
     "complexity": "medium",
     "expectedDurationMinutes": 12,
+    "hardLimitMinutes": 18,
     "briefing": "Emergency department, chest pain.",
     "checklist": [
       {

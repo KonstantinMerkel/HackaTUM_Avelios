@@ -1,5 +1,6 @@
 import {
   FeedbackSchema,
+  createDefaultSchedulerState,
   type ChecklistItem,
   type Complexity,
   type DiagnosisMatch,
@@ -31,7 +32,7 @@ const DEFAULT_SCORES: Record<MetricKey, number | null> = {
   empathy: 70,
   goalDirectedness: 70,
   layComprehensibility: 70,
-  timeManagement: 70,
+  timeEffectiveness: 70,
 };
 
 function recordValues(options: {
@@ -61,6 +62,7 @@ function recordValues(options: {
     topics: options.topics,
     complexity: options.complexity ?? "medium",
     expectedDurationMinutes: 12,
+    hardLimitMinutes: 18,
     briefing: "test briefing",
     checklist,
   };
@@ -131,9 +133,6 @@ function buildFeedback(
     covered: item.covered,
     coveredAtUtteranceId: null,
   }));
-  const total = checklist.length;
-  const covered = checklist.filter((item) => item.covered).length;
-
   return FeedbackSchema.parse({
     sessionId,
     metrics: [
@@ -173,13 +172,14 @@ function buildFeedback(
         details: { jargonTerms: [], averageSentenceWords: 0, readabilityScore: null },
       },
       {
-        key: "timeManagement",
-        score: scores.timeManagement,
+        key: "timeEffectiveness",
+        score: scores.timeEffectiveness,
         summary: "",
         details: {
           actualDurationMs: 0,
           expectedDurationMs: 600_000,
-          checklistCoveragePercent: total === 0 ? 0 : Math.round((covered / total) * 100),
+          hardLimitMs: 1_080_000,
+          verdict: "within_expected",
         },
       },
     ],
@@ -198,7 +198,6 @@ function buildFeedback(
     markers: [],
     checklist,
     durationMs: 0,
-    expectedDurationMs: 600_000,
   });
 }
 
@@ -241,6 +240,28 @@ describe("getStudentProfile", () => {
     expect(profile.schedulerState.patterns).toEqual({});
     expect(profile.schedulerState.processedSessionIds).toEqual([]);
     expect(getStudentProfile().id).toBe("local");
+  });
+
+  it("drops a legacy time-management skill from persisted state", () => {
+    const state = createDefaultSchedulerState();
+    state.patterns["skill:timeManagement"] = {
+      kind: "skill",
+      strength: 30,
+      ease: 1.5,
+      interval: 2,
+      dueAt: 3,
+      lastScore: 30,
+      reviewCount: 2,
+    };
+    state.metricAverages.timeManagement = 30;
+    db.insert(studentProfile)
+      .values({ id: "local", schedulerState: state, updatedAt: Date.now() })
+      .run();
+
+    const profile = getStudentProfile();
+
+    expect(profile.schedulerState.patterns).not.toHaveProperty("skill:timeManagement");
+    expect(profile.schedulerState.metricAverages).not.toHaveProperty("timeManagement");
   });
 });
 
@@ -298,7 +319,7 @@ describe("selectPair", () => {
     }
 
     applyFeedback("session-poor", "weak-record", "persona-0", {
-      scores: { empathy: 20, goalDirectedness: 20, layComprehensibility: 20, timeManagement: 20 },
+      scores: { empathy: 20, goalDirectedness: 20, layComprehensibility: 20 },
       checklist: [
         { category: "medication", covered: false },
         { category: "allergies", covered: false },
@@ -310,7 +331,6 @@ describe("selectPair", () => {
         empathy: 95,
         goalDirectedness: 95,
         layComprehensibility: 95,
-        timeManagement: 95,
       },
       checklist: [
         { category: "family history", covered: true },
@@ -410,6 +430,7 @@ describe("updateProfileAfterFeedback", () => {
 
     expect(state.patterns["skill:empathy"]?.lastScore).toBe(30);
     expect(state.patterns["skill:layComprehensibility"]?.lastScore).toBe(80);
+    expect(state.patterns["skill:timeEffectiveness"]?.lastScore).toBe(70);
     expect(state.patterns["category:medication"]?.lastScore).toBe(0);
     expect(state.patterns["category:allergies"]?.lastScore).toBe(100);
     expect(state.patterns["topic:cardiology"]?.lastScore).toBe(52);

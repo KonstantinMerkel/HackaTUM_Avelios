@@ -13,7 +13,7 @@ import {
   updateProfileAfterFeedback,
   type SelectedPair,
 } from "../scheduler/index.js";
-import { generateConcernsAttachment, hardLimitMinutesFor, patientNameFor, voiceFor } from "./details.js";
+import { generateConcernsAttachment, patientNameFor, voiceFor } from "./details.js";
 import { SessionError } from "./errors.js";
 import {
   findPersona,
@@ -89,7 +89,7 @@ async function createSession(
     status: "active",
     startedAt: Date.now(),
     endedAt: null,
-    hardLimitMinutes: hardLimitMinutesFor(record.expectedDurationMinutes),
+    hardLimitMinutes: record.hardLimitMinutes,
     suspectedDiagnosis: null,
     endReason: null,
   };
@@ -195,7 +195,7 @@ function autoEndExpired(session: Session): Session {
 
 /**
  * Maps the internal session to the student-visible view. Loads the record for
- * age, sex, briefing and expected duration; never exposes diagnosis or checklist.
+ * age, sex and briefing; never exposes diagnosis or checklist.
  */
 export function toSessionView(session: Session): SessionView {
   const record = findRecord(session.recordId);
@@ -214,7 +214,6 @@ export function toSessionView(session: Session): SessionView {
     status: session.status,
     startedAt: session.startedAt,
     endedAt: session.endedAt,
-    expectedDurationMinutes: record.expectedDurationMinutes,
     hardLimitMinutes: session.hardLimitMinutes,
   };
 }

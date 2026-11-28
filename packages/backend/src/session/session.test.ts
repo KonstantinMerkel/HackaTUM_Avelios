@@ -36,6 +36,7 @@ function recordValues(sex: Sex = "female"): NewMedicalRecord {
     topics: ["acute chest pain", "cardiology"],
     complexity: "medium",
     expectedDurationMinutes: 12,
+    hardLimitMinutes: 18,
     briefing: "A 54-year-old woman presents with chest pain.",
     checklist,
   };

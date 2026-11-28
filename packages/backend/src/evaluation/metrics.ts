@@ -1,10 +1,12 @@
 import {
   CHECKLIST_CATEGORIES,
+  type EndReason,
   type FulfillmentPoint,
   type MetricKey,
   type MetricResult,
   type MetricScore,
   type SessionMode,
+  type TimeEffectivenessVerdict,
   type TranscriptMarker,
 } from "@app/shared";
 import type { TranscriptLine } from "./analysis.js";
@@ -25,6 +27,8 @@ export interface MetricInput {
   signals: SessionSignals;
   durationMs: number;
   expectedDurationMs: number;
+  hardLimitMs: number;
+  endReason: EndReason;
 }
 
 export interface MetricBundle {
@@ -37,7 +41,7 @@ const METRIC_LABELS: Record<MetricKey, string> = {
   empathy: "Empathy",
   goalDirectedness: "Goal-directedness",
   layComprehensibility: "Lay comprehensibility",
-  timeManagement: "Time management",
+  timeEffectiveness: "Time effectiveness",
 };
 
 export function metricLabel(key: MetricKey): string {
@@ -693,51 +697,61 @@ function buildLayComprehensibility(input: MetricInput): {
   };
 }
 
-function coveragePercent(input: MetricInput): number {
-  if (input.checklist.length === 0) {
-    return 0;
+/**
+ * Time effectiveness depends only on how the session ended: actual duration
+ * against the hidden expected duration and the hard limit. Checklist coverage
+ * is deliberately not part of the score; later it can be weighted in here.
+ */
+function scoreTimeEffectiveness(input: MetricInput): {
+  score: number;
+  verdict: TimeEffectivenessVerdict;
+} {
+  let score: number;
+  let verdict: TimeEffectivenessVerdict;
+
+  if (input.endReason === "time_limit") {
+    score = 0;
+    verdict = "time_limit";
+  } else if (input.durationMs <= input.expectedDurationMs) {
+    score = 100;
+    verdict = "within_expected";
+  } else {
+    const span = Math.max(1, input.hardLimitMs - input.expectedDurationMs);
+    score = clampScore((50 * (input.hardLimitMs - input.durationMs)) / span);
+    verdict = "over_expected";
   }
 
-  const coverage = coverageFromSignals(input.checklist, input.signals);
-  const covered = input.checklist.filter(
-    (entry) => (coverage.get(entry.itemId) ?? null) !== null,
-  ).length;
-  return Math.round((covered / input.checklist.length) * 100);
-}
-
-function buildTimeManagement(input: MetricInput): {
-  metric: MetricResult;
-  markers: TranscriptMarker[];
-} {
-  const covered = coveragePercent(input);
-  const ratio = input.expectedDurationMs > 0 ? input.durationMs / input.expectedDurationMs : 1;
-  const timeScore =
-    ratio < 0.85 ? (ratio / 0.85) * 100 : 100 - (ratio - 0.85) * 60;
-  const studentTurns = meaningfulStudentTurns(input.transcript);
-  const tooLittleEvidence =
-    ratio < 0.2 || studentTurns.length < MIN_EVIDENCE_TURNS;
-  let score =
-    input.expectedDurationMs > 0
-      ? clampScore(0.6 * Math.max(0, Math.min(100, timeScore)) + 0.4 * covered)
-      : covered;
-
-  // Coverage alone must not make a near-empty or rushed session look well
-  // managed. A real consultation needs a minimum amount of time and dialogue.
-  if (tooLittleEvidence) {
+  // Fewer than three substantive turns cannot demonstrate good time use, even
+  // when the session ended quickly.
+  if (meaningfulStudentTurns(input.transcript).length < MIN_EVIDENCE_TURNS) {
     score = Math.min(score, 20);
   }
 
-  const summary = `You used ${(input.durationMs / 60000).toFixed(1)} of ${(input.expectedDurationMs / 60000).toFixed(0)} expected minute(s) and covered ${covered}% of the checklist.${tooLittleEvidence ? " The session was too short to demonstrate good time management." : ""}`;
+  return { score, verdict };
+}
+
+function buildTimeEffectiveness(input: MetricInput): {
+  metric: MetricResult;
+  markers: TranscriptMarker[];
+} {
+  const { score, verdict } = scoreTimeEffectiveness(input);
+  const summary =
+    verdict === "within_expected"
+      ? "Finished in good time."
+      : verdict === "over_expected"
+        ? "Took longer than expected for this case."
+        : "Reached the time limit.";
 
   return {
     metric: {
-      key: "timeManagement",
+      key: "timeEffectiveness",
       score,
       summary,
       details: {
         actualDurationMs: input.durationMs,
         expectedDurationMs: input.expectedDurationMs,
-        checklistCoveragePercent: covered,
+        hardLimitMs: input.hardLimitMs,
+        verdict,
       },
     },
     markers: [],
@@ -749,7 +763,7 @@ export function computeMetrics(input: MetricInput): MetricBundle {
   const empathy = buildEmpathy(input);
   const goalDirectedness = buildGoalDirectedness(input);
   const layComprehensibility = buildLayComprehensibility(input);
-  const timeManagement = buildTimeManagement(input);
+  const timeEffectiveness = buildTimeEffectiveness(input);
 
   return {
     metrics: [
@@ -757,14 +771,14 @@ export function computeMetrics(input: MetricInput): MetricBundle {
       empathy.metric,
       goalDirectedness.metric,
       layComprehensibility.metric,
-      timeManagement.metric,
+      timeEffectiveness.metric,
     ],
     markers: [
       ...balance.markers,
       ...empathy.markers,
       ...goalDirectedness.markers,
       ...layComprehensibility.markers,
-      ...timeManagement.markers,
+      ...timeEffectiveness.markers,
     ],
   };
 }

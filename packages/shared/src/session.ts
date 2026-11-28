@@ -65,7 +65,6 @@ export const SessionViewSchema = z.object({
   status: SessionStatusSchema,
   startedAt: z.number().int(),
   endedAt: z.number().int().nullable(),
-  expectedDurationMinutes: z.number().int().positive(),
   hardLimitMinutes: z.number().int().positive(),
 });
 export type SessionView = z.infer<typeof SessionViewSchema>;

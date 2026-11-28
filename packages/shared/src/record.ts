@@ -24,7 +24,7 @@ export type Sex = z.infer<typeof SexSchema>;
 export const ComplexitySchema = z.enum(["low", "medium", "high"]);
 export type Complexity = z.infer<typeof ComplexitySchema>;
 
-/** Minutes a student should need for a case of the given complexity. */
+/** Hidden expected duration in minutes for a case of the given complexity. */
 export const EXPECTED_DURATION_MINUTES = {
   low: 8,
   medium: 12,
@@ -33,6 +33,17 @@ export const EXPECTED_DURATION_MINUTES = {
 
 export function expectedDurationForComplexity(complexity: Complexity): number {
   return EXPECTED_DURATION_MINUTES[complexity];
+}
+
+/** Hard session time limit in minutes for a case of the given complexity. */
+export const HARD_LIMIT_MINUTES = {
+  low: 12,
+  medium: 18,
+  high: 23,
+} as const satisfies Record<Complexity, number>;
+
+export function hardLimitForComplexity(complexity: Complexity): number {
+  return HARD_LIMIT_MINUTES[complexity];
 }
 
 export const ChecklistItemSchema = z.object({
@@ -61,7 +72,9 @@ export const MedicalRecordSchema = z.object({
   diagnosis: z.string(),
   topics: z.array(z.string()),
   complexity: ComplexitySchema,
+  /** Hidden target duration used to score time effectiveness, never shown during a session. */
   expectedDurationMinutes: z.number().int().positive(),
+  hardLimitMinutes: z.number().int().positive(),
   briefing: z.string(),
   checklist: z.array(ChecklistItemSchema),
 });

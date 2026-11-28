@@ -9,7 +9,7 @@ export const EXTRACTOR_SYSTEM_PROMPT = [
   "Required fields: source, age, sex (male|female|diverse), chiefComplaint,",
   "historyOfPresentIllness, preExistingConditions, medication, allergies,",
   "familyHistory, socialHistory, diagnosis, topics, complexity (low|medium|high),",
-  "expectedDurationMinutes, briefing, checklist.",
+  "expectedDurationMinutes, hardLimitMinutes, briefing, checklist.",
   "Every checklist item has id, category and finding. Categories must be one of",
   "current complaint, pre-existing conditions, medication, allergies, family history,",
   "social history, gynecological/reproductive, review of systems.",

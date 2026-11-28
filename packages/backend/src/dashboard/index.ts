@@ -1,5 +1,6 @@
 import {
   DASHBOARD_WINDOW_SESSIONS,
+  FeedbackSchema,
   METRIC_KEYS,
   type ChecklistResult,
   type Dashboard,
@@ -7,6 +8,7 @@ import {
   type DashboardRadarPoint,
   type DashboardSessionPoint,
   type DashboardSessionSummary,
+  type DashboardTimeEffectiveness,
   type DashboardWeakestMetric,
   type Feedback,
   type MetricKey,
@@ -118,6 +120,39 @@ function missedCategories(evaluated: EvaluatedSession[]): DashboardMissedCategor
     );
 }
 
+/** Global time effectiveness over every evaluated session, not only the window. */
+function timeEffectivenessSummary(evaluated: EvaluatedSession[]): DashboardTimeEffectiveness {
+  const scores: number[] = [];
+  const verdictCounts = {
+    within_expected: 0,
+    over_expected: 0,
+    time_limit: 0,
+  };
+
+  for (const session of evaluated) {
+    const metric = session.feedback.metrics.find((entry) => entry.key === "timeEffectiveness");
+
+    if (!metric || metric.key !== "timeEffectiveness" || metric.score === null) {
+      continue;
+    }
+
+    scores.push(metric.score);
+    verdictCounts[metric.details.verdict] += 1;
+  }
+
+  const sessionCount = scores.length;
+
+  return {
+    averageScore: average(scores),
+    withinExpectedPercent:
+      sessionCount === 0
+        ? null
+        : round((verdictCounts.within_expected / sessionCount) * 100),
+    sessionCount,
+    verdictCounts,
+  };
+}
+
 function weakestMetric(
   radar: DashboardRadarPoint[],
   window: EvaluatedSession[],
@@ -172,7 +207,15 @@ export function buildDashboard(): Dashboard {
   const evaluated: EvaluatedSession[] = rows.flatMap((row) =>
     row.result === null
       ? []
-      : [{ id: row.id, startedAt: row.startedAt, mode: row.mode, feedback: row.result }],
+      : [
+          {
+            id: row.id,
+            startedAt: row.startedAt,
+            mode: row.mode,
+            // Old feedback rows still carry removed metrics and fields.
+            feedback: FeedbackSchema.parse(row.result),
+          },
+        ],
   );
   const window = evaluated.slice(0, DASHBOARD_WINDOW_SESSIONS);
 
@@ -199,7 +242,9 @@ export function buildDashboard(): Dashboard {
     overallScore:
       row.result === null
         ? null
-        : overallScore(scoresForSession({ mode: row.mode, feedback: row.result })),
+        : overallScore(
+            scoresForSession({ mode: row.mode, feedback: FeedbackSchema.parse(row.result) }),
+          ),
   }));
 
   return {
@@ -210,5 +255,6 @@ export function buildDashboard(): Dashboard {
     mostMissedCategories: missedCategories(evaluated),
     sessions: summaries,
     weakestMetric: weakestMetric(radar, window),
+    timeEffectiveness: timeEffectivenessSummary(evaluated),
   };
 }

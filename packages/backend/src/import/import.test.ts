@@ -64,6 +64,7 @@ function makeRecord(overrides: Partial<NewMedicalRecord> = {}): NewMedicalRecord
     topics: [`test topic ${recordCounter}`],
     complexity: "medium",
     expectedDurationMinutes: 12,
+    hardLimitMinutes: 18,
     briefing: `A 40-year-old woman presents with test complaint ${recordCounter}.`,
     checklist: [
       {
@@ -118,6 +119,7 @@ describe("parseCaseFile", () => {
     expect(record.sex).toBe("male");
     expect(record.complexity).toBe("high");
     expect(record.expectedDurationMinutes).toBe(15);
+    expect(record.hardLimitMinutes).toBe(23);
     expect(record.preExistingConditions).toEqual(["Hypertension", "Type 2 diabetes mellitus"]);
     expect(record.topics).toEqual(["cardiology", "acute chest pain", "myocardial infarction"]);
     expect(record.checklist).toHaveLength(3);
@@ -194,11 +196,14 @@ describe("importRecord", () => {
     expect(getImportStats().records).toBe(before + 1);
   });
 
-  it("derives the expected duration from complexity", async () => {
-    const result = await importRecord(makeRecord({ complexity: "high", expectedDurationMinutes: 8 }));
+  it("derives the expected duration and hard time limit from complexity", async () => {
+    const result = await importRecord(
+      makeRecord({ complexity: "high", expectedDurationMinutes: 3, hardLimitMinutes: 8 }),
+    );
     const stored = db.select().from(records).where(eq(records.id, result.recordId)).get();
 
     expect(stored?.expectedDurationMinutes).toBe(15);
+    expect(stored?.hardLimitMinutes).toBe(23);
   });
 });
 
@@ -253,6 +258,7 @@ describe("importPdf", () => {
     expect(stored?.topics).toEqual(["unstructured case"]);
     expect(stored?.checklist.length).toBeGreaterThanOrEqual(1);
     expect(stored?.expectedDurationMinutes).toBe(12);
+    expect(stored?.hardLimitMinutes).toBe(18);
   });
 });
 

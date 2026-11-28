@@ -7,8 +7,14 @@ export const METRIC_LABELS: Record<MetricKey, string> = {
   empathy: "Empathy",
   goalDirectedness: "Goal-directedness",
   layComprehensibility: "Lay comprehensibility",
-  timeManagement: "Time management",
+  timeEffectiveness: "Time effectiveness",
 };
+
+const TIME_VERDICT_LABELS = {
+  within_expected: "Finished in good time",
+  over_expected: "Took longer than expected for this case",
+  time_limit: "Reached the time limit",
+} as const;
 
 function scoreTone(score: number | null): string {
   if (score === null) {
@@ -142,12 +148,11 @@ function MetricDetails({ metric }: { metric: MetricResult }) {
         </div>
       );
     }
-    case "timeManagement": {
-      const { actualDurationMs, expectedDurationMs, checklistCoveragePercent } = metric.details;
+    case "timeEffectiveness": {
+      const { actualDurationMs, verdict } = metric.details;
       return (
         <p className="text-xs text-muted-foreground">
-          Actual {formatClock(actualDurationMs)} / expected {formatClock(expectedDurationMs)} /{" "}
-          {Math.round(checklistCoveragePercent)}% covered
+          {TIME_VERDICT_LABELS[verdict]} / {formatClock(actualDurationMs)}
         </p>
       );
     }

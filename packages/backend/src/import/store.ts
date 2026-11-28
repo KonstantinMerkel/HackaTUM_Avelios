@@ -1,5 +1,6 @@
 import {
   expectedDurationForComplexity,
+  hardLimitForComplexity,
   type ImportPersonaResult,
   type ImportRecordResult,
   type ImportStats,
@@ -28,6 +29,7 @@ function cleanRecord(record: NewMedicalRecord): NewMedicalRecord {
     topics: record.topics.map(normaliseText).filter(Boolean),
     briefing: normaliseText(record.briefing),
     expectedDurationMinutes: expectedDurationForComplexity(record.complexity),
+    hardLimitMinutes: hardLimitForComplexity(record.complexity),
     checklist: record.checklist.map((item, index) => ({
       id: normaliseText(item.id) || `checklist-${index + 1}`,
       category: normaliseText(item.category),
