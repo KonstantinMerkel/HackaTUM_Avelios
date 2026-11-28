@@ -6,6 +6,8 @@ import {
   SessionDetailSchema,
   SessionRevealSchema,
   SessionViewSchema,
+  ShareSessionResponseSchema,
+  SharedSessionSchema,
 } from "@app/shared";
 import type {
   DraftView,
@@ -15,6 +17,7 @@ import type {
   SessionMode,
   SessionReveal,
   SessionView,
+  SharedSession,
 } from "@app/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -161,6 +164,47 @@ export async function fetchFeedback(sessionId: string): Promise<Feedback | null>
 
   return FeedbackSchema.parse(body);
 }
+
+/**
+ * Mints (or re-reads) the share token for a finished session. Calling it twice
+ * returns the same token, so a link already sent to someone keeps working.
+ */
+export async function shareSession(sessionId: string): Promise<string> {
+  const response = await api.api.sessions[":id"].share.$post({ param: { id: sessionId } });
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  return ShareSessionResponseSchema.parse(await response.json()).token;
+}
+
+/** Read-only feedback behind a share token. Null while a voice session is still being prepared. */
+export async function fetchSharedSession(token: string): Promise<SharedSession | null> {
+  const response = await api.api.shared[":token"].$get({ param: { token } });
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  const body: unknown = await response.json();
+
+  if (FeedbackPendingSchema.safeParse(body).success) {
+    return null;
+  }
+
+  return SharedSessionSchema.parse(body);
+}
+
+export const sharedSessionQuery = (token: string) =>
+  queryOptions({
+    queryKey: ["shared", token],
+    queryFn: () => fetchSharedSession(token),
+    refetchOnWindowFocus: false,
+    // Mirrors the feedback page: keep polling while a voice session is prepared.
+    refetchInterval: (query) => (query.state.data === null ? 2000 : false),
+    retry: false,
+  });
 
 /** The case and patient behind an ended session; the backend refuses it while active. */
 export async function fetchSessionReveal(sessionId: string): Promise<SessionReveal> {

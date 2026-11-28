@@ -68,6 +68,7 @@ export function ConversationScreen({
     setTestsOpen(true);
   }
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const inputDisabled = isStreaming || ended;
   // The patient's mouth moves while the reply is streaming in.
   const patientSpeaking = isStreaming && streamedReply !== null && streamedReply.length > 0;
@@ -78,6 +79,16 @@ export function ConversationScreen({
       block: "end",
     });
   }, [utterances.length, investigations.length, pendingStudent, streamedReply, isStreaming]);
+
+  // Sending disables the input while the patient replies, and a disabled field
+  // loses focus. Hand it back as soon as typing is possible again so the
+  // student can keep asking without reaching for the mouse. The test overlay
+  // owns the focus while it is open.
+  useEffect(() => {
+    if (!inputDisabled && !testsOpen) {
+      inputRef.current?.focus();
+    }
+  }, [inputDisabled, testsOpen]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -228,6 +239,7 @@ export function ConversationScreen({
 
       <form onSubmit={submit} className="conversation-composer flex items-center gap-2">
         <Input
+          ref={inputRef}
           data-testid="chat-input"
           className="h-10"
           value={draft}

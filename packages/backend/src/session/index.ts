@@ -13,6 +13,7 @@ import {
   type Transcription,
   type Utterance,
 } from "@app/shared";
+import { randomBytes } from "node:crypto";
 import { evaluateSession, getFeedback } from "../evaluation/index.js";
 import { getLlm } from "../llm/index.js";
 import { getPatientSet, matchingRecordIds } from "../patient-sets/index.js";
@@ -36,6 +37,7 @@ import {
   findPersona,
   findRecord,
   findSessionRow,
+  findSessionRowByShareToken,
   insertDraft,
   insertSession,
   insertSessionInvestigation,
@@ -46,6 +48,7 @@ import {
   rowToSession,
   sessionPenaltyMinutes,
   setNextSteps,
+  setShareToken,
   setSuspectedDiagnosis,
   type SessionDraftRecord,
 } from "./repository.js";
@@ -690,6 +693,71 @@ export function getSessionReveal(sessionId: string): SessionReveal {
   const { checklist: _checklist, ...revealed } = record;
 
   return { record: revealed, persona, concernsAttachment: session.concernsAttachment };
+}
+
+/**
+ * Mints the share token for a finished session, or returns the one it already
+ * has. Sharing is idempotent so a second click hands out the same link rather
+ * than invalidating the one already sent. An unfinished session has nothing to
+ * share, and the token is the only credential: anyone holding it may read this
+ * session's feedback.
+ */
+export function shareSession(sessionId: string): string {
+  const found = getSession(sessionId);
+
+  if (!found) {
+    throw new SessionError("Session not found", "not_found", 404);
+  }
+
+  const session = autoEndExpired(found);
+
+  if (session.status !== "ended") {
+    throw new SessionError("A session can be shared once it has ended.", "active", 409);
+  }
+
+  const row = findSessionRow(sessionId);
+
+  if (row?.shareToken) {
+    return row.shareToken;
+  }
+
+  const token = randomBytes(16).toString("base64url");
+
+  setShareToken(sessionId, token);
+
+  return token;
+}
+
+/**
+ * Everything a shared link shows, without the feedback: the caller adds that,
+ * because producing it on first read is the feedback route's job. Returns
+ * undefined for an unknown token so the route can 404 without leaking whether
+ * any session exists. Dev info is never included; a shared link is not a dev
+ * surface.
+ */
+export function getSharedSessionBase(token: string):
+  | { sessionId: string; session: SessionView; utterances: Utterance[]; reveal: SessionReveal }
+  | undefined {
+  const row = findSessionRowByShareToken(token);
+
+  if (!row) {
+    return undefined;
+  }
+
+  const session = autoEndExpired(rowToSession(row));
+
+  // Only an ended session can hold a token, so this is defensive: treat the
+  // impossible state as a missing link rather than letting the reveal throw.
+  if (session.status !== "ended") {
+    return undefined;
+  }
+
+  return {
+    sessionId: session.id,
+    session: toSessionView(session),
+    utterances: listUtterances(session.id),
+    reveal: getSessionReveal(session.id),
+  };
 }
 
 /** Dev mode exposes hidden persona and record data; read per call so tests can toggle it. */

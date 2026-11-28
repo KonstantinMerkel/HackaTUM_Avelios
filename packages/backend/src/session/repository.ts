@@ -154,6 +154,14 @@ export function setNextSteps(sessionId: string, nextSteps: string): void {
     .run();
 }
 
+export function findSessionRowByShareToken(token: string): SessionRow | undefined {
+  return db.select().from(sessions).where(eq(sessions.shareToken, token)).get();
+}
+
+export function setShareToken(sessionId: string, shareToken: string): void {
+  db.update(sessions).set({ shareToken }).where(eq(sessions.id, sessionId)).run();
+}
+
 export function findDraftRow(draftId: string): DraftRow | undefined {
   return db.select().from(sessionDrafts).where(eq(sessionDrafts.id, draftId)).get();
 }

@@ -14,6 +14,7 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as PatientSetsRouteImport } from './routes/patient-sets'
 import { Route as CaseDraftIdRouteImport } from './routes/case.$draftId'
 import { Route as SessionSessionIdRouteImport } from './routes/session.$sessionId'
+import { Route as SharedTokenRouteImport } from './routes/shared.$token'
 import { Route as SessionSessionIdIndexRouteImport } from './routes/session.$sessionId.index'
 import { Route as SessionSessionIdFeedbackRouteImport } from './routes/session.$sessionId.feedback'
 
@@ -42,6 +43,11 @@ const SessionSessionIdRoute = SessionSessionIdRouteImport.update({
   path: '/session/$sessionId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SharedTokenRoute = SharedTokenRouteImport.update({
+  id: '/shared/$token',
+  path: '/shared/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SessionSessionIdIndexRoute = SessionSessionIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -60,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/patient-sets': typeof PatientSetsRoute
   '/case/$draftId': typeof CaseDraftIdRoute
   '/session/$sessionId': typeof SessionSessionIdRouteWithChildren
+  '/shared/$token': typeof SharedTokenRoute
   '/session/$sessionId/feedback': typeof SessionSessionIdFeedbackRoute
   '/session/$sessionId/': typeof SessionSessionIdIndexRoute
 }
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/patient-sets': typeof PatientSetsRoute
   '/case/$draftId': typeof CaseDraftIdRoute
+  '/shared/$token': typeof SharedTokenRoute
   '/session/$sessionId/feedback': typeof SessionSessionIdFeedbackRoute
   '/session/$sessionId': typeof SessionSessionIdIndexRoute
 }
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/patient-sets': typeof PatientSetsRoute
   '/case/$draftId': typeof CaseDraftIdRoute
   '/session/$sessionId': typeof SessionSessionIdRouteWithChildren
+  '/shared/$token': typeof SharedTokenRoute
   '/session/$sessionId/feedback': typeof SessionSessionIdFeedbackRoute
   '/session/$sessionId/': typeof SessionSessionIdIndexRoute
 }
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/patient-sets'
     | '/case/$draftId'
     | '/session/$sessionId'
+    | '/shared/$token'
     | '/session/$sessionId/feedback'
     | '/session/$sessionId/'
   fileRoutesByTo: FileRoutesByTo
@@ -97,6 +107,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/patient-sets'
     | '/case/$draftId'
+    | '/shared/$token'
     | '/session/$sessionId/feedback'
     | '/session/$sessionId'
   id:
@@ -106,6 +117,7 @@ export interface FileRouteTypes {
     | '/patient-sets'
     | '/case/$draftId'
     | '/session/$sessionId'
+    | '/shared/$token'
     | '/session/$sessionId/feedback'
     | '/session/$sessionId/'
   fileRoutesById: FileRoutesById
@@ -116,6 +128,7 @@ export interface RootRouteChildren {
   PatientSetsRoute: typeof PatientSetsRoute
   CaseDraftIdRoute: typeof CaseDraftIdRoute
   SessionSessionIdRoute: typeof SessionSessionIdRouteWithChildren
+  SharedTokenRoute: typeof SharedTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -155,6 +168,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shared/$token': {
+      id: '/shared/$token'
+      path: '/shared/$token'
+      fullPath: '/shared/$token'
+      preLoaderRoute: typeof SharedTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/session/$sessionId/': {
       id: '/session/$sessionId/'
       path: '/'
@@ -191,6 +211,7 @@ const rootRouteChildren: RootRouteChildren = {
   PatientSetsRoute: PatientSetsRoute,
   CaseDraftIdRoute: CaseDraftIdRoute,
   SessionSessionIdRoute: SessionSessionIdRouteWithChildren,
+  SharedTokenRoute: SharedTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

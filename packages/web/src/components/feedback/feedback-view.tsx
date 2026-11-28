@@ -22,6 +22,12 @@ export interface FeedbackViewProps {
   utterances: Utterance[];
   highlightUtteranceId?: string;
   className?: string;
+  /**
+   * Opens a transcript moment in place instead of deep-linking to the owner's
+   * feedback route. The shared page sets this, because a viewer holds a token
+   * rather than a session id and must not be navigated out of the shared view.
+   */
+  selectMomentInPlace?: boolean;
 }
 
 type SectionKey = "moments" | "checklist" | "investigations" | "transcript";
@@ -39,6 +45,7 @@ export function FeedbackView({
   utterances,
   highlightUtteranceId,
   className,
+  selectMomentInPlace,
 }: FeedbackViewProps) {
   const utterancesById = useMemo(
     () => new Map(utterances.map((utterance) => [utterance.id, utterance])),
@@ -73,6 +80,12 @@ export function FeedbackView({
     onOpenChange: (next: boolean) => setOpen((current) => ({ ...current, [key]: next })),
   });
   const forgottenCount = feedback.forgotten.length;
+  const onSelectMoment = selectMomentInPlace
+    ? (utteranceId: string) => {
+        setLinkedUtterance(utteranceId);
+        setOpen((current) => ({ ...current, transcript: true }));
+      }
+    : undefined;
 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
@@ -115,6 +128,7 @@ export function FeedbackView({
             markers={positiveMarkers}
             utterancesById={utterancesById}
             sessionId={feedback.sessionId}
+            onSelectMoment={onSelectMoment}
             emptyText="No standout moments were recorded for this conversation."
           />
           <FeedbackMoments
@@ -123,6 +137,7 @@ export function FeedbackView({
             markers={negativeMarkers}
             utterancesById={utterancesById}
             sessionId={feedback.sessionId}
+            onSelectMoment={onSelectMoment}
             emptyText="Nothing major was flagged as lacking."
           />
         </div>
@@ -336,6 +351,8 @@ interface FeedbackMomentsProps {
   utterancesById: Map<string, Utterance>;
   sessionId: string;
   emptyText: string;
+  /** When set, a moment opens the transcript here instead of deep-linking. */
+  onSelectMoment?: (utteranceId: string) => void;
 }
 
 function FeedbackMoments({
@@ -345,6 +362,7 @@ function FeedbackMoments({
   utterancesById,
   sessionId,
   emptyText,
+  onSelectMoment,
 }: FeedbackMomentsProps) {
   return (
     <div className="flex flex-col gap-3">
@@ -371,15 +389,11 @@ function FeedbackMoments({
               return null;
             }
 
-            return (
-              <Link
-                key={`${marker.utteranceId}-${marker.metric}-${index}`}
-                to="/session/$sessionId/feedback"
-                params={{ sessionId }}
-                search={{ u: marker.utteranceId }}
-                resetScroll={false}
-                className="block rounded-lg border bg-muted/30 p-2.5 transition-colors hover:bg-muted"
-              >
+            const key = `${marker.utteranceId}-${marker.metric}-${index}`;
+            const className =
+              "block w-full rounded-lg border bg-muted/30 p-2.5 text-left transition-colors hover:bg-muted";
+            const body = (
+              <>
                 <p className="line-clamp-2 text-sm italic">"{utterance.text}"</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <Badge variant="outline" className="text-[0.65rem]">
@@ -388,6 +402,32 @@ function FeedbackMoments({
                   <span className="text-xs text-muted-foreground">{marker.note}</span>
                   {marker.uncertain ? <UncertainBadge /> : null}
                 </div>
+              </>
+            );
+
+            if (onSelectMoment) {
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => onSelectMoment(marker.utteranceId)}
+                  className={className}
+                >
+                  {body}
+                </button>
+              );
+            }
+
+            return (
+              <Link
+                key={key}
+                to="/session/$sessionId/feedback"
+                params={{ sessionId }}
+                search={{ u: marker.utteranceId }}
+                resetScroll={false}
+                className={className}
+              >
+                {body}
               </Link>
             );
           })}

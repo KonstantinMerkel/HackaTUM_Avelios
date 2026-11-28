@@ -80,6 +80,8 @@ export const sessions = sqliteTable(
     /** Free-text investigations or management the student would do next. */
     nextSteps: text("next_steps"),
     endReason: text("end_reason", { enum: ["student", "time_limit"] }),
+    /** Unguessable read token, minted on the first share of a finished session. */
+    shareToken: text("share_token").unique(),
     createdAt,
   },
   (table) => [

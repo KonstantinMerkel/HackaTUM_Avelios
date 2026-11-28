@@ -16,6 +16,7 @@ import {
   getSessionDetail,
   getSessionReveal,
   orderInvestigation,
+  shareSession,
   sendStudentMessage,
   startSession,
   startVoiceCall,
@@ -61,6 +62,13 @@ export const sessionRoutes = new Hono()
   .get("/:id/reveal", (c) => {
     try {
       return c.json(getSessionReveal(c.req.param("id")));
+    } catch (error) {
+      return respondWithSessionError(c, error);
+    }
+  })
+  .post("/:id/share", (c) => {
+    try {
+      return c.json({ token: shareSession(c.req.param("id")) });
     } catch (error) {
       return respondWithSessionError(c, error);
     }
