@@ -1,4 +1,4 @@
-import type { SessionDevInfo, SessionView, Utterance } from "@app/shared";
+import type { PatientDemeanour, SessionDevInfo, SessionView, Utterance } from "@app/shared";
 import { cn } from "cn";
 import { CircleAlertIcon, SendIcon, SquareIcon } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { DevPanel } from "./dev-panel";
-import type { PendingStudentMessage } from "./use-session-chat";
-import { PatientAvatar } from "./patient-avatar";
+import { PatientAvatar, patientAvatarSeed } from "./patient-avatar";
 import { SessionTimer } from "./session-timer";
 import { formatClock, sexLabel } from "./time";
+import type { PendingStudentMessage } from "./use-session-chat";
 
 export interface ConversationScreenProps {
   session: SessionView;
@@ -19,6 +19,8 @@ export interface ConversationScreenProps {
   utterances: Utterance[];
   pendingStudent: PendingStudentMessage | null;
   streamedReply: string | null;
+  streamedReplyAt: number | null;
+  liveMood: PatientDemeanour | null;
   isStreaming: boolean;
   elapsedMs: number;
   error: string | null;
@@ -34,6 +36,8 @@ export function ConversationScreen({
   utterances,
   pendingStudent,
   streamedReply,
+  streamedReplyAt,
+  liveMood,
   isStreaming,
   elapsedMs,
   error,
@@ -47,6 +51,9 @@ export function ConversationScreen({
   const inputDisabled = isStreaming || ended;
   // The patient's mouth moves while the reply is streaming in.
   const patientSpeaking = isStreaming && streamedReply !== null && streamedReply.length > 0;
+  // Until the first token arrives the patient has not said anything yet, so
+  // the transcript shows a waiting hint instead of an empty bubble.
+  const waitingForReply = isStreaming && !patientSpeaking;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({
@@ -99,10 +106,16 @@ export function ConversationScreen({
       {dev ? <DevPanel dev={dev} className="shrink-0" /> : null}
 
       <div className="patient-stage flex items-center gap-4 rounded-xl border bg-muted/40 p-3">
-        <PatientAvatar age={session.age} sex={session.sex} speaking={patientSpeaking} />
+        <PatientAvatar
+          age={session.age}
+          sex={session.sex}
+          seed={patientAvatarSeed(session.patientName, session.age, session.sex)}
+          mood={liveMood ?? session.demeanour ?? "neutral"}
+          speaking={patientSpeaking}
+        />
         <div className="text-sm text-muted-foreground">
           <p className="font-medium text-foreground">{session.patientName}</p>
-          <p>{patientSpeaking ? "Speaking..." : "Listening"}</p>
+          <p>{patientSpeaking ? "Speaking..." : waitingForReply ? "Thinking..." : "Listening"}</p>
         </div>
       </div>
 
@@ -162,11 +175,26 @@ export function ConversationScreen({
             />
           ) : null}
 
-          {streamedReply !== null ? (
+          {waitingForReply ? (
+            <div data-testid="patient-typing" className="typing-indicator">
+              <span className="sr-only">{session.patientName} is thinking.</span>
+              <span className="typing-dots" aria-hidden>
+                <span />
+                <span />
+                <span />
+              </span>
+            </div>
+          ) : null}
+
+          {patientSpeaking && streamedReply !== null ? (
             <MessageBubble
               speaker="patient"
               text={streamedReply}
-              timeMs={Math.max(0, Date.now() - session.startedAt)}
+              timeMs={Math.max(
+                0,
+                (streamedReplyAt ?? pendingStudent?.startMs ?? session.startedAt) -
+                  session.startedAt,
+              )}
               patientName={session.patientName}
               streaming
             />
@@ -235,11 +263,7 @@ function MessageBubble({
     >
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span className="font-medium">{isStudent ? "You" : patientName}</span>
-        {pending ? (
-          <span>Sending</span>
-        ) : (
-          <span className="font-mono tabular-nums">{formatClock(timeMs)}</span>
-        )}
+        <span className="font-mono tabular-nums">{formatClock(timeMs)}</span>
       </div>
       <div
         className={cn(
@@ -247,15 +271,11 @@ function MessageBubble({
           isStudent
             ? "student-text text-foreground"
             : "patient-text text-foreground",
-          pending && "opacity-60",
         )}
       >
         {text}
-        {streaming && text.length > 0 ? (
+        {streaming ? (
           <span className="ml-0.5 inline-block h-4 w-1 animate-pulse bg-current align-text-bottom" />
-        ) : null}
-        {streaming && text.length === 0 ? (
-          <span className="text-muted-foreground">Patient is replying...</span>
         ) : null}
       </div>
     </div>

@@ -17,6 +17,7 @@ import {
 } from "./signals.js";
 
 export { standardChecklist } from "./checklist.js";
+export { CHOICE_CONFIDENCE_THRESHOLD } from "./signals.js";
 
 export type FeedbackStatus = "missing" | "active" | "ready";
 

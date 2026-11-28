@@ -1,7 +1,7 @@
 import type { Transcription } from "@app/shared";
 import type { z } from "zod";
 
-export const LLM_ROLES = ["runner", "evaluator", "extractor", "transcriber"] as const;
+export const LLM_ROLES = ["runner", "evaluator", "extractor", "transcriber", "mood"] as const;
 export type LlmRole = (typeof LLM_ROLES)[number];
 
 export type LlmMessageRole = "system" | "user" | "assistant";

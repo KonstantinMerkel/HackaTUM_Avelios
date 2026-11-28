@@ -1,6 +1,7 @@
 import type {
   EndReason,
   MedicalRecord,
+  PatientDemeanour,
   Persona,
   Session,
   SessionMode,
@@ -42,6 +43,7 @@ export function rowToSession(row: SessionRow): Session {
     suspectedDiagnosis: row.suspectedDiagnosis,
     nextSteps: row.nextSteps,
     endReason: row.endReason as EndReason | null,
+    mood: (row.mood as PatientDemeanour | null) ?? null,
   };
 }
 
@@ -85,6 +87,7 @@ export function insertSession(session: Session): void {
       suspectedDiagnosis: session.suspectedDiagnosis,
       nextSteps: session.nextSteps,
       endReason: session.endReason,
+      mood: session.mood,
     })
     .run();
 }
@@ -141,6 +144,14 @@ export function setSuspectedDiagnosis(sessionId: string, suspectedDiagnosis: str
 export function setNextSteps(sessionId: string, nextSteps: string): void {
   db.update(sessions)
     .set({ nextSteps })
+    .where(eq(sessions.id, sessionId))
+    .run();
+}
+
+/** Stores the latest mood so later views and polls see the same face. */
+export function setSessionMood(sessionId: string, mood: PatientDemeanour): void {
+  db.update(sessions)
+    .set({ mood })
     .where(eq(sessions.id, sessionId))
     .run();
 }

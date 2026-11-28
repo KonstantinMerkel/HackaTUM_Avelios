@@ -122,6 +122,8 @@ function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
         utterances={detail.utterances}
         pendingStudent={chat.pendingStudent}
         streamedReply={chat.streamedReply}
+        streamedReplyAt={chat.streamedReplyAt}
+        liveMood={chat.liveMood}
         isStreaming={chat.isStreaming}
         elapsedMs={elapsedMs}
         error={chat.error}

@@ -1,8 +1,20 @@
-import type { ChecklistItem, NewMedicalRecord, NewPersona, Sex } from "@app/shared";
+import type {
+  ChecklistItem,
+  NewMedicalRecord,
+  NewPersona,
+  PatientDemeanour,
+  Sex,
+} from "@app/shared";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { app } from "../app.js";
 import { db } from "../db/client.js";
+import { registerMockHandler } from "../llm/index.js";
+import {
+  registerDecisionMockHandler,
+  resetDecider,
+  resetDecisionMockHandlers,
+} from "../decision/index.js";
 import { feedback, personas, records, sessions, utterances } from "../db/schema.js";
 import { SessionError } from "./errors.js";
 import {
@@ -11,6 +23,7 @@ import {
   getSessionDetail,
   sendStudentMessage,
   startSession,
+  type StudentTurnEvent,
 } from "./index.js";
 
 const checklist: ChecklistItem[] = [
@@ -62,14 +75,33 @@ function seed(recordId = "record-1", personaId = "persona-1", sex: Sex = "female
     .run();
 }
 
-async function collect(stream: AsyncIterable<string>): Promise<string> {
+async function collect(stream: AsyncIterable<StudentTurnEvent>): Promise<string> {
   let text = "";
 
-  for await (const token of stream) {
-    text += token;
+  for await (const event of stream) {
+    if (event.type === "token") {
+      text += event.token;
+    }
   }
 
   return text;
+}
+
+async function collectTurn(
+  stream: AsyncIterable<StudentTurnEvent>,
+): Promise<{ reply: string; moods: PatientDemeanour[] }> {
+  let reply = "";
+  const moods: PatientDemeanour[] = [];
+
+  for await (const event of stream) {
+    if (event.type === "token") {
+      reply += event.token;
+    } else {
+      moods.push(event.mood);
+    }
+  }
+
+  return { reply, moods };
 }
 
 beforeEach(() => {
@@ -198,6 +230,93 @@ describe("sendStudentMessage", () => {
     expect(error).toBeInstanceOf(SessionError);
     expect((error as SessionError).code).toBe("ended");
   });
+
+  it("reacts to bad news with a mood event and persists the mood", async () => {    seed();
+    delete process.env.DECISION_MOCK;
+    resetDecider();
+    const unregister = registerMockHandler("mood", () => ({
+      mood: "scared",
+      confidence: 0.95,
+    }));
+
+    try {
+      const session = await startSession({ mode: "text" });
+      const { moods } = await collectTurn(
+        sendStudentMessage(session.id, "I am afraid you are going to have a heart attack."),
+      );
+
+      expect(moods).toContain("scared");
+      expect(getSession(session.id)?.mood).toBe("scared");
+      expect(getSessionDetail(session.id)?.session.demeanour).toBe("scared");
+    } finally {
+      unregister();
+    }
+  });
+
+  it("keeps the newer mood when an older assessment resolves last", async () => {
+    seed();
+    process.env.DECISION_MOCK = "1";
+    delete process.env.TYPESAFE_API_KEY;
+    resetDecider();
+
+    const unregisterDecision = registerDecisionMockHandler((state) => {
+      const record = state as {
+        role?: string;
+        conversation?: Array<{ speaker?: string; text?: string }>;
+      };
+
+      if (record.role !== "mood") {
+        return undefined;
+      }
+
+      const last = record.conversation?.[record.conversation.length - 1];
+
+      // Force the first turn down the slow LLM fallback.
+      if (last?.text === "slow news") {
+        throw new Error("force the slow fallback");
+      }
+
+      return {
+        mood: {
+          type: "choice",
+          choice: "angry",
+          probabilities: {
+            neutral: 0.02,
+            worried: 0.02,
+            scared: 0.02,
+            inPain: 0.02,
+            relieved: 0.02,
+            angry: 0.9,
+          },
+          confidence: 0.9,
+        },
+      };
+    });
+    const unregisterLlm = registerMockHandler("mood", async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      return { mood: "scared", confidence: 0.9 };
+    });
+
+    try {
+      const session = await startSession({ mode: "text" });
+      const [older, newer] = await Promise.all([
+        collectTurn(sendStudentMessage(session.id, "slow news")),
+        collectTurn(sendStudentMessage(session.id, "rude news")),
+      ]);
+
+      // The older assessment finished last but must not overwrite the newer one.
+      expect(getSession(session.id)?.mood).toBe("angry");
+      expect(newer.moods).toContain("angry");
+      expect(older.moods).toEqual([]);
+    } finally {
+      unregisterDecision();
+      unregisterLlm();
+      resetDecisionMockHandlers();
+      delete process.env.DECISION_MOCK;
+      delete process.env.TYPESAFE_API_KEY;
+      resetDecider();
+    }
+  });
 });
 
 describe("getSessionDetail", () => {
@@ -290,6 +409,44 @@ describe("session routes", () => {
     expect(body).toContain("event: token");
     expect(body.toLowerCase()).toContain("metoprolol");
     expect(body).toContain("event: done");
+  });
+
+  it("streams a mood event before done and persists the new demeanour", async () => {
+    seed();
+    delete process.env.DECISION_MOCK;
+    resetDecider();
+    const unregister = registerMockHandler("mood", () => ({
+      mood: "scared",
+      confidence: 0.93,
+    }));
+
+    try {
+      const startResponse = await app.request("/api/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mode: "text" }),
+      });
+      expect(startResponse.status).toBe(201);
+      const view = (await startResponse.json()) as { id: string; demeanour?: string };
+      expect(view.demeanour).toBe("worried");
+
+      const messageResponse = await app.request(`/api/sessions/${view.id}/messages`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "You are going to have a heart attack." }),
+      });
+      expect(messageResponse.status).toBe(200);
+      const body = await messageResponse.text();
+
+      const moodAt = body.indexOf("event: mood");
+      const doneAt = body.indexOf("event: done");
+      expect(moodAt).toBeGreaterThanOrEqual(0);
+      expect(doneAt).toBeGreaterThan(moodAt);
+      expect(body).toContain('"mood":"scared"');
+      expect(getSessionDetail(view.id)?.session.demeanour).toBe("scared");
+    } finally {
+      unregister();
+    }
   });
 
   it("returns 409 when no unused pair is available", async () => {

@@ -19,6 +19,8 @@ export interface StartVoiceCallOptions {
 
 export interface VoiceCall {
   readonly remoteStream: MediaStream;
+  /** Latest RMS of the patient audio (0..1), read by the avatar animation loop. */
+  getPatientLevel(): number;
   setMuted(muted: boolean): void;
   /** Stops the recorder and closes the peer connection and microphone. */
   stop(): Promise<VoiceRecording>;
@@ -43,6 +45,8 @@ const VOICE_RMS_THRESHOLD = 0.015;
 const VOICE_HANGOVER_MS = 300;
 
 interface LevelMonitor {
+  /** Fresh RMS of the stream, computed on demand from the analyser. */
+  read(): number;
   stop(): void;
 }
 
@@ -66,9 +70,9 @@ function createLevelMonitor(
   source.connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
 
-  const timer = window.setInterval(() => {
+  const read = (): number => {
     if (stopped) {
-      return;
+      return 0;
     }
 
     analyser.getFloatTimeDomainData(samples);
@@ -78,7 +82,15 @@ function createLevelMonitor(
       sum += sample * sample;
     }
 
-    const rms = Math.sqrt(sum / samples.length);
+    return Math.sqrt(sum / samples.length);
+  };
+
+  const timer = window.setInterval(() => {
+    if (stopped) {
+      return;
+    }
+
+    const rms = read();
     const now = performance.now();
 
     if (rms > VOICE_RMS_THRESHOLD) {
@@ -94,6 +106,7 @@ function createLevelMonitor(
   }, 100);
 
   return {
+    read,
     stop() {
       stopped = true;
       window.clearInterval(timer);
@@ -427,6 +440,9 @@ export async function startVoiceCall(options: StartVoiceCallOptions): Promise<Vo
 
     return {
       remoteStream,
+      getPatientLevel() {
+        return patientLevel?.read() ?? 0;
+      },
       setMuted(muted: boolean) {
         if (!micStream) {
           return;

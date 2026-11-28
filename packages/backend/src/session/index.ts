@@ -1,6 +1,8 @@
 import type {
   DraftView,
   EndReason,
+  PatientDemeanour,
+  Persona,
   Session,
   SessionDetail,
   SessionDevInfo,
@@ -24,7 +26,9 @@ import {
   type SelectedPair,
 } from "../scheduler/index.js";
 import { generateConcernsAttachment, patientNameFor, voiceFor } from "./details.js";
+import { demeanourFromEmotion } from "./demeanour.js";
 import { SessionError } from "./errors.js";
+import { assessMood } from "./mood.js";
 import {
   deleteDraft,
   deleteDraftsOlderThan,
@@ -39,6 +43,7 @@ import {
   markSessionEnded,
   rowToSession,
   setNextSteps,
+  setSessionMood,
   setSuspectedDiagnosis,
   type SessionDraftRecord,
 } from "./repository.js";
@@ -225,6 +230,7 @@ async function createSession(
     suspectedDiagnosis: null,
     nextSteps: null,
     endReason: null,
+    mood: null,
   };
 
   insertSession(session);
@@ -297,6 +303,7 @@ export function getDraft(draftId: string): DraftView | undefined {
     return undefined;
   }
 
+  const persona = findPersona(draft.personaId);
   const dev = isDevMode() ? toDevInfo(draft) : undefined;
 
   return {
@@ -306,6 +313,7 @@ export function getDraft(draftId: string): DraftView | undefined {
     sex: record.sex,
     briefing: record.briefing,
     hardLimitMinutes: draft.hardLimitMinutes,
+    demeanour: persona ? demeanourFromEmotion(persona.baselineEmotion) : "neutral",
     ...(dev ? { dev } : {}),
   };
 }
@@ -357,6 +365,7 @@ function createSessionFromDraft(
     suspectedDiagnosis: null,
     nextSteps: null,
     endReason: null,
+    mood: null,
   };
 
   try {
@@ -502,6 +511,30 @@ function armHardLimitTimer(sessionId: string, session: Session): ReturnType<type
   return timer;
 }
 
+/**
+ * Re-assesses the patient's face after a new visible patient turn. Runs in the
+ * background: the realtime callback must never wait for a decision provider.
+ */
+function refreshMoodAfterPatientTurn(session: Session): void {
+  const persona = findPersona(session.personaId);
+  const record = findRecord(session.recordId);
+
+  if (!persona || !record) {
+    return;
+  }
+
+  const current = getSession(session.id) ?? session;
+
+  void startMoodAssessment(
+    current,
+    persona,
+    record.briefing,
+    listUtterances(session.id),
+  ).catch((error) => {
+    console.error(`[session] voice mood assessment for ${session.id} failed`, error);
+  });
+}
+
 function persistPatientTranscript(session: Session, event: PatientTranscriptEvent): void {
   const text = event.text.trim();
 
@@ -520,6 +553,8 @@ function persistPatientTranscript(session: Session, event: PatientTranscriptEven
     startMs,
     endMs,
   });
+
+  refreshMoodAfterPatientTurn(session);
 }
 
 
@@ -610,6 +645,8 @@ export function toSessionView(session: Session): SessionView {
     throw new SessionError("The record for this session is no longer available", "unavailable", 500);
   }
 
+  const persona = findPersona(session.personaId);
+
   return {
     id: session.id,
     patientName: session.patientName,
@@ -621,6 +658,9 @@ export function toSessionView(session: Session): SessionView {
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     hardLimitMinutes: session.hardLimitMinutes,
+    demeanour:
+      session.mood ??
+      (persona ? demeanourFromEmotion(persona.baselineEmotion) : "neutral"),
   };
 }
 
@@ -688,15 +728,82 @@ function resumeVoiceEvaluation(session: Session): void {
   runPostSessionPipeline(session.id, "voice");
 }
 
+/** One event of a student turn: reply text or a mood update. */
+export type StudentTurnEvent =
+  | { type: "token"; token: string }
+  | { type: "mood"; mood: PatientDemeanour };
+
+/** How long the reply waits for a mood before `done` is sent anyway. */
+const MOOD_DONE_WAIT_MS = 2_500;
+
+/**
+ * Per-session sequence of mood assessments. Assessment runs concurrently, so a
+ * slow one must never overwrite a newer result; only the latest started may
+ * persist (and, in text mode, be emitted).
+ */
+const moodAssessmentSequence = new Map<string, number>();
+
+function nextMoodAssessmentSequence(sessionId: string): number {
+  const next = (moodAssessmentSequence.get(sessionId) ?? 0) + 1;
+  moodAssessmentSequence.set(sessionId, next);
+  return next;
+}
+
+function isLatestMoodAssessment(sessionId: string, sequence: number): boolean {
+  return moodAssessmentSequence.get(sessionId) === sequence;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    unrefTimer(timer);
+  });
+}
+
+/**
+ * Starts the mood assessment and persists the result when it arrives. The
+ * returned promise never rejects, so a slow or failing provider can never
+ * break the reply or the voice call.
+ */
+function startMoodAssessment(
+  session: Session,
+  persona: Persona | null,
+  briefing: string,
+  utterances: Utterance[],
+): Promise<PatientDemeanour | null> {
+  const sequence = nextMoodAssessmentSequence(session.id);
+  const previousMood =
+    session.mood ?? (persona ? demeanourFromEmotion(persona.baselineEmotion) : "neutral");
+
+  return assessMood({ persona, briefing, previousMood, utterances }).then((mood) => {
+    if (!isLatestMoodAssessment(session.id, sequence)) {
+      console.info(
+        `[session] dropping stale mood "${mood}" for ${session.id} (sequence ${sequence})`,
+      );
+      return null;
+    }
+
+    try {
+      setSessionMood(session.id, mood);
+    } catch (error) {
+      console.error(`[session] storing the mood for ${session.id} failed`, error);
+    }
+
+    return mood;
+  });
+}
+
 /**
  * Persists the student utterance, runs the patient turn and streams the patient
- * reply token by token. The patient utterance is persisted once the stream ends,
- * with startMs/endMs relative to the session start.
+ * reply token by token. A mood assessment runs concurrently with the reply and
+ * is yielded as soon as it resolves, so the face can react to bad news while
+ * the patient is still answering. The patient utterance is persisted once the
+ * stream ends, with startMs/endMs relative to the session start.
  */
 export async function* sendStudentMessage(
   sessionId: string,
   text: string,
-): AsyncIterable<string> {
+): AsyncIterable<StudentTurnEvent> {
   const session = getSession(sessionId);
 
   if (!session) {
@@ -735,38 +842,107 @@ export async function* sendStudentMessage(
     endMs: receivedAtMs,
   });
 
+  // Starts after the new student turn is persisted, so the mood covers the bad
+  // news the patient is about to hear, not just the turns before it. Re-read the
+  // row so a concurrent assessment that just landed is the new baseline.
+  const currentSession = getSession(sessionId) ?? session;
+  const moodPromise = startMoodAssessment(
+    currentSession,
+    persona,
+    record.briefing,
+    listUtterances(sessionId),
+  );
+
   const patientStartMs = Math.max(0, Date.now() - session.startedAt);
   let reply = "";
 
-  for await (const token of runPatientTurn({
+  const iterator = runPatientTurn({
     record,
     persona,
     session,
     history,
     studentMessage: text,
-  })) {
-    reply += token;
-    yield token;
+  })[Symbol.asyncIterator]();
+
+  let pending: Promise<IteratorResult<string>> | null = null;
+  let mood: PatientDemeanour | null = null;
+  let moodSettled = false;
+  let moodEmitted = false;
+  const never = new Promise<never>(() => {});
+
+  const moodObserver = moodPromise.then(
+    (value) => {
+      mood = value;
+      moodSettled = true;
+      return value;
+    },
+    () => {
+      moodSettled = true;
+      return null;
+    },
+  );
+  const moodBranch = moodObserver.then((value) => ({ kind: "mood" as const, value }));
+
+  try {
+    for (;;) {
+      pending ??= iterator.next();
+      const winner = await Promise.race([
+        pending.then((result) => ({ kind: "token" as const, result })),
+        moodEmitted ? never : moodBranch,
+      ]);
+
+      if (winner.kind === "mood") {
+        moodEmitted = true;
+
+        if (winner.value) {
+          yield { type: "mood", mood: winner.value };
+        }
+
+        continue;
+      }
+
+      if (winner.result.done) {
+        break;
+      }
+
+      const token = winner.result.value;
+      pending = null;
+      reply += token;
+      yield { type: "token", token };
+    }
+  } finally {
+    await iterator.return?.();
   }
 
   const trimmed = reply.trim();
 
-  if (!trimmed) {
-    return;
+  if (trimmed) {
+    const patientEndMs = Math.max(patientStartMs, Date.now() - session.startedAt);
+
+    const patientUtterance: Utterance = {
+      id: crypto.randomUUID(),
+      sessionId,
+      speaker: "patient",
+      text: trimmed,
+      startMs: patientStartMs,
+      endMs: patientEndMs,
+    };
+
+    insertUtterance(patientUtterance);
   }
 
-  const patientEndMs = Math.max(patientStartMs, Date.now() - session.startedAt);
+  // Give a slow provider a short grace period so the mood usually lands before
+  // done, but never hold the reply longer than that. The assessment keeps
+  // running and still persists if this wait times out.
+  if (!moodEmitted) {
+    if (!moodSettled) {
+      await Promise.race([moodObserver, delay(MOOD_DONE_WAIT_MS)]);
+    }
 
-  const patientUtterance: Utterance = {
-    id: crypto.randomUUID(),
-    sessionId,
-    speaker: "patient",
-    text: trimmed,
-    startMs: patientStartMs,
-    endMs: patientEndMs,
-  };
-
-  insertUtterance(patientUtterance);
+    if (!moodEmitted && mood) {
+      yield { type: "mood", mood };
+    }
+  }
 }
 
 /**

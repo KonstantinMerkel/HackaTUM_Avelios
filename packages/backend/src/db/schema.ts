@@ -74,6 +74,10 @@ export const sessions = sqliteTable(
     /** Free-text investigations or management the student would do next. */
     nextSteps: text("next_steps"),
     endReason: text("end_reason", { enum: ["student", "time_limit"] }),
+    /** Last mood from the decision model; null means use the persona baseline. */
+    mood: text("mood", {
+      enum: ["neutral", "worried", "scared", "inPain", "relieved", "angry"],
+    }),
     createdAt,
   },
   (table) => [

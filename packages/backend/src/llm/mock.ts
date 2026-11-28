@@ -52,6 +52,7 @@ const FALLBACK_TEXT: Record<LlmRole, string> = {
   evaluator: "Mock evaluation: the student asked a structured set of questions.",
   extractor: "Mock extraction: no fields were extracted.",
   transcriber: "I have had this chest pain since this morning.",
+  mood: "Mock mood: the patient looks composed.",
 };
 
 const FALLBACK_TRANSCRIPTION: Transcription = {

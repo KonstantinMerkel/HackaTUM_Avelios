@@ -13,6 +13,7 @@ const DEFAULT_MODELS: Record<LlmRole, string> = {
   evaluator: "openai/gpt-oss-120b",
   extractor: "openai/gpt-oss-20b",
   transcriber: "whisper-large-v3-turbo",
+  mood: "openai/gpt-oss-20b",
 };
 
 const MODEL_ENV_VARS: Record<LlmRole, string> = {
@@ -20,6 +21,8 @@ const MODEL_ENV_VARS: Record<LlmRole, string> = {
   evaluator: "GROQ_MODEL_EVALUATOR",
   extractor: "GROQ_MODEL_EXTRACTOR",
   transcriber: "GROQ_MODEL_TRANSCRIBER",
+  // The mood question is an evaluation-class call, so it shares the model.
+  mood: "GROQ_MODEL_EVALUATOR",
 };
 
 const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
@@ -107,8 +110,10 @@ async function complete(
   // consume the completion and leave no JSON behind, so ask for a short
   // reasoning pass and keep the reasoning out of the response content.
   const reasoning =
-    opts.role === "evaluator" && model.includes("gpt-oss")
-      ? { reasoning_effort: "low" as const, include_reasoning: false }
+    opts.role === "evaluator" || opts.role === "mood"
+      ? model.includes("gpt-oss")
+        ? { reasoning_effort: "low" as const, include_reasoning: false }
+        : {}
       : {};
 
   const response = await post(

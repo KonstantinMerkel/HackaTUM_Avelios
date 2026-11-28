@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { EndSessionDialog } from "./end-session-dialog";
+import { PatientAvatar, patientAvatarSeed } from "./patient-avatar";
 import { SessionTimer } from "./session-timer";
 import { sexLabel } from "./time";
 import { useElapsed } from "./use-elapsed";
@@ -74,7 +75,7 @@ export function VoiceScreen({ session }: VoiceScreenProps) {
 
       <Separator />
 
-      <div className="conversation-transcript flex min-h-0 flex-1 flex-col items-center justify-center gap-6">
+      <div className="conversation-transcript flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto">
         <audio ref={audioRef} autoPlay playsInline className="hidden" aria-hidden />
 
         {voice.uploadNotice ? (
@@ -119,6 +120,29 @@ export function VoiceScreen({ session }: VoiceScreenProps) {
                 {voice.phase === "ended"
                   ? "Your recording is being transcribed. The feedback page updates automatically."
                   : "Speak naturally. The transcript of this call appears on the feedback page, not here."}
+              </p>
+            </div>
+
+            <div className="voice-patient flex flex-col items-center gap-1">
+              <PatientAvatar
+                age={session.age}
+                sex={session.sex}
+                seed={patientAvatarSeed(session.patientName, session.age, session.sex)}
+                mood={voice.demeanour ?? session.demeanour ?? "neutral"}
+                speaking={live && voice.patientSpeaking}
+                listening={live && voice.studentSpeaking}
+                getLevel={voice.getPatientLevel}
+              />
+              <p className="text-xs text-muted-foreground">
+                {voice.phase === "connecting"
+                  ? "Connecting..."
+                  : voice.phase === "ended"
+                    ? "Conversation ended"
+                    : voice.patientSpeaking
+                      ? "Speaking..."
+                      : voice.studentSpeaking
+                        ? "Listening to you"
+                        : "Listening"}
               </p>
             </div>
 

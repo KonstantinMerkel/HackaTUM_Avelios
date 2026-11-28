@@ -71,11 +71,18 @@ export const sessionRoutes = new Hono()
 
     return streamSSE(c, async (stream) => {
       try {
-        for await (const token of sendStudentMessage(sessionId, text)) {
-          await stream.writeSSE({
-            event: "token",
-            data: JSON.stringify({ token }),
-          });
+        for await (const event of sendStudentMessage(sessionId, text)) {
+          if (event.type === "token") {
+            await stream.writeSSE({
+              event: "token",
+              data: JSON.stringify({ token: event.token }),
+            });
+          } else {
+            await stream.writeSSE({
+              event: "mood",
+              data: JSON.stringify({ mood: event.mood }),
+            });
+          }
         }
 
         await stream.writeSSE({

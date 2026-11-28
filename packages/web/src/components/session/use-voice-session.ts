@@ -1,3 +1,4 @@
+import type { PatientDemeanour } from "@app/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,8 +18,12 @@ export interface VoiceSessionController {
   error: string | null;
   studentSpeaking: boolean;
   patientSpeaking: boolean;
+  /** Latest mood from the polled session; null until the first poll. */
+  demeanour: PatientDemeanour | null;
   muted: boolean;
   remoteStream: MediaStream | null;
+  /** Latest RMS of the patient audio (0..1) for the avatar's animation loop. */
+  getPatientLevel: () => number;
   isEnding: boolean;
   endError: Error | null;
   /** Non-blocking warning when the student transcript could not be saved. */
@@ -29,7 +34,7 @@ export interface VoiceSessionController {
   clearEndError: () => void;
 }
 
-const SESSION_POLL_MS = 5000;
+const SESSION_POLL_MS = 2000;
 const ENDED_BEAT_MS = 700;
 const NOTICE_BEAT_MS = 2200;
 
@@ -345,6 +350,10 @@ export function useVoiceSession(sessionId: string): VoiceSessionController {
 
   const clearEndError = useCallback(() => setEndError(null), []);
 
+  const getPatientLevel = useCallback(() => callRef.current?.getPatientLevel() ?? 0, []);
+
+  const demeanour = statusQuery.data?.session.demeanour ?? null;
+
   useEffect(() => {
     mountedRef.current = true;
     // Deferring by one task lets StrictMode's first mount clean up before the
@@ -381,8 +390,10 @@ export function useVoiceSession(sessionId: string): VoiceSessionController {
     error,
     studentSpeaking,
     patientSpeaking,
+    demeanour,
     muted,
     remoteStream,
+    getPatientLevel,
     isEnding,
     endError,
     uploadNotice,

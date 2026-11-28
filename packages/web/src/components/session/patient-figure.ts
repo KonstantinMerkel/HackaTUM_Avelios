@@ -1,10 +1,10 @@
-import type { Sex } from "@app/shared";
+import type { PatientDemeanour, Sex } from "@app/shared";
 
 // SVG drawing of the simulated patient. Ported from the figur_konfigurator
 // prototype. Element ids carry a "patient-" prefix so the figure can be
 // queried inside its container.
 
-export type Mood = "neutral" | "happy" | "surprised" | "sad" | "angry";
+export type Mood = PatientDemeanour;
 type MouthKey = Mood | "open" | "talkSmall";
 
 interface Mouth {
@@ -14,31 +14,59 @@ interface Mouth {
 
 export const MOUTHS: Record<MouthKey, Mouth> = {
   neutral: { d: "M130 230 Q150 236 170 230 Q150 233 130 230 Z", fill: "#b4453f" },
-  happy: { d: "M122 224 Q150 256 178 224 Q150 232 122 224 Z", fill: "#5a1f22" },
-  surprised: { d: "M139 224 Q150 256 161 224 Q150 212 139 224 Z", fill: "#5a1f22" },
-  sad: { d: "M130 244 Q150 224 170 244 Q150 238 130 244 Z", fill: "#b4453f" },
-  angry: { d: "M131 236 Q150 228 169 236 Q150 240 131 236 Z", fill: "#b4453f" },
+  worried: { d: "M134 237 Q150 231 166 237 Q150 234 134 237 Z", fill: "#a83e38" },
+  scared: {
+    d: "M137 229 L163 229 Q166 235 163 240 Q150 244 137 240 Q134 235 137 229 Z",
+    fill: "#7a2c28",
+  },
+  inPain: { d: "M132 230 Q150 244 168 230 Q150 236 132 230 Z", fill: "#5a1f22" },
+  relieved: { d: "M131 231 Q150 243 169 231 Q150 236 131 231 Z", fill: "#b4453f" },
+  angry: { d: "M132 234 L168 234 Q150 236.5 132 234 Z", fill: "#a83e38" },
   open: { d: "M132 224 Q150 262 168 224 Q150 230 132 224 Z", fill: "#5a1f22" },
   talkSmall: { d: "M134 228 Q150 246 166 228 Q150 234 134 228 Z", fill: "#5a1f22" },
 };
 
-// Brow offset (px) and tilt (deg) per mood
-const BROW_STATES: Record<Mood, { y: number; a: number }> = {
-  neutral: { y: 0, a: 0 },
-  happy: { y: -2, a: 0 },
-  surprised: { y: -12, a: 0 },
-  sad: { y: -4, a: -8 },
-  angry: { y: 3, a: 12 },
+// Brow offset (px), tilt (deg) and inward pull (px) per mood. Positive tilt
+// lifts the outer end of the left brow, so a negative value on both sides reads
+// as worry; the inward pull brings the inner ends together.
+const BROW_STATES: Record<Mood, { y: number; a: number; x: number }> = {
+  neutral: { y: 0, a: 0, x: 0 },
+  worried: { y: -3, a: -6, x: 0 },
+  scared: { y: -8, a: -4, x: 2.4 },
+  inPain: { y: -5, a: -9, x: 1 },
+  relieved: { y: 1, a: 0, x: 0 },
+  angry: { y: 4, a: 10, x: 1.2 },
+};
+
+// Upper-lid droop and lower-lid lift in viewBox units. Zero keeps the eye as it
+// was; inPain narrows the eye into a squint, scared opens it wide and angry
+// narrows it with a lowered brow.
+const LIDS: Record<Mood, { upper: number; lower: number }> = {
+  neutral: { upper: 0, lower: 0 },
+  worried: { upper: -0.8, lower: 0 },
+  scared: { upper: -2.4, lower: -0.6 },
+  inPain: { upper: 3.2, lower: 1.6 },
+  relieved: { upper: 1.1, lower: 0 },
+  angry: { upper: 2.2, lower: 0.6 },
 };
 
 export type FigureId = "frau" | "mann" | "maedchen" | "oma" | "opa" | "junge";
 export type HairId = "blond" | "braun" | "schwarz" | "grau" | "rot";
 export type EyeId = "blau" | "gruen" | "braun" | "grau";
-export type SkinId = "hell" | "mittel" | "dunkel";
+export type SkinId =
+  | "porcelain"
+  | "fair"
+  | "light"
+  | "olive"
+  | "tan"
+  | "brown"
+  | "deep";
 
 interface SkinPalette {
   base: string;
   shade: string;
+  /** Warm cheek tint, used sparingly so the face does not look made up. */
+  blush: string;
 }
 interface HairPalette {
   base: string;
@@ -47,9 +75,13 @@ interface HairPalette {
 }
 
 const SKIN: Record<SkinId, SkinPalette> = {
-  hell: { base: "#f6d3b5", shade: "#eebf9b" },
-  mittel: { base: "#d9a57f", shade: "#c98e66" },
-  dunkel: { base: "#8d5a3b", shade: "#7a4a2e" },
+  porcelain: { base: "#f8ddc6", shade: "#edc3a6", blush: "#e49a8c" },
+  fair: { base: "#f3d0b3", shade: "#e4b492", blush: "#df8d7d" },
+  light: { base: "#e9bd96", shade: "#d6a47b", blush: "#d98a74" },
+  olive: { base: "#d9a97f", shade: "#c48f66", blush: "#cd7f6b" },
+  tan: { base: "#c68a5c", shade: "#ad7347", blush: "#bb6d59" },
+  brown: { base: "#9c6238", shade: "#874e2b", blush: "#a05a48" },
+  deep: { base: "#704327", shade: "#5b3318", blush: "#87483a" },
 };
 const HAIR: Record<HairId, HairPalette> = {
   blond: { base: "#d9a95f", dark: "#b98945", hl: "#f0d49a" },
@@ -225,16 +257,27 @@ function strandsBack(hc: HairPalette): string {
   return s;
 }
 
-function eyeSVG(x: number, y: number, iris: string, skinBase: string, skinShade: string): string {
+function eyeSVG(
+  x: number,
+  y: number,
+  iris: string,
+  skinBase: string,
+  skinShade: string,
+  pupilId: string,
+  lid: { upper: number; lower: number },
+): string {
   const gx = -1, gy = 1;
+  const lidY = y - 10 + lid.upper * 2;
   return `
     <ellipse cx="${x}" cy="${y}" rx="13" ry="7.5" fill="#f4f1ee"/>
-    <circle cx="${x + gx}" cy="${y + gy}" r="5" fill="${iris}"/>
-    <circle cx="${x + gx}" cy="${y + gy}" r="2.5" fill="#141414"/>
-    <circle cx="${x + gx - 1.8}" cy="${y + gy - 1.8}" r="0.9" fill="#fff" opacity="0.8"/>
-    <path d="M${x - 14} ${y - 1} Q${x} ${y - 10} ${x + 14} ${y - 1} L${x + 14} ${y - 14} L${x - 14} ${y - 14} Z" fill="${skinBase}"/>
-    <path d="M${x - 14} ${y - 1} Q${x} ${y - 10} ${x + 14} ${y - 1}" fill="none" stroke="#2a1d14" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M${x - 10} ${y + 6} Q${x} ${y + 8} ${x + 10} ${y + 6}" fill="none" stroke="${skinShade}" stroke-width="1" stroke-linecap="round"/>`;
+    <g id="${pupilId}">
+      <circle cx="${x + gx}" cy="${y + gy}" r="5" fill="${iris}"/>
+      <circle cx="${x + gx}" cy="${y + gy}" r="2.5" fill="#141414"/>
+      <circle cx="${x + gx - 1.8}" cy="${y + gy - 1.8}" r="0.9" fill="#fff" opacity="0.8"/>
+    </g>
+    <path d="M${x - 14} ${y - 1} Q${x} ${lidY} ${x + 14} ${y - 1} L${x + 14} ${y - 14} L${x - 14} ${y - 14} Z" fill="${skinBase}"/>
+    <path d="M${x - 14} ${y - 1} Q${x} ${lidY} ${x + 14} ${y - 1}" fill="none" stroke="#2a1d14" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M${x - 10} ${y + 6 - lid.lower} Q${x} ${y + 8 - lid.lower} ${x + 10} ${y + 6 - lid.lower}" fill="none" stroke="${skinShade}" stroke-width="1" stroke-linecap="round"/>`;
 }
 
 function freckles(dy: number): string {
@@ -266,26 +309,90 @@ export interface PatientAppearance {
   skin: SkinId;
 }
 
+const HAIR_OPTIONS = ["blond", "braun", "schwarz", "rot"] as const satisfies readonly HairId[];
+const EYE_OPTIONS = ["blau", "gruen", "braun", "grau"] as const satisfies readonly EyeId[];
+const SKIN_OPTIONS = [
+  "porcelain",
+  "fair",
+  "light",
+  "olive",
+  "tan",
+  "brown",
+  "deep",
+] as const satisfies readonly SkinId[];
+
+/** FNV-1a over the seed and field name, so the fields do not correlate. */
+function hashSeed(value: string): number {
+  let hash = 2166136261;
+
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  return hash >>> 0;
+}
+
+function pickFrom<T>(seed: string, field: string, values: readonly [T, ...T[]]): T {
+  return values[hashSeed(`${seed}|${field}`) % values.length]!;
+}
+
+function colourChannel(hex: string, index: number): number {
+  return Number.parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16);
+}
+
+function mixHex(from: string, to: string, ratio: number): string {
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const channels = [0, 1, 2].map((index) =>
+    Math.round(
+      colourChannel(from, index) * (1 - clamped) +
+        colourChannel(to, index) * clamped,
+    )
+      .toString(16)
+      .padStart(2, "0"),
+  );
+
+  return `#${channels.join("")}`;
+}
+
+/** Cool, desaturated skin for the in-pain mood; no SVG filter involved. */
+function pallid(palette: SkinPalette, ratio = 0.3): SkinPalette {
+  return {
+    base: mixHex(palette.base, "#c9d2dc", ratio),
+    shade: mixHex(palette.shade, "#b7c2cf", ratio),
+    blush: mixHex(palette.blush, "#c3ccd5", ratio * 1.4),
+  };
+}
+
 /**
  * Picks the figure from the medical record: age group and sex. Children
  * (under 12) get a girl or boy, adults (12-59) a woman or man, and patients
  * from 60 get an elderly woman or man with grey hair. Diverse patients are
  * drawn with the female figures, since the figure set has no neutral body.
+ *
+ * Style, hair colour, eye colour and skin tone come from a hash of `seed`, so
+ * the same patient keeps the same face across draft, session and feedback.
+ * The seed must not contain medical facts; callers use name, age and sex.
  */
-export function pickAppearance(age: number, sex: Sex): PatientAppearance {
+export function pickAppearance(age: number, sex: Sex, seed: string): PatientAppearance {
   const male = sex === "male";
-  if (age < 12) {
-    return { fig: male ? "junge" : "maedchen", style: 0, hair: "blond", eyes: "blau", skin: "hell" };
-  }
-  if (age >= 60) {
-    return { fig: male ? "opa" : "oma", style: 0, hair: "grau", eyes: "blau", skin: "hell" };
-  }
-  return { fig: male ? "mann" : "frau", style: 0, hair: "braun", eyes: "blau", skin: "hell" };
+  const fig: FigureId =
+    age < 12 ? (male ? "junge" : "maedchen") : age >= 60 ? (male ? "opa" : "oma") : male ? "mann" : "frau";
+  const styles = HAIRSTYLES[fig].length;
+
+  return {
+    fig,
+    style: hashSeed(`${seed}|style`) % styles,
+    hair: age >= 60 ? "grau" : pickFrom(seed, "hair", HAIR_OPTIONS),
+    eyes: pickFrom(seed, "eyes", EYE_OPTIONS),
+    skin: pickFrom(seed, "skin", SKIN_OPTIONS),
+  };
 }
 
 export function buildPatientSvg(app: PatientAppearance, mood: Mood): string {
   const f = FIGURES[app.fig];
-  const sk = SKIN[app.skin];
+  const tone = SKIN[app.skin];
+  const sk = mood === "inPain" ? pallid(tone) : tone;
   const hc = HAIR[app.hair];
   const ec = EYES[app.eyes];
   const hs = (HAIRSTYLES[app.fig][app.style] ?? NO_HAIR)(hc.base, hc.dark);
@@ -295,6 +402,7 @@ export function buildPatientSvg(app: PatientAppearance, mood: Mood): string {
   const noseY = 176 + dy;
   const mouth = MOUTHS[mood];
   const brow = BROW_STATES[mood];
+  const lid = LIDS[mood];
 
   const head = f.head === "square"
     ? `<path d="M68 160 Q68 70 150 66 Q232 70 232 160 Q232 240 200 262 Q175 276 150 276 Q125 276 100 262 Q68 240 68 160 Z" fill="${sk.base}"/>`
@@ -319,12 +427,19 @@ export function buildPatientSvg(app: PatientAppearance, mood: Mood): string {
     : "";
 
   const brows = `
-    <path id="patient-brow-l" d="M100 ${browY + 2} Q115 ${browY - 8} 130 ${browY}" stroke="${hc.dark}" stroke-width="${f.browW}" fill="none" stroke-linecap="round" style="transform-box:view-box;transition:transform .25s ease;transform-origin:130px ${133 + dy}px;transform:translateY(${brow.y}px) rotate(${brow.a}deg)"/>
-    <path id="patient-brow-r" d="M170 ${browY} Q185 ${browY - 8} 200 ${browY + 2}" stroke="${hc.dark}" stroke-width="${f.browW}" fill="none" stroke-linecap="round" style="transform-box:view-box;transition:transform .25s ease;transform-origin:170px ${133 + dy}px;transform:translateY(${brow.y}px) rotate(${-brow.a}deg)"/>`;
+    <path id="patient-brow-l" d="M100 ${browY + 2} Q115 ${browY - 8} 130 ${browY}" stroke="${hc.dark}" stroke-width="${f.browW}" fill="none" stroke-linecap="round" style="transform-box:view-box;transition:transform .25s ease;transform-origin:130px ${133 + dy}px;transform:translate(${brow.x}px, ${brow.y}px) rotate(${brow.a}deg)"/>
+    <path id="patient-brow-r" d="M170 ${browY} Q185 ${browY - 8} 200 ${browY + 2}" stroke="${hc.dark}" stroke-width="${f.browW}" fill="none" stroke-linecap="round" style="transform-box:view-box;transition:transform .25s ease;transform-origin:170px ${133 + dy}px;transform:translate(${-brow.x}px, ${brow.y}px) rotate(${-brow.a}deg)"/>`;
 
-  const eyes = eyeSVG(115, eyeY, ec, sk.base, sk.shade) + eyeSVG(185, eyeY, ec, sk.base, sk.shade);
+  const eyes = eyeSVG(115, eyeY, ec, sk.base, sk.shade, "patient-pupil-l", lid) + eyeSVG(185, eyeY, ec, sk.base, sk.shade, "patient-pupil-r", lid);
 
   const nose = `<path d="M152 ${noseY} Q148 ${noseY + 16} 154 ${noseY + 22} Q150 ${noseY + 24} 146 ${noseY + 23}" stroke="${sk.shade}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+
+  const blush = `<ellipse cx="112" cy="${203 + dy}" rx="11" ry="6" fill="${sk.blush}" opacity="0.18"/>
+    <ellipse cx="188" cy="${203 + dy}" rx="11" ry="6" fill="${sk.blush}" opacity="0.18"/>`;
+
+  const sweat = mood === "inPain"
+    ? `<path id="patient-sweat" d="M236 112 Q242 124 236 130 Q230 124 236 112 Z" fill="#cfe6f5" stroke="#a9cfe6" stroke-width="1" opacity="0.85"/>`
+    : "";
 
   const noFrontStrands =
     (app.fig === "mann" && app.style === 1) ||
@@ -341,7 +456,7 @@ export function buildPatientSvg(app: PatientAppearance, mood: Mood): string {
   const backStrands = app.fig === "frau" || app.fig === "oma" || app.fig === "maedchen" ? strandsBack(hc) : "";
 
   return `
-<svg viewBox="0 0 300 360" xmlns="http://www.w3.org/2000/svg" role="presentation" focusable="false">
+<svg viewBox="25 18 250 320" xmlns="http://www.w3.org/2000/svg" role="presentation" focusable="false">
   <defs>
     <clipPath id="patient-clip-mouth"><path id="patient-clip-mouth-shape" d="${mouth.d}"/></clipPath>
   </defs>
@@ -354,8 +469,8 @@ export function buildPatientSvg(app: PatientAppearance, mood: Mood): string {
   ${earrings}
   <g id="patient-brows">${brows}</g>
   <g id="patient-eyes" style="transform-box:fill-box;transform-origin:center;transition:transform .08s">${eyes}</g>
-  ${fr}${wr}
-  ${nose}
+  ${blush}${fr}${wr}
+  ${nose}${sweat}
   <g transform="translate(0,${dy})">
     <path id="patient-mouth" d="${mouth.d}" fill="${mouth.fill}" stroke="#a03a35" stroke-width="2" stroke-linejoin="round"/>
     <g clip-path="url(#patient-clip-mouth)">
