@@ -17,13 +17,17 @@ const sessionDate = new Intl.DateTimeFormat("en-GB", {
 const shortSessionDate = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
 });
 
 export function formatSessionDate(ms: number): string {
   return sessionDate.format(new Date(ms));
 }
 
-export function formatShortSessionDate(ms: number): string {
+/** Session labels need the time because a student can train twice on one day. */
+export function formatTrendSessionDate(ms: number): string {
   return shortSessionDate.format(new Date(ms));
 }
 

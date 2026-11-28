@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/chart";
 import {
   METRIC_LABELS,
-  formatShortSessionDate,
+  formatTrendSessionDate,
 } from "./metrics";
 
 type TrendKey = MetricKey | "fulfillment";
@@ -44,7 +44,7 @@ export function SkillTrendChart({
   }
 
   const data = trend.map((point) => ({
-    label: formatShortSessionDate(point.startedAt),
+    label: formatTrendSessionDate(point.startedAt),
     score:
       selected === "fulfillment"
         ? point.fulfillmentPercent
