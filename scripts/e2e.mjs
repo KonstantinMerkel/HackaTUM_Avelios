@@ -4,9 +4,11 @@
  *
  * Starts the API and web app against a fresh temporary SQLite database in mock
  * LLM mode, imports a fixture case, runs three training sessions, and verifies
- * feedback, the dashboard, deep links and pair uniqueness. It drives the real
- * UI through agent-browser when a browser can launch; otherwise it falls back
- * to the same flow over HTTP and reports why.
+ * feedback, the dashboard, deep links and pair uniqueness. Evaluation runs
+ * through the decision mock so the Jev path is exercised, then a separate
+ * short-lived API process scores one session through the text LLM mock. It
+ * drives the real UI through agent-browser when a browser can launch; otherwise
+ * it falls back to the same flow over HTTP and reports why.
  *
  * Usage: pnpm e2e
  * Options (env):
@@ -179,7 +181,9 @@ async function main() {
     PORT: String(backendPort),
     DATABASE_URL: databasePath,
     LLM_MOCK: "1",
+    DECISION_MOCK: "1",
     GROQ_API_KEY: "",
+    TYPESAFE_API_KEY: "",
     VITE_API_PROXY_TARGET: apiBase,
     AGENT_BROWSER_SESSION: sessionName,
   };
@@ -310,6 +314,8 @@ async function main() {
       `dashboard verified: ${dashboard.sessionCount} sessions, weakest ${dashboard.weakestMetric.key}`,
     );
 
+    await verifyLlmFallback({ env, dataDir });
+
     if (!process.env.E2E_KEEP) {
       db.close();
       rmSync(dataDir, { recursive: true, force: true });
@@ -408,7 +414,7 @@ async function runApiFlow({ apiBase, db }) {
     const ended = await readJson(endResponse, "end session");
     assert.equal(ended.status, "ended", "session ended");
 
-    await verifyFeedback(apiBase, view.id);
+    await verifyFeedback(apiBase, view.id, { expectedEvaluator: "jev" });
   }
 }
 
@@ -490,11 +496,19 @@ async function verifyTimeLimit({ apiBase, databasePath }) {
   });
   assert.equal(messageResponse.status, 409, "messages after the limit are rejected");
 
-  await verifyFeedback(apiBase, view.id, { expectDiagnosis: false });
+  await verifyFeedback(apiBase, view.id, {
+    expectDiagnosis: false,
+    expectedEvaluator: "jev",
+  });
   log("time limit verified: auto-end, 409 on messages, feedback available");
 }
 
-async function verifyFeedback(apiBase, sessionId, { expectDiagnosis = true } = {}) {  await poll(
+async function verifyFeedback(
+  apiBase,
+  sessionId,
+  { expectDiagnosis = true, expectedEvaluator } = {},
+) {
+  await poll(
     async () => {
       const response = await fetch(`${apiBase}/api/sessions/${sessionId}/feedback`);
       return response.ok;
@@ -516,7 +530,80 @@ async function verifyFeedback(apiBase, sessionId, { expectDiagnosis = true } = {
     assert.ok(feedback.diagnosis, "diagnosis comparison");
   }
 
+  if (expectedEvaluator) {
+    assert.equal(
+      feedback.evaluator,
+      expectedEvaluator,
+      `feedback says it was scored by ${expectedEvaluator}`,
+    );
+  }
+
   return feedback;
+}
+
+/**
+ * The decision mock is configured on the main API process, so the text LLM path
+ * needs a second short-lived process with the same mock LLM but no decider.
+ */
+async function verifyLlmFallback({ env, dataDir }) {
+  const fallbackDir = path.join(dataDir, "llm-fallback");
+  mkdirSync(fallbackDir, { recursive: true });
+  const port = await freePort();
+  const apiBase = `http://127.0.0.1:${port}`;
+  const llmEnv = {
+    ...env,
+    PORT: String(port),
+    DATABASE_URL: path.join(fallbackDir, "app.db"),
+    LLM_MOCK: "1",
+    GROQ_API_KEY: "",
+    DECISION_MOCK: "",
+    TYPESAFE_API_KEY: "",
+  };
+  const backend = startProcess(
+    "backend-llm",
+    ["--filter", "@app/backend", "exec", "tsx", "src/index.ts"],
+    llmEnv,
+    fallbackDir,
+  );
+
+  try {
+    await poll(
+      async () => {
+        try {
+          const response = await fetch(`${apiBase}/api/health`);
+          return response.ok;
+        } catch {
+          return false;
+        }
+      },
+      "the LLM-fallback API to start",
+      60_000,
+    );
+
+    const view = await readJson(
+      await fetch(`${apiBase}/api/sessions`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mode: "text" }),
+      }),
+      "LLM-fallback session",
+    );
+    await apiAsk(apiBase, view.id, "Do you have any allergies?");
+    await readJson(
+      await fetch(`${apiBase}/api/sessions/${view.id}/end`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ suspectedDiagnosis: "Acute exacerbation of COPD" }),
+      }),
+      "LLM-fallback end",
+    );
+
+    await verifyFeedback(apiBase, view.id, { expectedEvaluator: "llm" });
+    log("LLM fallback verified: one session scored with the text LLM mock");
+  } finally {
+    stopProcess(backend);
+    rmSync(fallbackDir, { recursive: true, force: true });
+  }
 }
 
 async function assertSessionViewIsHidden(apiBase, db, view) {
@@ -802,6 +889,16 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     await waitFor(exists("[data-testid=forgotten-items]"), "forgotten items");
     await waitFor(exists("[data-testid=fulfillment-chart]"), "fulfillment chart");
     await waitFor(exists("[data-testid=diagnosis-comparison]"), "diagnosis comparison");
+    await waitFor(exists("[data-testid=evaluator-note]"), "the evaluator note");
+    assert.match(
+      String(await evaluate("document.querySelector('[data-testid=evaluator-note]').innerText")),
+      /Jev decision model/,
+      "the feedback names the Jev evaluator",
+    );
+    await waitFor(
+      exists("[data-testid=marker-uncertain]"),
+      "an uncertain transcript marker",
+    );
 
     if (round === 1) {
       shot("e2e-04-feedback.png");
