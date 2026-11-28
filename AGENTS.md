@@ -6,7 +6,7 @@
 
 Colloquium Medicum is a web app where medical students train conversations with simulated patients. The backend hosts the HTTP API, the patient runner, evaluation, import pipelines and spaced-repetition scheduling; the frontend is a browser app. See [specification.md](./specification.md); everything in the app is in English.
 
-The text-mode product is complete: seeded and importable cases, session lifecycle with a timer and time-limit auto-end, the patient runner, post-session evaluation, the long-term dashboard, spaced repetition, and the browser flow from briefing to feedback. Real-time voice mode is not implemented; utterance timestamps are relative to the session so voice can be added later.
+The text-mode product is complete: seeded and importable cases, session lifecycle with a timer and time-limit auto-end, the patient runner, post-session evaluation, the long-term dashboard, spaced repetition, and the browser flow from briefing to feedback. Real-time voice mode is implemented on the OpenAI Realtime API (speech-to-speech): text and voice starts, WebRTC calls, whole-call student transcription, merged transcripts and deferred evaluation exist. Only real microphone and WebRTC behaviour is not automated. See "Voice mode"; utterance timestamps are already relative to the session.
 
 ## Repo layout
 
@@ -27,6 +27,7 @@ colloquium-medicum/
       src/dashboard.ts  Dashboard aggregates
       src/case-map.ts   CaseMap (2D case embedding map with focus areas)
       src/profile.ts    StudentProfile and scheduler state
+      src/voice.ts      Transcription and voice audio upload query
       src/index.ts      re-exports everything
       dist/             tsc output (gitignored)
     backend/            Hono API, Drizzle + better-sqlite3
@@ -34,11 +35,12 @@ colloquium-medicum/
       src/index.ts      server entry
       src/db/schema.ts  records, personas, sessions, utterances, feedback, student_profile
       src/db/client.ts  opens DB, honours DATABASE_URL, runs migrations on import
-      src/llm/          LlmClient interface, Groq adapter, deterministic mock
+      src/llm/          LlmClient interface, Groq chat and speech to text, deterministic mock
       src/decision/     DecisionClient seam, Jev adapter, deterministic mock
+      src/realtime/     OpenAI Realtime seam (calls, sideband, hangup), deterministic mock
       src/import/       importPdf, importRecord, importPersona, pseudonymise, seed
-      src/session/      startSession, sendStudentMessage, endSession, reads/views
-      src/runner/       patient prompt and token stream
+      src/session/      startSession, sendStudentMessage, endSession, reads/views, voice call lifecycle
+      src/runner/       patient prompt, voice instructions and token stream
       src/evaluation/   standard checklist and session scoring
       src/embedding/    record/persona embeddings (transformers.js or hash), sync, 2D projection
       src/scheduler/    profile state, latent pair selection, spaced repetition, case map
@@ -61,14 +63,15 @@ colloquium-medicum/
       src/routes/       file-based routes
       src/routes/index.tsx                        home and start case
       src/routes/dashboard.tsx                    long-term dashboard
-      src/routes/session.$sessionId.index.tsx     briefing and text conversation
-      src/routes/session.$sessionId.feedback.tsx  direct feedback page
-      src/components/session/     briefing, conversation, timer, end dialog, queries
+      src/routes/session.$sessionId.index.tsx     briefing, text or voice conversation
+      src/routes/session.$sessionId.feedback.tsx  direct feedback page (pending state for voice)
+      src/components/session/     briefing, conversation, voice screen/hook, timer, end dialog, queries
       src/components/feedback/    direct feedback views (metrics, fulfillment, transcript)
       src/components/dashboard/   radar, trends, weakest metric, session list, case map
       src/components/ui/    shadcn components
       src/lib/api.ts    typed hc client
       src/lib/sse.ts    POST SSE consumer for patient replies
+      src/lib/realtime.ts  WebRTC call, microphone recorder and voice audio upload
       src/index.css
 ```
 
@@ -79,6 +82,7 @@ colloquium-medicum/
 - Frontend: React, Vite, TanStack Router (file-based), TanStack Query, Tailwind CSS v4, shadcn/ui, Recharts.
 - Tests: Vitest (backend smoke test, per-package `test` scripts).
 - LLM: Groq through the OpenAI-compatible chat completions API, or the deterministic mock. Typed decision questions go to TypeSafe Jev, or a deterministic decision mock.
+- Voice: OpenAI Realtime API (`gpt-realtime-2.1`) over WebRTC, or a deterministic realtime mock.
 
 ## Commands
 
@@ -110,9 +114,9 @@ pnpm dlx shadcn@latest add <component>
 
 ## End-to-end check
 
-`pnpm e2e` runs `scripts/e2e.mjs`. It rebuilds shared, picks free ports, starts the API and Vite against a temporary SQLite database with `LLM_MOCK=1`, `DECISION_MOCK=1` and `EMBEDDINGS=hash` (override by exporting `EMBEDDINGS`), verifies seeding (102 records, 30 personas), imports `case-acute-chest-pain.pdf`, then runs three sessions through the UI with `agent-browser`: briefing, eight questions, end with a suspected diagnosis, feedback, dashboard, session list, transcript deep link, and a mobile viewport. It also verifies the timer and its hard-limit countdown, the time-limit auto-end, the all-sessions time-effectiveness radar axis and its aggregate tooltip, that no record/persona pair repeats, and that `SessionView` exposes neither the diagnosis nor the checklist nor the expected duration. It checks that the case map shows every record, marks played sessions and leaks no diagnosis. Every scored session must report `feedback.evaluator === "jev"`. A second short-lived API process, started without `DECISION_MOCK` and against its own temporary database, scores one session through the text LLM mock and must report `feedback.evaluator === "llm"`, so both evaluation paths are exercised. The browser flow also checks, when the evaluator gates a signal, the uncertain transcript marker on the feedback page. Screenshots land in `.e2e/` (gitignored); server logs from the last failure go to `.e2e/last-failure.log`.
+`pnpm e2e` runs `scripts/e2e.mjs`. It rebuilds shared, picks free ports, starts the API and Vite against a temporary SQLite database with `LLM_MOCK=1`, `DECISION_MOCK=1`, `REALTIME_MOCK=1` and `EMBEDDINGS=hash` (override by exporting `EMBEDDINGS`), verifies seeding (102 records, 30 personas), imports `case-acute-chest-pain.pdf`, then runs three sessions through the UI with `agent-browser`: briefing, eight questions, end with a suspected diagnosis, feedback, dashboard, session list, transcript deep link, and a mobile viewport. It also verifies the timer and its hard-limit countdown, the time-limit auto-end, the all-sessions time-effectiveness radar axis and its aggregate tooltip, that no record/persona pair repeats, and that `SessionView` exposes neither the diagnosis nor the checklist nor the expected duration. It checks that the case map shows every record, marks played sessions and leaks no diagnosis. Every scored session must report `feedback.evaluator === "jev"`. A second short-lived API process, started without `DECISION_MOCK` and against its own temporary database, scores one session through the text LLM mock and must report `feedback.evaluator === "llm"`, so both evaluation paths are exercised. The browser flow also checks, when the evaluator gates a signal, the uncertain transcript marker on the feedback page. Screenshots land in `.e2e/` (gitignored); server logs from the last failure go to `.e2e/last-failure.log`.
 
-The script uses the HTTP flow when agent-browser cannot launch a browser, and says why. Switches: `E2E_MODE=api` (force HTTP), `E2E_KEEP=1` (keep the temporary database and logs), `E2E_HEADFUL=1` (show the browser). On machines where Chromium is missing shared libraries, point `LD_LIBRARY_PATH`/`FONTCONFIG_FILE` at a user-space library prefix or use `E2E_MODE=api`; do not install system packages as part of the test. The Vite proxy target is `VITE_API_PROXY_TARGET` (default `http://localhost:3000`), which is how the E2E app reaches its random backend port.
+The script uses the HTTP flow when agent-browser cannot launch a browser, and says why. The HTTP flow also covers voice: it starts a voice session, exchanges a fake SDP offer, checks the 202 pending feedback state, uploads a small dummy webm through the mocked transcriber and verifies the student-only transcript and feedback. Switches: `E2E_MODE=api` (force HTTP), `E2E_KEEP=1` (keep the temporary database and logs), `E2E_HEADFUL=1` (show the browser). On machines where Chromium is missing shared libraries, point `LD_LIBRARY_PATH`/`FONTCONFIG_FILE` at a user-space library prefix or use `E2E_MODE=api`; do not install system packages as part of the test. The Vite proxy target is `VITE_API_PROXY_TARGET` (default `http://localhost:3000`), which is how the E2E app reaches its random backend port.
 
 ## Evaluation calibration
 
@@ -131,7 +135,9 @@ All routes are mounted in `packages/backend/src/app.ts` and typed through `AppTy
 - `GET /api/sessions/:id` (SessionView plus utterances)
 - `POST /api/sessions/:id/messages` (SSE `token`, `done`, `error` events)
 - `POST /api/sessions/:id/end` `{ suspectedDiagnosis? }`
-- `GET /api/sessions/:id/feedback`
+- `POST /api/sessions/:id/voice/call` (raw `application/sdp` offer; returns `application/sdp`)
+- `POST /api/sessions/:id/voice/audio?offsetMs=` (multipart `file`; whole-call student recording)
+- `GET /api/sessions/:id/feedback` (202 `{ status: "pending" }` while a voice transcript is being assembled)
 - `GET /api/dashboard`
 - `GET /api/dashboard/case-map` (CaseMap; syncs embeddings first)
 
@@ -145,22 +151,23 @@ There is no `/api/patients` endpoint; records and personas replace the old patie
 - A medical record holds all medical facts, the diagnosis and the case checklist. A persona holds only how the patient talks. A session combines one record with one persona; the pair is unique for the single local student.
 - `SessionView` is the only session shape the student may see. It omits diagnosis, checklist and raw record fields; the chief complaint is only revealed through `briefing`.
 - Skill scores require positive evidence. Empathy is neutral (50), never 100, when the patient showed no emotion; it drops to 0 without substantive student turns or when the evaluator fails. Rude, dismissive, mocking, off-topic and gibberish turns are penalised in empathy and goal-directedness. Lay comprehensibility is capped for near-empty or very short conversations. Time effectiveness is 100 at or before the expected duration, falls linearly from 50 to 0 between expected and hard limit, and is 0 for a time-limit end; fewer than three substantive student turns cap it at 20. Do not restore a perfect score as a fallback anywhere in evaluation.
-- Expectation: the patient runner and evaluator only use `getLlm()`, never Groq directly. Evaluation prefers `getDecider()` when configured and only writes `Feedback.evaluator` for the provider that actually produced the signals. The web feedback page does not name the evaluator; it marks transcript signals gated by low confidence with an `uncertain` badge in the transcript, the feedback moment cards and the dashboard focus area.
+- Expectation: the patient runner and evaluator only use `getLlm()`, never Groq directly. Voice mode is the one exception: the voice patient runs through `getRealtime()` in `src/realtime`, never by calling OpenAI directly from other modules; the runner prompt (`buildRunnerPrompt`) is reused for its instructions plus voice delivery rules derived from persona `baselineEmotion`, `speechStyle`, `talkativeness`, `personalityTraits`. Evaluation prefers `getDecider()` when configured and only writes `Feedback.evaluator` for the provider that actually produced the signals. The web feedback page does not name the evaluator; it marks transcript signals gated by low confidence with an `uncertain` badge in the transcript, the feedback moment cards and the dashboard focus area.
 
 ## Module ownership
 
 Each backend module is owned by one feature agent. Keep changes inside your module and expose what routes or other modules need through that module's `index.ts`. Do not edit another module's files; if a contract is missing, add it to `@app/shared` and update this file.
 
 - `src/import`: PDF and dataset import, pseudonymisation, deduplication by `contentHash`, `getImportStats`. Case-file format in `src/import/FORMAT.md`, sample PDFs in `fixtures/`, synthetic dataset in `seed/`, adapters and `seedIfEmpty` exported from the module.
-- `src/session`: session lifecycle, transcript persistence, time-limit auto-end, student-visible views, post-session evaluation/scheduler hooks.
-- `src/runner`: patient system prompt, structured case-data block, deterministic runner mock and patient token stream.
+- `src/session`: session lifecycle, transcript persistence, time-limit auto-end, student-visible views, post-session evaluation/scheduler hooks, and the voice call lifecycle (call start, hard-limit timer, hangup on end, deferred post-session pipeline, student audio upload and merge). Voice call state is in memory only (`sessionId -> { controller, timer, callStartedMs }`): after a restart there is no active call, and a late audio upload is placed from the session start. Patient transcripts arrive from the realtime sideband and are stored with session-relative milliseconds. The deferred pipeline runs exactly once per session; `submitVoiceAudio` triggers it when the session already ended, otherwise `endSession` does.
+- `src/runner`: patient system prompt, voice instructions, structured case-data block, deterministic runner mock and patient token stream.
 - `src/evaluation`: standard checklist, session scoring, diagnosis comparison, persisted feedback. Provider-neutral `SessionSignals` (`signals.ts`) come from `fromDecider` (typed questions, one request per student turn, per patient turn and one diagnosis request) or `fromLlm`; metrics consume only signals. Signals below the noul (0.7/0.3) or choice (0.6) confidence thresholds are gated to the conservative reading and marked `uncertain` on transcript markers. A throwing decider falls back to the text LLM.
 - `src/scheduler`: single local `student_profile`, pair selection and pattern-based spaced repetition. Patterns are skills (`skill:<metric>`), checklist categories and record topics, each with strength, ease, interval, due session and review count. Time effectiveness is the `skill:timeEffectiveness` pattern; legacy `timeManagement` state is ignored and pruned by `normaliseState`. `selectPair` never repeats a record/persona pair, `updateProfileAfterFeedback` is idempotent per session id, and `getSchedulerSummary` exposes a debug view. Latent selection (`latent.ts`): weak topics and categories become points in the centred record embedding space, are clustered with weighted k-medoids (k from 1 to 4 chosen by silhouette, minimum 0.25; singletons use a baseline spread of 0.5), one cluster is drawn by weight and candidates are ranked by MMR (close to the cluster, far from the last five records). 20% of draws explore instead (`SCHEDULER_EXPLORATION_RATE`). Personas are penalised by similarity to the last three. The latent factor multiplies the scalar weight; without stored vectors the draw is the plain scalar draw. `selectNextPair` syncs embeddings first; `getCaseMap` builds the dashboard map and never exposes diagnoses or checklists. The scalar record weight trains goal-directedness through checklist categories and topics, not complexity or time management.
 - `src/embedding`: `syncEmbeddings` embeds new or changed records and personas (keyed by model plus text hash), removes orphans and recomputes the UMAP case-map projection when records change or on server start. Falls back to the hash embedder for ten minutes when the model cannot load. `loadVectors` returns centred unit vectors of the dominant model.
 - `src/dashboard`: long-term aggregates. The radar's time-effectiveness axis uses the global aggregate over all evaluated sessions while the other axes use the recent window; the aggregate is also exposed as `Dashboard.timeEffectiveness` for the radar tooltip.
 - `src/routes`: thin HTTP adapters; validate with shared schemas and call module functions.
-- `src/llm`: provider seam and mock registry; owned by the foundation.
+- `src/llm`: provider seam, mock registry and speech to text (`transcribe`); owned by the foundation.
 - `src/decision`: typed decision-question seam (`getDecider`), TypeSafe Jev adapter and decision mock registry; owned by the foundation.
+- `src/realtime`: foundation-owned provider seam for voice calls. `getRealtime()` returns the OpenAI client when `OPENAI_API_KEY` is set and `REALTIME_MOCK` is not `1`, the mock otherwise. It creates calls via the unified `POST /v1/realtime/calls` multipart flow (backend sends SDP plus session config with the project key, never exposes the key or an ephemeral secret to the browser), reads `call_id` from the `Location` header, opens a sideband WebSocket (`wss://api.openai.com/v1/realtime?call_id=...`) and hangs up with `POST /v1/realtime/calls/{call_id}/hangup`. The mock exposes `emitMockPatientTranscript`, `getMockCalls`, `getMockHangups` and `resetRealtimeMock` for tests.
 - `src/db`: schema and client; owned by the foundation. Generate migrations, never hand-edit `drizzle/`.
 - `packages/shared`: contracts; owned by the foundation. Add, do not fork, domain shapes. `FeedbackSchema` drops legacy time-management fields so feedback stored before that metric was removed still parses.
 
@@ -173,6 +180,36 @@ Each backend module is owned by one feature agent. Keep changes inside your modu
 - `records.content_hash` and `personas.content_hash` are unique. `sessions` has a unique `(record_id, persona_id)` index.
 - Schema changes: edit `src/db/schema.ts`, run `pnpm --filter @app/backend db:generate`, commit the generated SQL and meta files. SQLite cannot add a NOT NULL column to a populated table without a default, so migration `0002_supreme_swordsman` adds `hard_limit_minutes` with a temporary default and backfills `ceil(expected_duration_minutes * 1.5)`. The upstream embeddings migration stays `0001_robust_saracen` because teammates may already have applied it.
 - Databases that applied the pre-merge `0001_slow_barracuda` hard-limit migration carry its newer timestamp, so Drizzle would skip the embeddings migration and fail on the duplicate column. `repairLegacyHardLimitMigration` in `src/db/client.ts` repairs that shape on startup: it creates the embeddings table when missing, backfills the hard limit and records the pending migrations. Fresh databases are untouched. A database that applied both old migrations still works.
+
+## Voice mode
+
+Backend and browser flow implemented. `pnpm e2e` exercises the voice backend over HTTP with mocks; real microphone and WebRTC behaviour is not automated.
+
+Implemented:
+
+- Flow: the student starts a session with `mode: "voice"`. The browser creates an RTCPeerConnection and posts its SDP offer to `POST /api/sessions/:id/voice/call` (`application/sdp`); the session module calls `getRealtime().createCall(...)` and the route returns the SDP answer as `application/sdp`. Audio then flows browser <-> OpenAI directly.
+- Realtime seam: `getRealtime()` returns the OpenAI client when `OPENAI_API_KEY` is set and `REALTIME_MOCK` is not `1`, the mock otherwise. The client creates calls via the unified multipart `POST /v1/realtime/calls` flow (fields `sdp` and `session`, backend uses the project key and never exposes it or an ephemeral secret to the browser), reads `call_id` from the `Location` header, opens a sideband WebSocket (`wss://api.openai.com/v1/realtime?call_id=...`), and hangs up with `POST /v1/realtime/calls/{call_id}/hangup` (404 ignored). The sideband start of a response is taken from `response.created` (epoch ms) and each `response.output_audio_transcript.done` becomes an `onPatientTranscript` event. The mock returns a fake SDP answer and `rtc_mock_<n>` call id and exposes `emitMockPatientTranscript`, `getMockCalls`, `getMockHangups` and `resetRealtimeMock`.
+- Hard limit: enforced by the backend, never by the browser. `startVoiceCall` registers an in-memory `sessionId -> { controller, timer, callStartedMs }` entry and arms a timer at `startedAt + hardLimitMinutes`; expiry calls `endSession(id, "time_limit")`. A student end aborts the controller, which hangs up and closes the sideband. Repeated end calls are idempotent. `onClosed` (remote hangup or network loss) clears the call state but does not end the session; only the student or the timer ends it.
+- Session configuration: `type: "realtime"`, model, instructions, voice, `audio.input.turn_detection` = `semantic_vad` with `eagerness: "low"`, `create_response: true`, `interrupt_response: true` (genuine student barge-in must keep working), and `audio.input.noise_reduction` = `near_field`. `max_output_tokens` is left at the API default (`inf`); the text runner's `maxTokens: 320` never applies to voice. The browser requests `echoCancellation`, `noiseSuppression` and `autoGainControl` and logs the applied `track.getSettings()`.
+- Interruptions: the backend never sends `response.cancel` or `output_audio_buffer.clear`. Both the sideband and the browser data channel log `input_audio_buffer.speech_started` during a response, `response.done` status and `status_details.reason`, and `output_audio_buffer.cleared`. A cancelled response's `response.output_audio_transcript.done` text is persisted as generated, so an interrupted turn can be partial or start mid-sentence; it is not dropped.
+- Transcript: student audio is recorded whole in the browser, uploaded once after the call to `POST /api/sessions/:id/voice/audio?offsetMs=` (multipart `file`, 25 MB cap), transcribed through `getLlm().transcribe` (Groq Whisper, segment timestamps) and merged with patient utterances from the sideband `response.output_audio_transcript.done`; there is no live transcript. Student segments get `startMs = callStartedMs + offsetMs + segment.start * 1000`; consecutive segments with no patient turn between them become one student utterance, and audio is not stored. Patient times are the sideband event's epoch milliseconds minus the session start, clamped to zero. A transcription or upload failure returns 502 with the provider message, is logged by the backend, still triggers deferred evaluation, is logged by the web and shown as a non-blocking notice (carried to feedback as `voice-upload-notice`); it is never dropped silently. Speech to text posts multipart to `/audio/transcriptions` with `GROQ_MODEL_TRANSCRIBER` (default `whisper-large-v3-turbo`), `response_format=verbose_json`, segment granularity and `language=en`; MIME parameters such as `;codecs=opus` are stripped before upload. The Groq project must enable the Whisper model in its project limits or every upload fails with 403.
+- Patient transcript timing: `startedAtMs` comes from `response.created` and `endedAtMs` from `response.output_audio_transcript.done`, which is the end of generation, not necessarily the end of playback. `output_audio_buffer.stopped` is a WebRTC client event and is not relied on by the sideband, so a patient utterance can end slightly before its audio does.
+- Speaking indicators: driven by `output_audio_buffer.started/stopped/cleared` plus an `AnalyserNode` RMS level on the remote stream (300 ms hangover), so the indicator follows audible playback instead of `response.done`. Student speech combines `input_audio_buffer.*` with the microphone level. `response.done` never clears the patient indicator.
+- Timing caveat: a voice session's `startedAt` is still its creation time, before the briefing, so briefing time counts toward total duration, the hard-limit countdown and time effectiveness (the first real run started the call about 146 s after creation). Conversation balance uses speaking durations only. Changing this would need a separate call-start timestamp in scoring.
+- Evaluation: `endSession` marks a voice session ended and defers the post-session pipeline until `submitVoiceAudio` finished, or until a 60 s fallback timeout (`setVoiceEvaluationTimeoutMs` for tests), then scores with whatever utterances exist. The pipeline runs once per session. While it waits, `GET /api/sessions/:id/feedback` answers 202 `{ status: "pending" }`; text-mode feedback is unchanged.
+- Restart behaviour: voice call state, call offsets and pending waits are in memory only. After a restart there is no active call and no hard-limit timer; `autoEndExpired` ends overdue voice sessions on read. An ended voice session with no feedback and no in-memory pending wait is evaluated on the next session or feedback read, so a lost upload wait does not leave it unscored; a later upload is then rejected as already evaluated.
+- Instructions: `buildVoiceInstructions` reuses the runner context but drops the checklist (the instructions are visible to the browser) and adds spoken delivery rules derived from persona `baselineEmotion`, `speechStyle`, `talkativeness` and `personalityTraits`. No diagnosis or checklist.
+- Voice mapping: `openAiVoiceFor` maps `voiceFor` ids to OpenAI voices (female `marin`, male `cedar`, neutral `sage`) and passes OpenAI voice ids through.
+- Browser flow: the home page chooses text (default) or voice before `POST /api/sessions`. `packages/web/src/lib/realtime.ts` requests the microphone with echo cancellation and noise suppression, creates the peer connection and `oai-events` data channel, posts the SDP offer, plays the remote stream and records the microphone (opus webm when supported) with the offset between answer and recorder start. `use-voice-session.ts` owns the call, polls the session every 5 s while live, uploads the recording once and opens feedback; `voice-screen.tsx` shows connecting, live, ended and error states, a mute toggle, the existing timer and the existing end dialog. Speaking indicators use `input_audio_buffer.*` and `output_audio_buffer.*`/`response.*` data-channel events and stay silent when a browser does not send them. A remote close or time limit ends the session if needed, uploads, shows the ended state and opens feedback. Text mode is unchanged.
+- The student audio upload uses `fetch` rather than the hc client: the route has no query validator and parses multipart manually, so hc cannot express it. It is a documented exception next to the SSE stream and the SDP exchange.
+- The feedback page treats 202 `{ status: "pending" }` as a preparing state and polls every 2 s until feedback is ready.
+- Emotion is steered only through instructions. The voice is fixed for the call, immutable after the first audio.
+- Testing: no real audio and no live OpenAI calls in tests or `pnpm e2e`. Use `REALTIME_MOCK=1` and `LLM_MOCK=1`: the realtime mock covers the hard-limit abort, idempotent end, transcript persistence and evaluation with Vitest and fake timers; `transcribe` returns deterministic segments (registerable `transcriber` handler). The e2e API flow also starts a voice session, exchanges a fake SDP offer, checks the pending feedback state, uploads a dummy webm and verifies the student transcript and feedback.
+
+Still planned:
+
+- Real microphone and WebRTC behaviour in a browser (permission prompts, audio playback, MediaRecorder) is not covered by automated tests.
+- Accepted for now: the session instructions contain record facts and are visible to the browser through session events. This is a known exception to the `SessionView` rule. Do not add the diagnosis or checklist to voice instructions anyway.
 
 ## LLM and environment
 
@@ -188,7 +225,7 @@ const unregister = registerMockHandler("evaluator", (messages, opts) => {
 });
 ```
 
-Handlers receive the messages and options and may return a string or a JSON-safe value. `json()` parses handler output against the caller's Zod schema. Without a handler, the mock returns role-specific text and synthesises a schema-shaped value for `json()`. `resetMockHandlers(role?)` clears registrations; `resetLlm()` drops the cached client.
+Handlers receive the messages and options and may return a string or a JSON-safe value. `json()` parses handler output against the caller's Zod schema. Without a handler, the mock returns role-specific text and synthesises a schema-shaped value for `json()`. The `transcriber` role feeds `transcribe()` instead: its handler receives the audio input as the third argument and returns a `Transcription` object, while a plain string becomes one timed segment. `resetMockHandlers(role?)` clears registrations; `resetLlm()` drops the cached client.
 
 Environment variables (see `packages/backend/.env.example`):
 
@@ -201,11 +238,15 @@ Environment variables (see `packages/backend/.env.example`):
 | `GROQ_MODEL_RUNNER` | Model for the patient runner | `openai/gpt-oss-120b` |
 | `GROQ_MODEL_EVALUATOR` | Model for evaluation | `openai/gpt-oss-120b` |
 | `GROQ_MODEL_EXTRACTOR` | Model for PDF/data extraction | `openai/gpt-oss-20b` |
+| `GROQ_MODEL_TRANSCRIBER` | Model for speech to text | `whisper-large-v3-turbo` |
 | `LLM_MOCK` | Force the deterministic mock with `1` | unset |
 | `TYPESAFE_API_KEY` | Enables the TypeSafe Jev decision client | unset (no decider) |
 | `TYPESAFE_BASE_URL` | TypeSafe API base URL | `https://api.typesafe.ai` |
 | `JEV_MODEL` | Jev model ID or alias | `jev-1.14.0` |
 | `DECISION_MOCK` | Force the deterministic decision mock with `1` | unset |
+| `OPENAI_API_KEY` | Enables the OpenAI Realtime client for voice mode | unset (mock) |
+| `OPENAI_REALTIME_MODEL` | Realtime model | `gpt-realtime-2.1` |
+| `REALTIME_MOCK` | Force the deterministic realtime mock with `1` | unset |
 | `EMBEDDINGS` | `hash` for the offline hash embedder (tests, E2E), otherwise the local model | unset (local model) |
 | `EMBEDDING_MODEL` | transformers.js model id | `Xenova/bge-small-en-v1.5` |
 | `EMBEDDING_CACHE_DIR` | Model download cache | `packages/backend/data/models` |
@@ -234,11 +275,11 @@ const unregister = registerDecisionMockHandler((state, questions) => ({
 - pnpm only, never npm or yarn.
 - TypeScript strict mode; do not loosen compiler options.
 - Call the API through the typed Hono `hc` client in `packages/web/src/lib/api.ts`. Do not hand-write fetch request or response types.
-- The only exception is the POST SSE stream, consumed with `streamSessionMessage` in `packages/web/src/lib/sse.ts`.
+- The exceptions are the POST SSE stream, consumed with `streamSessionMessage` in `packages/web/src/lib/sse.ts`, the SDP exchange and data channel in `packages/web/src/lib/realtime.ts`, and the multipart voice audio upload (`uploadVoiceAudio`) because hc cannot express that route's query and file together.
 - `@app/shared` is compiled to `dist` with tsc and consumed through its package exports. Build it before typechecking dependents: root `dev`, `typecheck` and `test` scripts handle this, and `pnpm -r build` is topological. Relative imports inside shared use `.js` extensions.
 - `src/routeTree.gen.ts` is generated by TanStack Router and committed. Never edit it by hand; regenerate with the Vite plugin or `tsr generate`.
 - shadcn/ui components under `src/components/ui/` are generated source. Keep them as-is unless a change is explicitly needed.
-- Keep the `data-testid` hooks in the UI stable; `scripts/e2e.mjs` relies on `start-case`, `briefing`, `begin-conversation`, `chat-input`, `send-message`, `student-message`, `patient-message`, `timer`, `end-conversation`, `suspected-diagnosis`, `submit-end`, `feedback-page`, `metric-score`, `forgotten-items`, `diagnosis-comparison`, `fulfillment-chart`, `transcript`, `next-case`, `dashboard-page`, `radar-chart`, `trend-chart`, `missed-categories`, `weakest-metric`, `session-list`, `session-list-item`, `case-map`, and `case-map-focus`.
+- Keep the `data-testid` hooks in the UI stable; `scripts/e2e.mjs` relies on `start-case`, `start-mode-text`, `start-mode-voice`, `briefing`, `begin-conversation`, `chat-input`, `send-message`, `student-message`, `patient-message`, `timer`, `end-conversation`, `suspected-diagnosis`, `submit-end`, `feedback-page`, `feedback-pending`, `metric-score`, `forgotten-items`, `diagnosis-comparison`, `fulfillment-chart`, `transcript`, `next-case`, `dashboard-page`, `radar-chart`, `trend-chart`, `missed-categories`, `weakest-metric`, `session-list`, `session-list-item`, `case-map`, and `case-map-focus`. The voice screen also exposes `voice-screen`, `voice-status`, `voice-student-speaking`, `voice-patient-speaking`, `voice-mute`, `voice-retry` and `voice-upload-notice` (also used on the feedback page).
 - Run `pnpm e2e` after changes to the session, evaluation, dashboard or web flow. It uses a temporary database and does not touch `packages/backend/data/app.db`. `.e2e/` is gitignored; do not commit screenshots.
 - No emojis, no em dashes.
 - Dependencies with install scripts must be approved via `allowBuilds` in `pnpm-workspace.yaml` (`pnpm approve-builds`), otherwise `pnpm install` fails. `onnxruntime-node` and `protobufjs` are deliberately denied: the CPU binary ships in the package and the scripts are optional.

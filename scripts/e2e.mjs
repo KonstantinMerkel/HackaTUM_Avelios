@@ -182,6 +182,7 @@ async function main() {
     DATABASE_URL: databasePath,
     LLM_MOCK: "1",
     DECISION_MOCK: "1",
+    REALTIME_MOCK: "1",
     EMBEDDINGS: process.env.EMBEDDINGS ?? "hash",
     GROQ_API_KEY: "",
     TYPESAFE_API_KEY: "",
@@ -300,6 +301,8 @@ async function main() {
       log("running API-level flow");
       await runApiFlow({ apiBase, db });
     }
+
+    await verifyVoiceFlow({ apiBase });
 
     await verifyTimeLimit({ apiBase, databasePath });
     verifyPairs(db, browserUsed);
@@ -433,8 +436,77 @@ async function runApiFlow({ apiBase, db }) {
   }
 }
 
-async function apiAsk(apiBase, sessionId, text) {
-  const response = await fetch(`${apiBase}/api/sessions/${sessionId}/messages`, {
+/**
+ * Exercises the voice backend over HTTP with the deterministic realtime mock:
+ * SDP exchange, pending feedback, the whole-call upload and the merged
+ * transcript. Browser audio itself is not covered here.
+ */
+async function verifyVoiceFlow({ apiBase }) {
+  const startResponse = await fetch(`${apiBase}/api/sessions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ mode: "voice" }),
+  });
+  const view = await readJson(startResponse, "start voice session");
+  assert.equal(view.status, "active", "voice session is active");
+  assert.equal(view.mode, "voice", "session view exposes voice mode");
+
+  const sdpResponse = await fetch(`${apiBase}/api/sessions/${view.id}/voice/call`, {
+    method: "POST",
+    headers: { "content-type": "application/sdp" },
+    body: "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=e2e-offer\r\nt=0 0\r\n",
+  });
+  assert.equal(sdpResponse.status, 200, "voice call accepted");
+  assert.match(sdpResponse.headers.get("content-type") ?? "", /application\/sdp/);
+  assert.ok((await sdpResponse.text()).startsWith("v=0"), "SDP answer returned");
+
+  const endResponse = await fetch(`${apiBase}/api/sessions/${view.id}/end`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ suspectedDiagnosis: "Acute myocardial infarction" }),
+  });
+  assert.equal((await readJson(endResponse, "end voice session")).status, "ended");
+
+  const pending = await fetch(`${apiBase}/api/sessions/${view.id}/feedback`);
+  assert.equal(pending.status, 202, "feedback is pending until the audio arrives");
+  assert.deepEqual(await pending.json(), { status: "pending" });
+
+  const audioForm = new FormData();
+  audioForm.set(
+    "file",
+    new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], { type: "audio/webm" }),
+    "student.webm",
+  );
+  const uploadResponse = await fetch(
+    `${apiBase}/api/sessions/${view.id}/voice/audio?offsetMs=0`,
+    { method: "POST", body: audioForm },
+  );
+  const uploaded = await readJson(uploadResponse, "voice audio upload");
+  assert.equal(uploaded.ok, true, "voice audio accepted");
+  assert.ok(uploaded.utterances >= 1, "transcribed student utterances");
+
+  await verifyFeedback(apiBase, view.id, {
+    expectDiagnosis: false,
+    expectedEvaluator: "jev",
+  });
+
+  const detail = await readJson(
+    await fetch(`${apiBase}/api/sessions/${view.id}`),
+    "voice session detail",
+  );
+  const studentTurns = detail.utterances.filter((utterance) => utterance.speaker === "student");
+  const patientTurns = detail.utterances.filter((utterance) => utterance.speaker === "patient");
+
+  assert.ok(studentTurns.length >= 1, "voice transcript has student turns");
+  assert.ok(
+    studentTurns.every((utterance) => utterance.text.trim().length > 0),
+    "student turns are non-empty",
+  );
+  assert.equal(patientTurns.length, 0, "no patient turns were mocked");
+  log("voice flow verified: SDP, pending feedback, student transcript, feedback");
+}
+
+async function apiAsk(apiBase, sessionId, text) {  const response = await fetch(`${apiBase}/api/sessions/${sessionId}/messages`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ text }),
