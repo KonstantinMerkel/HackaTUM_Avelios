@@ -6,6 +6,8 @@ import { db } from "../db/client.js";
 import { feedback, personas, records, sessions, utterances } from "../db/schema.js";
 import { ensureEvaluationDecisionMock } from "./decision-mock.js";
 import { evaluateSession, getFeedback, standardChecklist } from "./index.js";
+import { timeEffectivenessScore } from "./metrics.js";
+import { gateNurse, type NurseElement } from "./signals.js";
 
 const baseRecord: Omit<MedicalRecord, "id"> = {
   source: "test",
@@ -569,14 +571,24 @@ describe("time effectiveness", () => {
     return entry;
   }
 
-  it("scores 100 when the student ends at or before the expected duration", async () => {
+  function expectFormula(value: Feedback): void {
+    const { score, details } = timeDetails(value);
+    const coverage = (details.coveragePercent ?? 0) / 100;
+    const time = Math.max(1, details.actualDurationMs / details.expectedDurationMs);
+
+    expect(details.coveragePercent).toBeDefined();
+    expect(Math.abs((score ?? 0) - Math.min(1, coverage / time) * 100)).toBeLessThanOrEqual(1);
+  }
+
+  it("scores coverage per normalised time and reports the details", async () => {
     const value = await scoreTime({ durationMs: 600_000 });
     const entry = timeDetails(value);
 
-    expect(entry.score).toBe(100);
     expect(entry.details.verdict).toBe("within_expected");
     expect(entry.details.expectedDurationMs).toBe(720_000);
     expect(entry.details.hardLimitMs).toBe(1_080_000);
+    expect(entry.details.coveragePercent ?? 0).toBeGreaterThan(0);
+    expectFormula(value);
     expect(value.metrics).toHaveLength(5);
     expect(value.markers.some((marker) => marker.metric === "timeEffectiveness")).toBe(false);
   });
@@ -584,25 +596,24 @@ describe("time effectiveness", () => {
   it("treats the exact expected duration as within expected", async () => {
     const value = await scoreTime({ durationMs: 720_000 });
 
-    expect(timeDetails(value).score).toBe(100);
     expect(timeDetails(value).details.verdict).toBe("within_expected");
+    expectFormula(value);
   });
 
-  it("falls linearly from 50 to 0 between expected duration and hard limit", async () => {
-    const halfway = await scoreTime({ durationMs: 900_000 });
-    const nearLimit = await scoreTime({ durationMs: 1_000_000 });
+  it("scales the score down once the expected duration is exceeded", async () => {
+    const onTime = await scoreTime({ durationMs: 720_000 });
+    const over = await scoreTime({ durationMs: 1_000_000 });
 
-    expect(timeDetails(halfway).score).toBe(25);
-    expect(timeDetails(halfway).details.verdict).toBe("over_expected");
-    expect(timeDetails(nearLimit).score).toBe(11);
-    expect(timeDetails(nearLimit).score).toBeLessThan(timeDetails(halfway).score ?? 0);
+    expect(timeDetails(over).details.verdict).toBe("over_expected");
+    expectFormula(over);
+    expect(timeDetails(over).score ?? 0).toBeLessThan(timeDetails(onTime).score ?? 0);
   });
 
-  it("scores 0 when the hard limit ended the session", async () => {
+  it("applies the same formula when the hard limit ended the session", async () => {
     const value = await scoreTime({ durationMs: 1_080_000, endReason: "time_limit" });
 
-    expect(timeDetails(value).score).toBe(0);
     expect(timeDetails(value).details.verdict).toBe("time_limit");
+    expectFormula(value);
   });
 
   it("caps the score at 20 with fewer than three substantive turns", async () => {
@@ -611,8 +622,31 @@ describe("time effectiveness", () => {
       utterances: exchange(["hi"], "Hello."),
     });
 
-    expect(timeDetails(value).score).toBe(20);
+    expect(timeDetails(value).score).toBeLessThanOrEqual(20);
     expect(timeDetails(value).details.verdict).toBe("within_expected");
+  });
+});
+
+describe("timeEffectivenessScore", () => {
+  const expected = 720_000;
+
+  it("is 100 for full coverage at the expected duration", () => {
+    expect(timeEffectivenessScore(1, expected, expected)).toBe(100);
+  });
+
+  it("scores the coverage reached when ending early", () => {
+    expect(timeEffectivenessScore(0.2, 60_000, expected)).toBe(20);
+    expect(timeEffectivenessScore(1, 60_000, expected)).toBe(100);
+  });
+
+  it("divides coverage by the overrun factor", () => {
+    expect(timeEffectivenessScore(1, expected * 2, expected)).toBe(50);
+    expect(timeEffectivenessScore(1, expected * 1.5, expected)).toBe(67);
+    expect(timeEffectivenessScore(0.6, expected * 1.5, expected)).toBe(40);
+  });
+
+  it("is 0 without coverage", () => {
+    expect(timeEffectivenessScore(0, expected, expected)).toBe(0);
   });
 });
 
@@ -968,6 +1002,95 @@ describe("decision-model evaluation", () => {
       // The throwing handler is newest, so the fallback had to produce this.
       expect(value.evaluator).toBe("llm");
       expect(metric(value, "empathy")?.score).not.toBeUndefined();
+      expect(value.trace?.provider).toBe("llm");
+      expect(value.trace?.student.length).toBeGreaterThan(0);
+      expect(value.trace?.student.every((turn) => turn.raw === undefined)).toBe(true);
+    } finally {
+      unregister();
+    }
+  });
+
+  it("credits an empathic reply whose NURSE probability is split across elements", async () => {
+    const opening =
+      "I've been waiting forever! Nobody takes this seriously and I'm scared I'll need time off work again.";
+    const reply =
+      "I'm sorry to hear you've been waiting so long; let's try to give you help quickly. Any other joint problems?";
+    const unregister = registerDecisionMockHandler((state) => {
+      const value = state as { studentTurn?: { text?: string }; patientTurn?: { text?: string } };
+
+      if (value.patientTurn?.text === opening) {
+        return { isEmotional: { type: "noul", noul: 0.95 } };
+      }
+
+      if (value.studentTurn?.text === reply) {
+        return {
+          tone: {
+            type: "choice",
+            choice: "empathic",
+            probabilities: { empathic: 0.55, neutral: 0.45, dismissive: 0, rude: 0, irrelevant: 0 },
+            confidence: 0.55,
+          },
+          nurse: {
+            type: "choice",
+            choice: "respecting",
+            probabilities: {
+              naming: 0.05,
+              understanding: 0,
+              respecting: 0.4,
+              supporting: 0.35,
+              exploring: 0,
+              none: 0.2,
+            },
+            confidence: 0.4,
+          },
+        };
+      }
+
+      return undefined;
+    });
+
+    try {
+      const value = await scoreScenario(
+        {
+          id: "nurse-split",
+          utterances: [
+            { id: "s0", speaker: "student", text: "What brings you here today?", startMs: 0, endMs: 3000 },
+            { id: "p0", speaker: "patient", text: opening, startMs: 4000, endMs: 9000 },
+            { id: "s1", speaker: "student", text: reply, startMs: 10000, endMs: 15000 },
+            { id: "p1", speaker: "patient", text: "No, just this knee.", startMs: 16000, endMs: 18000 },
+            { id: "s2", speaker: "student", text: "Do you take any medication?", startMs: 19000, endMs: 21000 },
+            { id: "p2", speaker: "patient", text: "Ramipril for blood pressure.", startMs: 22000, endMs: 24000 },
+          ],
+        },
+        "jev",
+      );
+      const empathy = metric(value, "empathy");
+
+      if (empathy?.key !== "empathy") {
+        throw new Error("empathy metric missing");
+      }
+
+      expect(empathy.details.missedOpportunityUtteranceIds).not.toContain("nurse-split-jev-p0");
+      expect(
+        value.markers.some(
+          (marker) =>
+            marker.metric === "empathy" &&
+            marker.kind === "positive" &&
+            marker.utteranceId === "nurse-split-jev-s1",
+        ),
+      ).toBe(true);
+
+      // The stored trace explains the credit: raw split answer and the gated result.
+      const turn = value.trace?.student.find((entry) => entry.utteranceId === "nurse-split-jev-s1");
+      expect(value.trace?.provider).toBe("jev");
+      expect(turn?.nurse).toBe("respecting");
+      expect(turn?.respondsToEmotion).toBe(true);
+      expect(turn?.raw?.nurse).toMatchObject({ type: "choice", choice: "respecting", confidence: 0.4 });
+      expect(
+        value.trace?.patient.find((entry) => entry.utteranceId === "nurse-split-jev-p0")?.raw
+          ?.isEmotional,
+      ).toEqual({ type: "noul", noul: 0.95 });
+      expect(getFeedback(value.sessionId)?.trace).toEqual(value.trace);
     } finally {
       unregister();
     }
@@ -1021,6 +1144,50 @@ describe("decision-model evaluation", () => {
         (marker) => marker.metric === "empathy" && marker.uncertain === true,
       ),
     ).toBe(true);
+  });
+});
+
+describe("gateNurse", () => {
+  function answer(
+    value: NurseElement,
+    probabilities: Partial<Record<NurseElement, number>>,
+  ) {
+    return { value, confidence: probabilities[value] ?? 0, probabilities };
+  }
+
+  it("keeps a confident single element", () => {
+    expect(gateNurse(answer("exploring", { exploring: 0.8, none: 0.2 }))).toEqual({
+      nurse: "exploring",
+      certain: true,
+      confidence: 0.8,
+    });
+  });
+
+  it("credits a reply whose probability is split across several elements", () => {
+    // "I'm sorry you waited so long; let's get you help quickly" is respecting and supporting.
+    const gated = gateNurse(
+      answer("respecting", { respecting: 0.4, supporting: 0.35, none: 0.25 }),
+    );
+
+    expect(gated.nurse).toBe("respecting");
+    expect(gated.certain).toBe(true);
+    expect(gated.confidence).toBeCloseTo(0.75);
+  });
+
+  it("stays at none when the responsive mass is below the threshold", () => {
+    const gated = gateNurse(
+      answer("none", { none: 0.5, exploring: 0.25, supporting: 0.25 }),
+    );
+
+    expect(gated).toEqual({ nurse: "none", certain: false, confidence: 0.5 });
+  });
+
+  it("does not turn a confident none into a response", () => {
+    expect(gateNurse(answer("none", { none: 0.7, supporting: 0.3 })).nurse).toBe("none");
+  });
+
+  it("is conservative without an answer", () => {
+    expect(gateNurse(undefined)).toEqual({ nurse: "none", certain: false, confidence: 0.5 });
   });
 });
 

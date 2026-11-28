@@ -113,7 +113,7 @@ At session start the backend builds the session patient:
 - A timer is visible to the student during the conversation. It shows the elapsed time and the time remaining until the hard limit, and warns the student as the limit approaches.
 - Each record has an expected duration and a hard time limit, both derived from its complexity. The expected duration is hidden from the student and is only used for scoring.
 - The session ends when the student ends it or when the hard time limit is reached.
-- Time effectiveness depends only on when and how the session ended: ending at or before the expected duration scores 100, ending after it but before the hard limit falls linearly from 50 to 0, and a hard-limit end scores 0. Fewer than three substantive student turns cap the score at 20.
+- Time effectiveness measures checklist coverage per time. Time is normalised by the hidden expected duration, so the reference line reaches 100% coverage exactly at the expected duration (slope 1). The score is `min(1, coverage / max(1, duration / expected)) * 100`: ending early scores the coverage reached, running over divides coverage by the overrun factor, and a hard-limit end uses the same formula. Fewer than three substantive student turns cap the score at 20.
 - Later: weight by checklist items covered within the time.
 
 ### 5. Dashboards
@@ -145,7 +145,7 @@ At session start the backend builds the session patient:
 | **Empathy** | Whether the student responds to the patient's emotions and concerns | An LLM rates the student's replies at emotional moments (e.g. using the NURSE scheme: Naming, Understanding, Respecting, Supporting, Exploring); missed opportunities are flagged | Score 0-100, plus markers on the transcript |
 | **Goal-directedness** | Whether the questions are structured and lead to relevant findings | Share of questions that uncover checklist items, redundant or repeated questions, and how well the order follows a standard history structure | Score 0-100, plus a list of redundant questions |
 | **Lay comprehensibility** | Whether the patient can understand the student's language | Detects medical jargon not explained in plain words, measures sentence length and readability | Score 0-100, plus flagged terms with plain-language alternatives |
-| **Time effectiveness** | Whether the student finished the case in a sensible amount of time | Actual duration against the hidden expected duration and the hard limit: at or before expected 100, after expected falls linearly from 50 to 0, hard-limit end 0; fewer than three substantive turns cap at 20 | Score 0-100, plus a plain-language verdict and the actual duration |
+| **Time effectiveness** | Whether the student finished the case in a sensible amount of time | Checklist coverage per normalised time: `min(1, coverage / max(1, duration / expected)) * 100`, the same for a hard-limit end; fewer than three substantive turns cap at 20 | Score 0-100, plus a plain-language verdict, the coverage and the actual duration |
 | **Fulfillment** | When the student found what | Cumulative percentage of checklist items uncovered, plotted over session time (message timestamps in text mode) | Step-line chart (x: time, y: % of checklist), each step labelled with the finding; missed items listed below |
 
 ### Long-term dashboard

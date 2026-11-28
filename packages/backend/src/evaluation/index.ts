@@ -10,6 +10,7 @@ import { buildFulfillment, computeMetrics, formatScore, metricLabel } from "./me
 import "./mock.js";
 import {
   coverageFromSignals,
+  traceFromSignals,
   fromDecider,
   fromLlm,
   type SessionSignals,
@@ -234,6 +235,7 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
     })),
     durationMs,
     evaluator: signals.provider,
+    trace: traceFromSignals(signals),
   });
   const value: Feedback = { ...unscored, score: computeSessionScore(unscored) };
 
