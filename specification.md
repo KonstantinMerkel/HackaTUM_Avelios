@@ -1,87 +1,161 @@
-## Problem:
-Medical students must practise with real world simulated-patient actors. However, there are too many students and not enough actors. There is no way to train as much as they want, whenever they want.
+## Problem
+Medical students must practise with real-world simulated-patient actors. However, there are too many students and not enough actors. There is no way to train as much as they want, whenever they want.
 
-## Language:
-Everything in english (UI, patients, feedback, code, docs).
+## Language
+Everything in English (UI, patients, feedback, code, docs).
 
-## Idea:
+## Idea
 An Anki-like web app for medical students to train real-world patient conversations (history taking / anamnesis) with simulated patients.
 
-## Data Sources:
-The best way to achieve realistic simulated patients in our digital webapp is to use actual synthesized/pseudonymised patient medical historys from existing sources, such that digital patient personas can be generated based on real-world patient data.
+## Data sources
+Realistic simulated patients are built from real-world patient data: synthesized or pseudonymised medical histories from existing open datasets, and anamnesis documents imported as PDFs (e.g. case files provided by a professor). All imported data is pseudonymised during import, before it is stored.
 
-## Patient Decks and Patient generation:
-Just like Anki decks, we want to support creating patient decks to practise with. These can be shared and collaborated upon, such that e.g. a professor/chair/students of a university can generate their own specific decks and publish them for other med students to practise. In general, each conversation with a patient must be unique, no two patient personas should be the same. Thus, we want to gather the main information from real patient medical records, but have different personas for each run.
+## Patient database
+- The app ships with a large pre-created database of medical records and personas. Students do not create or edit patients themselves.
+- Records and personas can be added or removed through the import pipeline (open datasets, PDF import) and by maintainers, not through the student UI.
+- No duplicates: a record or persona that already exists in the database is not stored a second time on import.
+- Records and personas are reused across sessions. What must be unique is the combination: a student never gets the same record and persona pair twice.
+- There are no user accounts yet. Session history belongs to a single local student profile.
 
-## Patient-definiton (first draft)
+## Patient model
+
+A simulated patient is not stored as one object. It is the combination of two independent parts:
+
+- **Medical record**: *what* is wrong with the patient. Holds every medically relevant fact, the diagnosis, and the checklist the student is graded against.
+- **Persona**: *how* the patient talks. Personality, emotions, talkativeness and speech style. Contains no medical facts.
+
+Any persona can be combined with any medical record. The patient runner is always given exactly one medical record and one persona for a session. The same medical record played by a different persona is a different conversation, so the number of possible patients is records x personas.
+
+### Medical record
+
 ```json
 {
-"personanlity-traits": [String],
-"vorerkrankungen": [String],
-"sex": "Male"|"Female"|"Diverse",
-"medicamentation": [String],
-...,
-"problem": String,
+  "id": "string",
+  "source": "string",                // dataset or PDF the record was imported from
+  "age": 0,
+  "sex": "male" | "female" | "diverse",
+  "chiefComplaint": "string",        // reason for visit, in the patient's words
+  "historyOfPresentIllness": "string",
+  "preExistingConditions": ["string"],
+  "medication": ["string"],
+  "allergies": ["string"],
+  "familyHistory": ["string"],
+  "socialHistory": ["string"],       // smoking, alcohol, job, living situation, ...
+  "diagnosis": "string",             // hidden from the student, compared with the suspected diagnosis
+  "topics": ["string"],              // underlying patterns, e.g. "acute chest pain", "cardiology"
+  "complexity": "low" | "medium" | "high",
+  "expectedDurationMinutes": 0,      // derived from complexity, used for time management
+  "briefing": "string",              // setting and reason for visit shown before the session
+  "checklist": [
+    { "id": "string", "category": "string", "finding": "string" }
+  ]
 }
 ```
 
+- Age and sex live in the medical record because they are medically relevant.
+- `checklist` holds the case-specific findings the student is expected to uncover. `category` follows the standard history structure (e.g. "current complaint", "medication", "allergies", "family history", "social history").
+- `topics` are the underlying patterns that spaced repetition schedules (see Feature 3).
+
+### Standard history checklist
+In addition to the case-specific checklist, every session is graded against a standard checklist of questions that belong in every history, filtered by the record's demographics. Examples:
+- allergies, current medication, pre-existing conditions, family history, smoking and alcohol (everyone)
+- contraceptive pill and possible pregnancy (female patients of childbearing age)
+
+### Persona
+
+```json
+{
+  "id": "string",
+  "personalityTraits": ["string"],   // e.g. "anxious", "impatient", "joking"
+  "baselineEmotion": "string",       // e.g. "worried", "calm", "irritated"
+  "talkativeness": "low" | "medium" | "high",
+  "healthLiteracy": "low" | "medium" | "high",  // how well the patient understands jargon
+  "speechStyle": "string",           // e.g. "short answers", "rambles", "dialect"
+  "concerns": ["string"]             // fears or hidden agendas the student should explore (NURSE)
+}
+```
+
+- A persona has no age, sex, name or medical content. These come from the record or are generated per session.
+
+### Combining a record and a persona
+
+At session start the backend builds the session patient:
+
+1. Pick a medical record, weighted by the student's weak topics and skills (see Feature 3).
+2. Pick a persona so that the record and persona pair is new for this student.
+3. Generate per-session details that depend on both: name, voice (matching the record's age and sex), and how the persona's concerns attach to the complaint.
+4. Hand both parts to the patient runner. The runner may only state medical facts from the record and must stay in the behaviour described by the persona.
+
 ## Features
 
-### 1. Low-latency voice mode
+### 1. Real-time voice mode
 - Students talk to the simulated patient by voice, like a real conversation.
- - Qrock for fast token streaming
- - Natural text-to-speach with emotions according to patient specification
+- Goal: real-time conversation (answers start in well under a second, interruptions possible).
+- Fallback: turn-based voice with answers within a few seconds.
+- Groq for fast token streaming.
+- Natural text-to-speech with emotions according to the persona and the current state of the conversation.
+- A text mode is available as an alternative to voice.
 
-### 2. Case creation from open anamnesis data
-- Open anamesis data as basis for new patients;
-- personal anamesis data uploadble by prof
+### 2. Case import
+- Open anamnesis datasets as the basis for medical records.
+- Anamnesis PDFs can be imported and turned into medical records.
+- Imported data is pseudonymised and deduplicated (see Patient database).
 
-### 3. Dynamic profile generation / choices
-- From database with previous attempts a new one is generated or searched from the patients DB, that way no learnable case repeat but the weak areas are covered overporportionally
+### 3. Training loop and case selection
+- After each session the student gets a score per skill (see Feedback).
+- Spaced repetition works on underlying patterns, not on concrete records or personas: weak skills, often-missed checklist categories, and topics the student struggled with come back sooner.
+- For the next session a record is picked from the database that covers these weak patterns disproportionately often, combined with a persona the student has not seen with that record. Concrete conversations are never repeated, so cases cannot be memorised.
 
-### 4. Anki-like training loop
-- Cases work like cards in a deck; after each session the student gets a score per skill (see dashboards).
-- Spaced repetition: skills where the student scored weakly come back sooner. Cases are not repeated. 
+### 4. Timer and time management
+- A timer is visible to the student during the conversation.
+- Each record has an expected duration derived from its complexity.
+- The session ends when the student ends it or when a hard time limit is reached.
+- The time management score is computed from the actual duration relative to the expected duration (see Feedback).
 
-### 5. Timer for time management (see dashboards)
-
-
-### 5. Session flow
-1. (optional) Briefing: a short scenario (setting, reason for visit). The checklist stays hidden.
-2. Conversation in voice or text mode, ended by the student or by a time limit.
-3. Optional: the student enters a suspected diagnosis or summary.
-4. Feedback: on the last case.
-5. Go to overview (dashboards) or next case
-
-### 6. Dashboards showing graphs → easy to see problem areas
-- A per-session dashboard right after each conversation.
-- A long-term dashboard with trends across all sessions (see below).
+### 5. Dashboards
+- Direct feedback right after each conversation.
+- A long-term dashboard with trends across all sessions, where any past session can be selected and opened.
 - Problem areas stand out: the weakest metric is highlighted and linked to the transcript moments that caused it.
 
-## Feedback dashboards
+## Session flow
+1. (optional) Briefing: a short scenario (setting, reason for visit). The checklist stays hidden.
+2. Conversation in voice or text mode, with a visible timer. Ended by the student or by the time limit.
+3. Optional: the student enters a suspected diagnosis or summary.
+4. Direct feedback on this session (see Feedback).
+5. Go to the long-term dashboard or start the next case.
+
+## Feedback
+
+### Direct feedback (after each session)
+- **What went well**: the metrics where the student scored well, with example transcript moments.
+- **What was lacking**: the weakest metrics, with the transcript moments that caused them.
+- **Forgotten questions**: every case-specific and standard checklist item that was not asked about (e.g. "allergies not asked", "contraceptive pill not asked").
+- **Diagnosis**: the student's suspected diagnosis compared with the record's diagnosis (only if one was entered).
+- **Fulfillment graph** for this session.
 
 ### Per-session metrics
 
 | Metric | What it measures | How it is computed (first idea) | Visualization |
 |---|---|---|---|
-| **Speaking share** | How much the student talks compared to the patient | Speaking time per speaker from utterance timestamps; also counts interruptions and long monologues | Donut (student vs. patient) plus a timeline bar of who spoke when |
-| **Empathy estimate** | Whether the student responds to the patient's emotions and concerns | An LLM rates the student's replies at emotional moments (e.g. using the NURSE scheme: Naming, Understanding, Respecting, Supporting, Exploring); missed opportunities are flagged | Score 0–100, plus markers on the transcript |
-| **Goal-directedness** | Whether the questions are structured and lead to relevant findings | Share of questions that uncover checklist items, redundant/repeated questions, and how well the order follows a standard history structure | Score 0–100, plus a list of redundant questions |
-| **Lay comprehensibility** | Whether the patient can understand the student's language | Detects medical jargon not explained in plain words, measures sentence length and readability | Score 0–100, plus flagged terms with plain-language alternatives |
-| **Fulfillment graph** | When the student found what | Cumulative percentage of checklist findings uncovered, plotted over session time | Step-line chart (x: time, y: % of checklist), each step labelled with the finding; missed findings listed below |
+| **Conversation balance** | Whether the student lets the patient talk enough | Speaking time per speaker from utterance timestamps, compared with a target share for the student; also counts interruptions and long monologues. Voice mode only, hidden in text mode. | Score 0-100, donut (student vs. patient) and a timeline bar of who spoke when |
+| **Empathy** | Whether the student responds to the patient's emotions and concerns | An LLM rates the student's replies at emotional moments (e.g. using the NURSE scheme: Naming, Understanding, Respecting, Supporting, Exploring); missed opportunities are flagged | Score 0-100, plus markers on the transcript |
+| **Goal-directedness** | Whether the questions are structured and lead to relevant findings | Share of questions that uncover checklist items, redundant or repeated questions, and how well the order follows a standard history structure | Score 0-100, plus a list of redundant questions |
+| **Lay comprehensibility** | Whether the patient can understand the student's language | Detects medical jargon not explained in plain words, measures sentence length and readability | Score 0-100, plus flagged terms with plain-language alternatives |
+| **Time management** | Whether the student used an appropriate amount of time for the case | Actual duration relative to the record's expected duration, combined with how much of the checklist was covered in that time | Score 0-100, plus actual vs. expected duration |
+| **Fulfillment** | When the student found what | Cumulative percentage of checklist items uncovered, plotted over session time (message timestamps in text mode) | Step-line chart (x: time, y: % of checklist), each step labelled with the finding; missed items listed below |
 
-The fulfillment graph can be overlaid with the student's previous attempts at the same case and with a reference curve (e.g. the average or best attempt) to show progress and efficiency.
-
-### Long-term overview
-- A radar chart of the four skill scores (speaking share, empathy, goal-directedness, lay comprehensibility), averaged over recent sessions.
-- A trend line per metric across sessions.
+### Long-term dashboard
+- A radar chart of the skill scores (conversation balance, empathy, goal-directedness, lay comprehensibility, time management), averaged over recent sessions. Conversation balance only includes voice sessions.
+- A trend line per metric across sessions, including fulfillment.
 - Checklist categories the student misses most often (e.g. "medication asked about in only 40% of sessions").
-- The weak areas found here feed back into the spaced-repetition scheduling (Feature 4).
+- A session list: selecting a session opens its direct feedback, including its fulfillment graph.
+- The weak areas found here feed the spaced-repetition scheduling (Feature 3).
 
-## Patient Runner
+## Patient runner
 
-The patient runner answers the student's questions.
-- It sticks to the given dataset of illnesses, emotions, and talkativeness.
-- It tracks how long the conversation lasts.
-- It tracks speaking time between patient and student.
-- It responds within a few seconds.
+The patient runner plays the session patient. It is given exactly one medical record and one persona.
+- It only states medical facts contained in the medical record. Facts not in the record are answered vaguely or with "I don't know", never invented in a way that changes the case.
+- It reveals checklist findings only when the student asks for them (more freely with high talkativeness, more reluctantly with low).
+- It expresses the persona's personality, emotions and concerns, and reacts to how the student treats it (e.g. calms down when empathy is shown).
+- It adapts to the student's language according to `healthLiteracy` (asks back on unexplained jargon).
+- It answers in real time in voice mode, with a few seconds as the fallback (see Feature 1).
