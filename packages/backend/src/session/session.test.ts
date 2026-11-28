@@ -148,6 +148,28 @@ describe("startSession", () => {
     expect((error as SessionError).code).toBe("no_pair");
     expect((error as SessionError).status).toBe(409);
   });
+
+  it("replaces the earlier session of a played pair when TEST=1", async () => {
+    const previous = process.env.TEST;
+    process.env.TEST = "1";
+
+    try {
+      seed();
+      const first = await startSession({ mode: "text" });
+      await endSession(first.id);
+      const second = await startSession({ mode: "text" });
+
+      expect(second.recordId).toBe(first.recordId);
+      expect(getSession(first.id)).toBeUndefined();
+      expect(db.select().from(sessions).all()).toHaveLength(1);
+    } finally {
+      if (previous === undefined) {
+        delete process.env.TEST;
+      } else {
+        process.env.TEST = previous;
+      }
+    }
+  });
 });
 
 describe("session view", () => {

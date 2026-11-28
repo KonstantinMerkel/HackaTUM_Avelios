@@ -9,10 +9,11 @@ import type {
   SessionStatus,
   Utterance,
 } from "@app/shared";
-import { asc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, eq, lt, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { findInvestigation } from "@app/shared";
 import {
+  feedback,
   personas,
   records,
   sessionDrafts,
@@ -99,6 +100,26 @@ export function insertSession(session: Session): void {
       mood: session.mood,
     })
     .run();
+}
+
+/** Deletes the session of a record/persona pair with its dependent rows. */
+export function deleteSessionForPair(recordId: string, personaId: string): void {
+  const row = db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(and(eq(sessions.recordId, recordId), eq(sessions.personaId, personaId)))
+    .get();
+
+  if (!row) {
+    return;
+  }
+
+  db.transaction((tx) => {
+    tx.delete(utterances).where(eq(utterances.sessionId, row.id)).run();
+    tx.delete(sessionInvestigations).where(eq(sessionInvestigations.sessionId, row.id)).run();
+    tx.delete(feedback).where(eq(feedback.sessionId, row.id)).run();
+    tx.delete(sessions).where(eq(sessions.id, row.id)).run();
+  });
 }
 
 export function listUtterances(sessionId: string): Utterance[] {

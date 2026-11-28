@@ -250,6 +250,14 @@ export function selectPair(
     }
   }
 
+  // TEST=1 never runs out: once every record was played, played pairs are drawn
+  // again and the session module replaces the earlier session.
+  if (groups.length === 0 && testPersonaId !== undefined) {
+    for (const record of recordRows) {
+      groups.push({ record, personas: candidatePersonas });
+    }
+  }
+
   if (groups.length === 0) {
     throw noPairError(scoped);
   }

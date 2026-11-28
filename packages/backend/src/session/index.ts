@@ -17,6 +17,7 @@ import {
 } from "@app/shared";
 import { randomBytes } from "node:crypto";
 import { evaluateSession, getFeedback } from "../evaluation/index.js";
+import { isTestMode } from "../import/index.js";
 import { getLlm } from "../llm/index.js";
 import { getPatientSet, matchingRecordIds } from "../patient-sets/index.js";
 import {
@@ -37,6 +38,7 @@ import { assessMoodDetailed, type MoodAssessment } from "./mood.js";
 import {
   deleteDraft,
   deleteDraftsOlderThan,
+  deleteSessionForPair,
   findDraftRow,
   findPersona,
   findRecord,
@@ -246,6 +248,15 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
+/** TEST=1 repeats played cases, so the earlier session of the pair is replaced. */
+function storeSession(session: Session): void {
+  if (isTestMode()) {
+    deleteSessionForPair(session.recordId, session.personaId);
+  }
+
+  insertSession(session);
+}
+
 async function createSession(
   sessionId: string,
   pair: SelectedPair,
@@ -278,7 +289,7 @@ async function createSession(
     mood: null,
   };
 
-  insertSession(session);
+  storeSession(session);
 
   return session;
 }
@@ -416,7 +427,7 @@ function createSessionFromDraft(
   };
 
   try {
-    insertSession(session);
+    storeSession(session);
   } catch (error) {
     if (isUniqueViolation(error)) {
       deleteDraft(draftId);

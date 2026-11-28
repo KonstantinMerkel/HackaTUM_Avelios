@@ -427,6 +427,11 @@ describe("TEST persona mode", () => {
 
       expect(recordIds.size).toBe(4);
 
+      // Every record was played; test mode draws a played pair again.
+      const repeat = selectPair(getStudentProfile(), seededRng(99));
+      expect(repeat.personaId).toBe(TEST_PERSONA_ID);
+      expect(recordIds.has(repeat.recordId)).toBe(true);
+
       const stored = db.select().from(personas).all().find((row) => row.id === TEST_PERSONA_ID);
       expect(stored?.baselineEmotion).toBe("serene");
       expect(stored?.healthLiteracy).toBe("low");
