@@ -1,5 +1,6 @@
 import type { LlmMessage } from "../llm/index.js";
 import { registerMockHandler } from "../llm/index.js";
+import { matchesNurseResponse } from "./conduct.js";
 
 /**
  * Deterministic evaluator used when the mock LLM is active. Every evaluator
@@ -333,53 +334,43 @@ function coverChecklist(payload: JsonObject): unknown {
 }
 
 const EMOTION_PATTERN =
-  /\b(worr\w*|scared|afraid|fear\w*|anxi\w*|nervous|upset|cry\w*|stress\w*|pain\w*|hurt\w*|terrible|awful|frighten\w*|panic\w*|concern\w*|depress\w*|sad\w*|hopeless|helpless|empty|miserable|overwhelm\w*|lonely|alone|guilt\w*|ashamed|embarrass\w*|frustrat\w*|angry|irritab\w*|exhaust\w*|tired|dying|suicid\w*)\b/;
+  /\b(worr\w*|scared|afraid|fear\w*|anxi\w*|nervous|upset|cry\w*|stress\w*|terrified|frighten\w*|panic\w*|concern\w*|depress\w*|sad\w*|hopeless|helpless|miserable|overwhelm\w*|lonely|guilt\w*|ashamed|embarrass\w*|frustrat\w*|angry|irritab\w*|exhaust\w*|dying|suicid\w*|burden\w*)\b/;
 
-const EMPATHY_PATTERN =
-  /\b(i understand|understand that|understand|that sounds|must be|i'?m sorry|sorry|worried|let'?s|how do you feel|how are you feeling|tell me more|i can see|i hear you|take your time|you'?re safe|that'?s (hard|tough|difficult)|i appreciate)\b/;
-
-function concernTokens(payload: JsonObject): string[] {
-  const concerns = payload.concerns;
-
-  if (!Array.isArray(concerns)) {
-    return [];
-  }
-
-  return concerns
-    .flatMap((value) => (typeof value === "string" ? tokenise(value) : []))
-    .filter((token) => token.length >= 4 && !STOP_WORDS.has(token));
-}
-
-function isEmotional(text: string, concernWords: string[]): boolean {
-  if (EMOTION_PATTERN.test(text)) {
-    return true;
-  }
-
-  const tokens = tokenise(text);
-  return concernWords.some((word) => tokens.some((token) => tokenMatches(token, word)));
+/**
+ * A patient turn is emotionally significant when it uses emotion language.
+ * Matching persona concern topics alone is not enough: "my father had a heart
+ * attack" mentions a concern's topic without being an emotional moment.
+ */
+function isEmotional(text: string): boolean {
+  return EMOTION_PATTERN.test(text);
 }
 
 function analyseEmpathyMock(payload: JsonObject): unknown {
   const utterances = readUtterances(payload);
-  const concerns = concernTokens(payload);
   const opportunities: unknown[] = [];
 
   for (let index = 0; index < utterances.length; index += 1) {
     const patient = utterances[index];
 
-    if (!patient || patient.speaker !== "patient" || !isEmotional(patient.text, concerns)) {
+    if (!patient || patient.speaker !== "patient" || !isEmotional(patient.text)) {
       continue;
     }
 
     const reply = utterances.slice(index + 1).find((line) => line.speaker === "student");
-    const addressed = reply ? EMPATHY_PATTERN.test(reply.text) : false;
+
+    // If the patient spoke last, the student had no chance to answer.
+    if (!reply) {
+      continue;
+    }
+
+    const addressed = matchesNurseResponse(reply.text);
 
     opportunities.push({
       patientUtteranceId: patient.id,
-      studentUtteranceId: reply?.id ?? null,
+      studentUtteranceId: reply.id,
       addressed,
       rationale: addressed
-        ? "The student named or explored the patient's emotion."
+        ? "The student named, understood, respected, supported or explored the patient's emotion."
         : "The patient showed emotion and the student did not respond to it.",
     });
   }

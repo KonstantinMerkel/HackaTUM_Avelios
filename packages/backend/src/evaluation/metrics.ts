@@ -9,6 +9,12 @@ import {
 } from "@app/shared";
 import type { EmpathyAnalysis, TranscriptLine } from "./analysis.js";
 import type { ChecklistEntry } from "./checklist.js";
+import {
+  detectConduct,
+  gibberishWords,
+  meaningfulStudentTurns,
+  MIN_EVIDENCE_TURNS,
+} from "./conduct.js";
 import { detectJargon, type JargonFlag } from "./jargon.js";
 
 export interface MetricInput {
@@ -187,10 +193,62 @@ function buildBalance(input: MetricInput): { metric: MetricResult; markers: Tran
 
 function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: TranscriptMarker[] } {
   const linesById = new Map(input.transcript.map((line) => [line.id, line]));
-  const opportunities = input.empathy.opportunities;
+  const conduct = detectConduct(input.transcript);
+  const conductById = new Map(conduct.map((flag) => [flag.utteranceId, flag]));
+  const studentTurns = meaningfulStudentTurns(input.transcript);
+  const rudeFlags = conduct.filter((flag) => flag.kind === "rude");
+
+  // A rude, dismissive or unrelated reply cannot count as empathy, even when
+  // the model was generous about it.
+  const opportunities = input.empathy.opportunities.map((opportunity) => {
+    const flag =
+      opportunity.studentUtteranceId === null
+        ? undefined
+        : conductById.get(opportunity.studentUtteranceId);
+
+    if (!opportunity.addressed || !flag) {
+      return opportunity;
+    }
+
+    return {
+      ...opportunity,
+      addressed: false,
+      rationale: `${opportunity.rationale} The reply was ${flag.kind === "rude" ? "rude or dismissive" : "not a response to the emotion"}.`,
+    };
+  });
+
   const addressed = opportunities.filter((opportunity) => opportunity.addressed).length;
-  const score = opportunities.length === 0 ? 100 : clampScore((addressed / opportunities.length) * 100);
+  const enoughEvidence = studentTurns.length >= MIN_EVIDENCE_TURNS;
   const markers: TranscriptMarker[] = [];
+  let score: number;
+  let summary: string;
+
+  if (input.empathy.failed) {
+    score = 0;
+    summary = "Empathy could not be evaluated reliably, so it is scored conservatively.";
+  } else if (opportunities.length === 0) {
+    score = enoughEvidence && rudeFlags.length === 0 ? 50 : 0;
+    summary = enoughEvidence
+      ? "No emotional moments were detected, so empathy could not be positively evidenced (neutral score)."
+      : "There were too few substantive student turns to evidence empathy.";
+  } else if (!enoughEvidence) {
+    score = (addressed / opportunities.length) * 100;
+    summary = `You responded to ${addressed} of ${opportunities.length} emotional moment(s), but the conversation was too short to evidence empathy.`;
+  } else {
+    score = (addressed / opportunities.length) * 100;
+    summary = `You responded to ${addressed} of ${opportunities.length} emotional moment(s).`;
+  }
+
+  score = clampScore(score - rudeFlags.length * 20);
+
+  if (rudeFlags.length > 0) {
+    score = Math.min(score, 60);
+    summary += ` ${rudeFlags.length} rude or dismissive turn(s) were penalised.`;
+  }
+
+  if (!enoughEvidence && !input.empathy.failed) {
+    score = Math.min(score, 30);
+  }
 
   for (const opportunity of opportunities) {
     if (opportunity.addressed && opportunity.studentUtteranceId) {
@@ -217,14 +275,20 @@ function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: Tran
     });
   }
 
+  for (const flag of conduct) {
+    markers.push({
+      utteranceId: flag.utteranceId,
+      metric: "empathy",
+      kind: "negative",
+      note: flag.note,
+    });
+  }
+
   return {
     metric: {
       key: "empathy",
       score,
-      summary:
-        opportunities.length === 0
-          ? "The patient showed no strong emotion, so there was nothing to respond to."
-          : `You responded to ${addressed} of ${opportunities.length} emotional moment(s).`,
+      summary,
       details: {
         opportunities: opportunities.length,
         addressed,
@@ -327,12 +391,20 @@ function buildGoalDirectedness(input: MetricInput): {
 } {
   const indexById = new Map(input.transcript.map((line, index) => [line.id, index]));
   const studentLines = input.transcript.filter((line) => line.speaker === "student");
+  const studentTurns = meaningfulStudentTurns(input.transcript);
+  const conduct = detectConduct(input.transcript);
+  const conductById = new Map(conduct.map((flag) => [flag.utteranceId, flag]));
   const questions = studentLines.filter((line) => isQuestion(line.text));
   const coveredStudentIds = new Set(
     [...input.coverage.values()].filter((id): id is string => id !== null),
   );
 
-  const relevantUtterances = questions.filter((line) => coveredStudentIds.has(line.id));
+  const irrelevantIds = new Set(
+    questions.filter((line) => conductById.has(line.id)).map((line) => line.id),
+  );
+  const relevantUtterances = questions.filter(
+    (line) => coveredStudentIds.has(line.id) && !irrelevantIds.has(line.id),
+  );
   const redundantIds = new Set<string>();
   const tokenSets = questions.map((line) => questionTokens(line.text));
 
@@ -386,23 +458,46 @@ function buildGoalDirectedness(input: MetricInput): {
     }
   }
 
-  const structureScore = pairs > 0 ? Math.round((goodPairs / pairs) * 100) : 100;
+  // A structure score without at least one transition is not evidence of a
+  // structured history, so it stays null and contributes nothing.
+  const structureScore = pairs > 0 ? Math.round((goodPairs / pairs) * 100) : null;
   const redundancyRate = questions.length > 0 ? redundantIds.size / questions.length : 0;
-
+  const enoughEvidence = studentTurns.length >= MIN_EVIDENCE_TURNS;
   let score: number;
 
   if (questions.length === 0) {
-    score = studentLines.length > 0 ? 25 : 0;
+    score = enoughEvidence ? 10 : 0;
   } else {
-    const relevance = relevantUtterances.length / questions.length;
-    score = clampScore(
-      0.5 * relevance * 100 + 0.3 * (100 - redundancyRate * 100) + 0.2 * structureScore,
-    );
+    const productiveQuestions = Math.max(1, questions.length - irrelevantIds.size);
+    const relevance = relevantUtterances.length / productiveQuestions;
+    score =
+      0.6 * relevance * 100 +
+      0.2 * (100 - redundancyRate * 100) +
+      0.2 * (structureScore ?? 0);
+    score -= irrelevantIds.size * 20;
   }
+
+  if (!enoughEvidence) {
+    score = Math.min(score, 25);
+  }
+
+  score = clampScore(score);
 
   const markers: TranscriptMarker[] = [];
 
   for (const line of questions) {
+    const flag = conductById.get(line.id);
+
+    if (flag) {
+      markers.push({
+        utteranceId: line.id,
+        metric: "goalDirectedness",
+        kind: "negative",
+        note: flag.note,
+      });
+      continue;
+    }
+
     if (redundantIds.has(line.id)) {
       markers.push({
         utteranceId: line.id,
@@ -427,7 +522,7 @@ function buildGoalDirectedness(input: MetricInput): {
     metric: {
       key: "goalDirectedness",
       score,
-      summary: `${relevantUtterances.length} of ${questions.length} question(s) uncovered a checklist finding; ${redundantIds.size} question(s) were redundant.`,
+      summary: `${relevantUtterances.length} of ${questions.length} question(s) uncovered a checklist finding; ${irrelevantIds.size} were unrelated or unintelligible and ${redundantIds.size} were redundant.`,
       details: {
         questionsAsked: questions.length,
         relevantQuestions: relevantUtterances.length,
@@ -481,9 +576,40 @@ function buildLayComprehensibility(input: MetricInput): {
   const averageSentenceWords =
     wordCounts.length > 0 ? Number((totalWords / wordCounts.length).toFixed(1)) : 0;
 
+  const gibberishLines = input.transcript.filter(
+    (line) => line.speaker === "student" && gibberishWords(line.text).length > 0,
+  );
+  const gibberishCount = gibberishLines.reduce(
+    (total, line) => total + gibberishWords(line.text).length,
+    0,
+  );
+  const studentTurns = meaningfulStudentTurns(input.transcript);
+
   const jargonPenalty = Math.min(60, uniqueTerms.length * 14);
   const sentencePenalty = Math.max(0, averageSentenceWords - 18) * 2.5;
-  const score = clampScore(100 - jargonPenalty - sentencePenalty);
+  const gibberishPenalty = Math.min(60, gibberishCount * 25);
+  let score = clampScore(100 - jargonPenalty - sentencePenalty - gibberishPenalty);
+
+  // Language quality needs a sample. A one-word or near-empty conversation
+  // cannot show that the student speaks understandably to a patient.
+  if (totalWords === 0) {
+    score = 0;
+  } else if (totalWords < 5) {
+    score = Math.min(score, 10);
+  } else if (totalWords < 15) {
+    score = Math.min(score, 25);
+  } else if (totalWords < 30) {
+    score = Math.min(score, 60);
+  }
+
+  if (studentTurns.length < MIN_EVIDENCE_TURNS) {
+    score = Math.min(score, 40);
+  }
+
+  if (gibberishCount > 0) {
+    score = Math.min(score, 50);
+  }
+
   const readabilityScore = clampScore(100 - Math.max(0, averageSentenceWords - 14) * 5);
 
   const markers: TranscriptMarker[] = [...firstFlagByTerm.values()].map((flag) => ({
@@ -493,14 +619,29 @@ function buildLayComprehensibility(input: MetricInput): {
     note: `Medical jargon "${flag.term}": say "${flag.plainAlternative}" instead.`,
   }));
 
+  for (const line of gibberishLines) {
+    markers.push({
+      utteranceId: line.id,
+      metric: "layComprehensibility",
+      kind: "negative",
+      note: `This is not a comprehensible sentence for the patient: "${excerpt(line.text)}"`,
+    });
+  }
+
+  const baseSummary =
+    uniqueTerms.length === 0
+      ? `No unexplained jargon. Average sentence length was ${averageSentenceWords} word(s).`
+      : `${uniqueTerms.length} unexplained jargon term(s); average sentence length was ${averageSentenceWords} word(s).`;
+  const summary =
+    score < 60 && studentTurns.length < MIN_EVIDENCE_TURNS
+      ? `${baseSummary} The student said too little to show understandable language.`
+      : baseSummary;
+
   return {
     metric: {
       key: "layComprehensibility",
       score,
-      summary:
-        uniqueTerms.length === 0
-          ? `No unexplained jargon. Average sentence length was ${averageSentenceWords} word(s).`
-          : `${uniqueTerms.length} unexplained jargon term(s); average sentence length was ${averageSentenceWords} word(s).`,
+      summary,
       details: {
         jargonTerms: uniqueTerms,
         averageSentenceWords,
@@ -513,10 +654,12 @@ function buildLayComprehensibility(input: MetricInput): {
 
 function coveragePercent(input: MetricInput): number {
   if (input.checklist.length === 0) {
-    return 100;
+    return 0;
   }
 
-  const covered = input.checklist.filter((entry) => input.coverage.get(entry.itemId) !== null).length;
+  const covered = input.checklist.filter(
+    (entry) => (input.coverage.get(entry.itemId) ?? null) !== null,
+  ).length;
   return Math.round((covered / input.checklist.length) * 100);
 }
 
@@ -528,16 +671,27 @@ function buildTimeManagement(input: MetricInput): {
   const ratio = input.expectedDurationMs > 0 ? input.durationMs / input.expectedDurationMs : 1;
   const timeScore =
     ratio < 0.85 ? (ratio / 0.85) * 100 : 100 - (ratio - 0.85) * 60;
-  const score =
+  const studentTurns = meaningfulStudentTurns(input.transcript);
+  const tooLittleEvidence =
+    ratio < 0.2 || studentTurns.length < MIN_EVIDENCE_TURNS;
+  let score =
     input.expectedDurationMs > 0
       ? clampScore(0.6 * Math.max(0, Math.min(100, timeScore)) + 0.4 * covered)
       : covered;
+
+  // Coverage alone must not make a near-empty or rushed session look well
+  // managed. A real consultation needs a minimum amount of time and dialogue.
+  if (tooLittleEvidence) {
+    score = Math.min(score, 20);
+  }
+
+  const summary = `You used ${(input.durationMs / 60000).toFixed(1)} of ${(input.expectedDurationMs / 60000).toFixed(0)} expected minute(s) and covered ${covered}% of the checklist.${tooLittleEvidence ? " The session was too short to demonstrate good time management." : ""}`;
 
   return {
     metric: {
       key: "timeManagement",
       score,
-      summary: `You used ${(input.durationMs / 60000).toFixed(1)} of ${(input.expectedDurationMs / 60000).toFixed(0)} expected minute(s) and covered ${covered}% of the checklist.`,
+      summary,
       details: {
         actualDurationMs: input.durationMs,
         expectedDurationMs: input.expectedDurationMs,

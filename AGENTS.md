@@ -133,6 +133,7 @@ There is no `/api/patients` endpoint; records and personas replace the old patie
 - Absolute session timestamps (`startedAt`, `endedAt`, dashboard `startedAt`) are epoch milliseconds. Utterance `startMs`/`endMs` are milliseconds relative to the session start. Feedback `durationMs`/`tMs` follow the same relative convention.
 - A medical record holds all medical facts, the diagnosis and the case checklist. A persona holds only how the patient talks. A session combines one record with one persona; the pair is unique for the single local student.
 - `SessionView` is the only session shape the student may see. It omits diagnosis, checklist and raw record fields; the chief complaint is only revealed through `briefing`.
+- Skill scores require positive evidence. Empathy is neutral (50), never 100, when the patient showed no emotion; it drops to 0 without substantive student turns or when the evaluator fails. Rude, dismissive, mocking, off-topic and gibberish turns are penalised in empathy and goal-directedness. Lay comprehensibility and time management are capped for near-empty or very short conversations. Do not restore a perfect score as a fallback anywhere in evaluation.
 - Expectation: the patient runner and evaluator only use `getLlm()`, never Groq directly.
 
 ## Module ownership

@@ -2,6 +2,7 @@ import type { DiagnosisComparison } from "@app/shared";
 import { z } from "zod";
 import { getLlm, type LlmMessage } from "../llm/index.js";
 import type { ChecklistEntry } from "./checklist.js";
+import { matchesNurseResponse } from "./conduct.js";
 
 export interface TranscriptLine {
   id: string;
@@ -25,6 +26,11 @@ export interface EmpathyOpportunity {
 
 export interface EmpathyAnalysis {
   opportunities: EmpathyOpportunity[];
+  /**
+   * True when the evaluator output could not be validated. Scoring treats this
+   * conservatively instead of assuming the student showed empathy.
+   */
+  failed?: boolean;
 }
 
 const CoverageResponseSchema = z.object({
@@ -42,7 +48,7 @@ const EmpathyResponseSchema = z.object({
       patientUtteranceId: z.string(),
       studentUtteranceId: z.string().nullable(),
       addressed: z.boolean(),
-      rationale: z.string(),
+      rationale: z.string().min(1),
     }),
   ),
 });
@@ -144,7 +150,7 @@ export async function analyseChecklistCoverage(
   const response = await getLlm().json(
     evaluatorMessages(
       "checklist-coverage",
-      "You evaluate medical history-taking transcripts for a training app. An item counts as covered when the student asked about it, or when the patient revealed it directly in answer to the student's question. The coverage point is always the student's utterance.",
+      "You evaluate medical history-taking transcripts for a training app. An item counts as covered when the student asked about it, or when the patient revealed it directly in answer to the student's question. The coverage point is always the student's utterance. Small talk, jokes, unrelated questions and nonsense must never count as coverage.",
       `For every checklist item return coveredAtUtteranceId: the id of the student utterance that asked about it, or null when it was never covered. Never return a patient utterance id. Return {"items":[{"itemId":"...","coveredAtUtteranceId":"..."|null}]} with one entry per item.`,
       payload,
     ),
@@ -215,29 +221,41 @@ export async function analyseEmpathy(
     })),
   };
 
-  const response = await getLlm().json(
-    evaluatorMessages(
-      "empathy",
-      "You evaluate empathy in a medical history-taking training app. Rate the student's reply at each emotionally significant patient moment using the NURSE scheme: Naming, Understanding, Respecting, Supporting, Exploring.",
-      `Return one opportunity for every patient utterance that shows emotion or a persona concern. patientUtteranceId is that patient utterance. studentUtteranceId is the student's next reply, or null when the patient spoke last. addressed is true only when that reply named, understood, respected, supported or explored the emotion. Add a short rationale. Return {"opportunities":[{"patientUtteranceId":"...","studentUtteranceId":"..."|null,"addressed":true|false,"rationale":"..."}]}.`,
-      payload,
-    ),
-    EmpathyResponseSchema,
-    { role: "evaluator", temperature: 0 },
-  );
+  let response: z.infer<typeof EmpathyResponseSchema>;
+
+  try {
+    response = await getLlm().json(
+      evaluatorMessages(
+        "empathy",
+        "You are a strict empathy examiner for a medical history-taking training app. Score each student reply that follows an emotionally significant patient utterance against the NURSE rubric: Naming (name the emotion), Understanding (show you understand it), Respecting (acknowledge the patient's perspective), Supporting (reassure, offer partnership, take time) and Exploring (ask about the feeling or concern). A factual question or a change of topic is not empathy. Rudeness, dismissiveness, mockery, rushing the patient and unrelated small talk are the opposite of empathy and must always be marked as not addressed, with the reason in the rationale. Only count an utterance when the patient expresses a feeling, worry, fear, embarrassment, frustration, sadness or a personal concern about what the illness means for their life. A description of a physical symptom, a factual answer to a history question, or small talk is not an emotional moment.",
+        `Return one opportunity for every patient utterance that shows emotion or a persona concern. patientUtteranceId must be the id of that patient utterance. studentUtteranceId must be the id of the student utterance that directly replies to it, or null when the patient spoke last. Set addressed to true only when that reply explicitly uses at least one NURSE element to respond to the emotion or concern; a bare question, advice, or moving on to the next topic is false. When the reply is rude, dismissive, mocking or unrelated, addressed is false and the rationale must say so. Rationales must cite what the student actually said. Do not invent utterance ids. Return {"opportunities":[{"patientUtteranceId":"...","studentUtteranceId":"..."|null,"addressed":true|false,"rationale":"..."}]}.`,
+        payload,
+      ),
+      EmpathyResponseSchema,
+      { role: "evaluator", temperature: 0 },
+    );
+  } catch (error) {
+    console.warn(
+      `Empathy evaluation failed, scoring conservatively: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return { opportunities: [], failed: true };
+  }
 
   const indexById = buildUtteranceIndex(transcript);
   const opportunities: EmpathyOpportunity[] = [];
   const seen = new Set<string>();
+  let invalidOpportunities = 0;
 
   for (const answer of response.opportunities) {
     const patientIndex = indexById.get(answer.patientUtteranceId);
 
     if (patientIndex === undefined || transcript[patientIndex]?.speaker !== "patient") {
+      invalidOpportunities += 1;
       continue;
     }
 
     if (seen.has(answer.patientUtteranceId)) {
+      invalidOpportunities += 1;
       continue;
     }
 
@@ -259,10 +277,24 @@ export async function analyseEmpathy(
     }
 
     if (studentUtteranceId === null) {
-      studentUtteranceId = nearestStudentAfter(transcript, patientIndex)?.id ?? null;
+      const next = nearestStudentAfter(transcript, patientIndex);
+
+      // The patient had the last word, so the student had no chance to reply.
+      // Counting that as a missed opportunity would punish ending the session.
+      if (!next) {
+        continue;
+      }
+
+      studentUtteranceId = next.id;
     }
 
-    const addressed = answer.addressed && studentUtteranceId !== null;
+    const studentIndex =
+      studentUtteranceId === null ? -1 : (indexById.get(studentUtteranceId) ?? -1);
+    const studentLine = studentIndex === -1 ? undefined : transcript[studentIndex];
+    const addressed =
+      studentUtteranceId !== null &&
+      (answer.addressed ||
+        (studentLine !== undefined && matchesNurseResponse(studentLine.text)));
 
     opportunities.push({
       patientUtteranceId: answer.patientUtteranceId,
@@ -277,7 +309,8 @@ export async function analyseEmpathy(
       (indexById.get(a.patientUtteranceId) ?? 0) - (indexById.get(b.patientUtteranceId) ?? 0),
   );
 
-  return { opportunities };
+  const failed = invalidOpportunities > 0 && opportunities.length === 0;
+  return { opportunities, failed };
 }
 
 /** Compares the student's suspected diagnosis with the hidden case diagnosis. */

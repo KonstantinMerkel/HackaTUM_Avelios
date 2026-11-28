@@ -256,10 +256,17 @@ describe("evaluateSession in text mode", () => {
       },
       {
         id: "u11",
-        speaker: "student",
-        text: "Any dyspnoea when you lie flat?",
+        speaker: "patient",
+        text: "I am worried I will not survive this.",
         startMs: 51000,
         endMs: 55000,
+      },
+      {
+        id: "u12",
+        speaker: "student",
+        text: "Any dyspnoea when you lie flat?",
+        startMs: 56000,
+        endMs: 60000,
       },
     ]);
 
@@ -284,8 +291,8 @@ describe("evaluateSession in text mode", () => {
     }
     expect(empathy.details.opportunities).toBeGreaterThanOrEqual(2);
     expect(empathy.details.addressed).toBeGreaterThanOrEqual(1);
-    expect(empathy.details.missedOpportunityUtteranceIds).toContain("u2");
-    expect(empathy.details.missedOpportunityUtteranceIds).not.toContain("u9");
+    expect(empathy.details.missedOpportunityUtteranceIds).toContain("u11");
+    expect(empathy.details.missedOpportunityUtteranceIds).not.toContain("u10");
 
     const lay = metric(value, "layComprehensibility");
     if (lay?.key !== "layComprehensibility") {
@@ -447,6 +454,187 @@ describe("evaluateSession in voice mode", () => {
     expect(balance.details.interruptionCount).toBe(1);
     expect(balance.details.longestStudentMonologueMs).toBe(35000);
     expect(balance.details.studentSharePercent).toBeGreaterThan(80);
+  });
+});
+
+describe("evidence-based scoring", () => {
+  interface Scenario {
+    id: string;
+    utterances: UtteranceSeed[];
+    startedAt?: number;
+    endedAt?: number;
+    concerns?: string[];
+    record?: Partial<MedicalRecord>;
+  }
+
+  async function scoreScenario(scenario: Scenario): Promise<Feedback> {
+    insertRecord(recordFor(`record-${scenario.id}`, scenario.record));
+    insertPersona({
+      id: `persona-${scenario.id}`,
+      personalityTraits: ["calm"],
+      baselineEmotion: "worried",
+      talkativeness: "medium",
+      healthLiteracy: "medium",
+      speechStyle: "normal",
+      concerns: scenario.concerns ?? [],
+    });
+    insertSession({
+      id: scenario.id,
+      recordId: `record-${scenario.id}`,
+      personaId: `persona-${scenario.id}`,
+      startedAt: scenario.startedAt ?? 1_000_000,
+      endedAt: scenario.endedAt ?? 1_020_000,
+    });
+    insertUtterances(scenario.id, scenario.utterances);
+    return evaluateSession(scenario.id);
+  }
+
+  function exchange(messages: string[], patientText = "I am not sure, doctor."): UtteranceSeed[] {
+    return messages.flatMap((text, index) => [
+      {
+        id: `s${index}`,
+        speaker: "student" as const,
+        text,
+        startMs: index * 8000,
+        endMs: index * 8000 + 4000,
+      },
+      {
+        id: `p${index}`,
+        speaker: "patient" as const,
+        text: patientText,
+        startMs: index * 8000 + 4500,
+        endMs: index * 8000 + 7000,
+      },
+    ]);
+  }
+
+  function expectBelow(value: Feedback, key: MetricKey, threshold: number): void {
+    const entry = metric(value, key);
+
+    if (!entry || entry.score === null) {
+      throw new Error(`${key} score missing`);
+    }
+
+    expect(entry.score).toBeLessThanOrEqual(threshold);
+  }
+
+  it("penalises a rude and dismissive conversation", async () => {
+    const value = await scoreScenario({
+      id: "session-rude",
+      utterances: exchange([
+        "whatever",
+        "stop whining, just answer",
+        "I don't care",
+        "hurry up",
+        "are you done yet",
+      ]),
+    });
+
+    expectBelow(value, "empathy", 25);
+    expectBelow(value, "goalDirectedness", 20);
+    expectBelow(value, "layComprehensibility", 50);
+    expectBelow(value, "timeManagement", 25);
+    expect(
+      value.markers.some(
+        (marker) => marker.metric === "empathy" && marker.kind === "negative",
+      ),
+    ).toBe(true);
+  });
+
+  it("penalises nonsense and off-topic questions", async () => {
+    const value = await scoreScenario({
+      id: "session-nonsense",
+      utterances: exchange([
+        "what is your favourite pizza",
+        "asdf",
+        "do you like cats",
+        "what colour is the moon",
+        "banana helicopter",
+      ]),
+    });
+
+    expectBelow(value, "empathy", 50);
+    expectBelow(value, "goalDirectedness", 20);
+    expectBelow(value, "layComprehensibility", 60);
+    expectBelow(value, "timeManagement", 25);
+  });
+
+  it("caps every skill after a single message", async () => {
+    const value = await scoreScenario({
+      id: "session-single",
+      utterances: exchange(["hi"], "Hello."),
+    });
+
+    expectBelow(value, "empathy", 30);
+    expectBelow(value, "goalDirectedness", 40);
+    expectBelow(value, "layComprehensibility", 40);
+    expectBelow(value, "timeManagement", 25);
+  });
+
+  it("gives empathy a neutral score, never 100, when the patient shows no emotion", async () => {
+    const value = await scoreScenario({
+      id: "session-no-emotion",
+      concerns: [],
+      utterances: exchange([
+        "Do you have any allergies?",
+        "What medication do you take?",
+        "Is there any family history of heart problems?",
+        "Do you smoke or drink alcohol?",
+        "When did the pain start?",
+      ]),
+    });
+
+    expectBelow(value, "empathy", 50);
+    expect(metric(value, "empathy")?.score).not.toBe(100);
+  });
+
+  it("keeps a structured and empathic control conversation high", async () => {
+    const lines: [UtteranceSeed["speaker"], string][] = [
+      ["student", "Hello, what brings you in today?"],
+      ["patient", "I have had crushing chest pain since this morning."],
+      ["student", "That sounds frightening. Can you tell me when the pain started?"],
+      ["patient", "It started this morning."],
+      ["student", "Is the pain crushing and does it spread to your left arm?"],
+      ["patient", "Yes, it goes into my left arm."],
+      ["student", "Do you have any allergies?"],
+      ["patient", "Penicillin gives me a rash."],
+      ["student", "What medication do you take?"],
+      ["patient", "Metoprolol, one tablet a day."],
+      ["student", "Is there any family history of heart problems?"],
+      ["patient", "My father had a heart attack at 55."],
+      ["student", "Do you smoke or drink alcohol?"],
+      ["patient", "I do not smoke and only wine on weekends."],
+      ["patient", "I am really scared that this is a heart attack."],
+      ["student", "I understand. That must be frightening. We will take this step by step."],
+      ["patient", "Thank you, that helps."],
+      ["student", "Do you take the contraceptive pill, and when was your last period?"],
+      ["patient", "I take the pill and my last period was two weeks ago."],
+      ["student", "Thank you. I will explain everything in plain words."],
+      ["patient", "Okay, thank you."],
+    ];
+
+    const value = await scoreScenario({
+      id: "session-control",
+      concerns: ["fear of a heart attack"],
+      endedAt: 1_600_000,
+      utterances: lines.map(([speaker, text], index) => ({
+        id: `c${index}`,
+        speaker,
+        text,
+        startMs: index * 25_000,
+        endMs: index * 25_000 + 24_000,
+      })),
+    });
+
+    const empathy = metric(value, "empathy");
+    const goal = metric(value, "goalDirectedness");
+    const lay = metric(value, "layComprehensibility");
+    const time = metric(value, "timeManagement");
+
+    expect(empathy?.score).toBeGreaterThanOrEqual(70);
+    expect(goal?.score).toBeGreaterThanOrEqual(60);
+    expect(lay?.score).toBeGreaterThanOrEqual(80);
+    expect(time?.score).toBeGreaterThanOrEqual(60);
   });
 });
 
