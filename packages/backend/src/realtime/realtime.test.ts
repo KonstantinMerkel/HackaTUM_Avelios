@@ -46,6 +46,7 @@ type Listener = (arg?: unknown) => void;
 
 class FakeSocket {
   readonly listeners = new Map<string, Listener[]>();
+  readonly sent: string[] = [];
   closed = false;
 
   constructor(
@@ -63,6 +64,10 @@ class FakeSocket {
     for (const listener of this.listeners.get(event) ?? []) {
       listener(arg);
     }
+  }
+
+  send(data: string): void {
+    this.sent.push(data);
   }
 
   close(): void {
@@ -140,6 +145,27 @@ describe("openAiVoiceFor", () => {
 });
 
 describe("OpenAI realtime client", () => {
+  it("replaces the instructions over the sideband and ignores unknown calls", async () => {
+    const { sockets, client } = harness();
+
+    const call = await client.createCall({
+      sdp: "v=0\r\noffer",
+      session: sessionConfig,
+      signal: new AbortController().signal,
+      onPatientTranscript: () => {},
+    });
+
+    await client.updateInstructions(call.callId, "New instructions with test results.");
+    await client.updateInstructions("rtc_unknown", "ignored");
+
+    expect(sockets[0]?.sent.map((data) => JSON.parse(data))).toEqual([
+      {
+        type: "session.update",
+        session: { type: "realtime", instructions: "New instructions with test results." },
+      },
+    ]);
+  });
+
   it("creates a call, posts the multipart session and opens the sideband", async () => {
     const { fetchMock, sockets, client } = harness();
 
@@ -169,12 +195,8 @@ describe("OpenAI realtime client", () => {
       audio: {
         input: {
           noise_reduction: { type: "near_field" },
-          turn_detection: {
-            type: "semantic_vad",
-            eagerness: "low",
-            create_response: true,
-            interrupt_response: true,
-          },
+          // Push-to-talk: the browser commits turns itself.
+          turn_detection: null,
         },
         output: { voice: "marin" },
       },

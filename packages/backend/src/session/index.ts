@@ -1,14 +1,17 @@
-import type {
-  DraftView,
-  EndReason,
-  Session,
-  SessionDetail,
-  SessionDevInfo,
-  SessionReveal,
-  SessionMode,
-  SessionView,
-  Transcription,
-  Utterance,
+import {
+  fillerResult,
+  findInvestigation,
+  type DraftView,
+  type EndReason,
+  type OrderedInvestigation,
+  type Session,
+  type SessionDetail,
+  type SessionDevInfo,
+  type SessionReveal,
+  type SessionMode,
+  type SessionView,
+  type Transcription,
+  type Utterance,
 } from "@app/shared";
 import { evaluateSession, getFeedback } from "../evaluation/index.js";
 import { getLlm } from "../llm/index.js";
@@ -35,10 +38,13 @@ import {
   findSessionRow,
   insertDraft,
   insertSession,
+  insertSessionInvestigation,
   insertUtterance,
+  listSessionInvestigations,
   listUtterances,
   markSessionEnded,
   rowToSession,
+  sessionPenaltyMinutes,
   setNextSteps,
   setSuspectedDiagnosis,
   type SessionDraftRecord,
@@ -140,6 +146,18 @@ export function resetVoiceRuntime(): void {
 function getSession(sessionId: string): Session | undefined {
   const row = findSessionRow(sessionId);
   return row ? rowToSession(row) : undefined;
+}
+
+/**
+ * The session clock: real time since the start plus the virtual minutes of
+ * ordered investigations. The hard limit and the scored duration use it.
+ */
+export function sessionClockMs(session: Session, now = Date.now()): number {
+  return Math.max(0, now - session.startedAt) + sessionPenaltyMinutes(session.id) * MINUTE_MS;
+}
+
+function hardLimitReached(session: Session, now = Date.now()): boolean {
+  return sessionClockMs(session, now) >= session.hardLimitMinutes * MINUTE_MS;
 }
 
 function noPairError(): SessionError {
@@ -486,10 +504,7 @@ function stopVoiceCall(sessionId: string): void {
 }
 
 function armHardLimitTimer(sessionId: string, session: Session): ReturnType<typeof setTimeout> {
-  const remainingMs = Math.max(
-    0,
-    session.startedAt + session.hardLimitMinutes * MINUTE_MS - Date.now(),
-  );
+  const remainingMs = Math.max(0, session.hardLimitMinutes * MINUTE_MS - sessionClockMs(session));
 
   const timer = setTimeout(() => {
     try {
@@ -560,7 +575,7 @@ export function endSession(
     sessionId,
     Date.now(),
     // An explicit end that happens after the hard limit is still a time-limit end.
-    Date.now() - session.startedAt >= session.hardLimitMinutes * MINUTE_MS ? "time_limit" : reason,
+    hardLimitReached(session) ? "time_limit" : reason,
     suspectedDiagnosis ?? session.suspectedDiagnosis,
     nextSteps ?? session.nextSteps,
   );
@@ -593,7 +608,7 @@ function autoEndExpired(session: Session): Session {
     return session;
   }
 
-  if (Date.now() - session.startedAt < session.hardLimitMinutes * MINUTE_MS) {
+  if (!hardLimitReached(session)) {
     return session;
   }
 
@@ -622,6 +637,7 @@ export function toSessionView(session: Session): SessionView {
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     hardLimitMinutes: session.hardLimitMinutes,
+    penaltyMinutes: sessionPenaltyMinutes(session.id),
   };
 }
 
@@ -642,6 +658,7 @@ export function getSessionDetail(sessionId: string): SessionDetail | undefined {
   return {
     session: toSessionView(session),
     utterances: listUtterances(sessionId),
+    investigations: listSessionInvestigations(sessionId),
     ...(dev ? { dev } : {}),
   };
 }
@@ -737,7 +754,7 @@ export async function* sendStudentMessage(
     throw new SessionError("Session has ended", "ended", 409);
   }
 
-  if (Date.now() - session.startedAt >= session.hardLimitMinutes * MINUTE_MS) {
+  if (hardLimitReached(session)) {
     endSession(sessionId, "time_limit");
     throw new SessionError(
       "The time limit has been reached, so the session has ended.",
@@ -774,6 +791,7 @@ export async function* sendStudentMessage(
     session,
     history,
     studentMessage: text,
+    investigations: listSessionInvestigations(sessionId),
   })) {
     reply += token;
     yield token;
@@ -822,7 +840,7 @@ export async function startVoiceCall(
     throw new SessionError("Session has ended", "ended", 409);
   }
 
-  if (Date.now() - session.startedAt >= session.hardLimitMinutes * MINUTE_MS) {
+  if (hardLimitReached(session)) {
     endSession(sessionId, "time_limit");
     throw new SessionError(
       "The time limit has been reached, so the session has ended.",
@@ -866,7 +884,12 @@ export async function startVoiceCall(
     call = await getRealtime().createCall({
       sdp: sdpOffer,
       session: {
-        instructions: buildVoiceInstructions(record, persona, session),
+        instructions: buildVoiceInstructions(
+          record,
+          persona,
+          session,
+          listSessionInvestigations(sessionId),
+        ),
         voice: openAiVoiceFor(session.voice),
       },
       signal: controller.signal,
@@ -1048,4 +1071,116 @@ function persistStudentTranscript(
   }
 
   return groups.length;
+}
+
+/**
+ * Orders one catalogue test. The result is frozen at order time: the record's
+ * stored result when it lists the test, otherwise the filler. The cost is
+ * added to the session clock, so a test that does not fit into the remaining
+ * time is refused. Ordering the same test again returns the first order and
+ * costs nothing. A voice call gets updated instructions and a re-armed
+ * hard-limit timer.
+ */
+export function orderInvestigation(
+  sessionId: string,
+  testId: string,
+): { investigation: OrderedInvestigation; created: boolean } {
+  const test = findInvestigation(testId);
+
+  if (!test) {
+    throw new SessionError(`Unknown investigation "${testId}"`, "unknown_test", 400);
+  }
+
+  const found = getSession(sessionId);
+
+  if (!found) {
+    throw new SessionError("Session not found", "not_found", 404);
+  }
+
+  const session = autoEndExpired(found);
+
+  if (session.status === "ended") {
+    throw new SessionError("Session has ended", "ended", 409);
+  }
+
+  const existing = listSessionInvestigations(sessionId).find((entry) => entry.testId === testId);
+
+  if (existing) {
+    return { investigation: existing, created: false };
+  }
+
+  const remainingMs = session.hardLimitMinutes * MINUTE_MS - sessionClockMs(session);
+
+  // A test that would use up the rest of the time is refused as well: it
+  // would end the session the moment its result arrives.
+  if (test.costMinutes * MINUTE_MS >= remainingMs) {
+    throw new SessionError(
+      `${test.name} takes ${test.costMinutes} min, which does not fit into the remaining time.`,
+      "insufficient_time",
+      409,
+    );
+  }
+
+  const record = findRecord(session.recordId);
+
+  if (!record) {
+    throw new SessionError("The record for this session is no longer available", "unavailable", 500);
+  }
+
+  const stored = record.investigations.find((entry) => entry.testId === testId);
+  const id = crypto.randomUUID();
+
+  insertSessionInvestigation({
+    id,
+    sessionId,
+    testId,
+    result: stored?.result ?? fillerResult(test, sessionId),
+    costMinutes: test.costMinutes,
+    orderedAtMs: Math.max(0, Date.now() - session.startedAt),
+  });
+
+  if (session.mode === "voice") {
+    refreshVoiceCall(session);
+  }
+
+  const investigation = listSessionInvestigations(sessionId).find((entry) => entry.id === id);
+
+  if (!investigation) {
+    throw new SessionError("The investigation could not be stored", "unavailable", 500);
+  }
+
+  return { investigation, created: true };
+}
+
+/** Re-arms the hard-limit timer and tells the voice patient about new results. */
+function refreshVoiceCall(session: Session): void {
+  const state = voiceCalls.get(session.id);
+
+  if (!state) {
+    return;
+  }
+
+  clearTimeout(state.timer);
+  state.timer = armHardLimitTimer(session.id, session);
+
+  const callId = state.call?.callId;
+  const record = findRecord(session.recordId);
+  const persona = findPersona(session.personaId);
+
+  if (!callId || !record || !persona) {
+    return;
+  }
+
+  const instructions = buildVoiceInstructions(
+    record,
+    persona,
+    session,
+    listSessionInvestigations(session.id),
+  );
+
+  void getRealtime()
+    .updateInstructions(callId, instructions)
+    .catch((error: unknown) => {
+      console.error(`[session] voice instructions update failed for session ${session.id}`, error);
+    });
 }

@@ -7,7 +7,7 @@ import {
   type DatasetAdapter,
   type PersonaDatasetAdapter,
 } from "./adapters.js";
-import { importPersona, importRecord } from "./store.js";
+import { fillStoredInvestigations, importPersona, importRecord } from "./store.js";
 
 export interface SeedSummary {
   records: { created: number; duplicates: number };
@@ -73,4 +73,23 @@ export async function seedIfEmpty(): Promise<SeedResult> {
   }
 
   return { seeded: true, summary: await seedAll() };
+}
+
+/**
+ * Databases seeded before investigations existed hold the bundled records
+ * without them. Copies the bundled investigations onto those rows; rows that
+ * already have investigations are left alone. Returns the number updated.
+ */
+export async function syncSeedInvestigations(
+  adapter: DatasetAdapter = seedRecordAdapter,
+): Promise<number> {
+  let updated = 0;
+
+  for await (const record of adapter.load()) {
+    if (fillStoredInvestigations(record)) {
+      updated += 1;
+    }
+  }
+
+  return updated;
 }

@@ -10,3 +10,4 @@ export * from "./organ-system.js";
 export * from "./patient-set.js";
 export * from "./score.js";
 export * from "./voice.js";
+export * from "./investigation.js";

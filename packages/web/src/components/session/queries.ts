@@ -2,6 +2,7 @@ import {
   DraftViewSchema,
   FeedbackPendingSchema,
   FeedbackSchema,
+  OrderedInvestigationSchema,
   SessionDetailSchema,
   SessionRevealSchema,
   SessionViewSchema,
@@ -9,6 +10,7 @@ import {
 import type {
   DraftView,
   Feedback,
+  OrderedInvestigation,
   SessionDetail,
   SessionMode,
   SessionReveal,
@@ -114,6 +116,23 @@ export async function endSession(
   }
 
   return SessionViewSchema.parse(await response.json());
+}
+
+/** Orders one catalogue test; a repeated order returns the first result. */
+export async function orderInvestigation(
+  sessionId: string,
+  testId: string,
+): Promise<OrderedInvestigation> {
+  const response = await api.api.sessions[":id"].investigations.$post({
+    param: { id: sessionId },
+    json: { testId },
+  });
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  return OrderedInvestigationSchema.parse(await response.json());
 }
 
 export async function fetchSessionDetail(sessionId: string): Promise<SessionDetail> {

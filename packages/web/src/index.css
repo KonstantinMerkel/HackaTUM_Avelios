@@ -400,6 +400,27 @@ h1, h2, [data-slot="card-title"], [data-slot="dialog-title"] {
   background: var(--primary);
 }
 
+/* Ordered tests: a marked entry in the conversation timeline and the voice results panel. */
+.investigation-entry {
+  margin-left: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--muted), var(--card) 50%);
+  overflow-wrap: anywhere;
+}
+
+.investigation-result,
+.investigation-results {
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--muted), var(--card) 50%);
+  overflow-wrap: anywhere;
+}
+
 .conversation-composer {
   padding: 1rem var(--panel-spacing);
   border-top: 1px solid var(--border);

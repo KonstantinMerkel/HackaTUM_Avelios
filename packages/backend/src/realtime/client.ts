@@ -41,4 +41,9 @@ export interface RealtimeClient {
   createCall(input: CreateCallInput): Promise<RealtimeCall>;
   /** Ends an active call. Unknown call ids are ignored. */
   hangup(callId: string): Promise<void>;
+  /**
+   * Replaces the patient's instructions on an active call, for example after
+   * the student ordered a test. Unknown call ids are ignored.
+   */
+  updateInstructions(callId: string, instructions: string): Promise<void>;
 }

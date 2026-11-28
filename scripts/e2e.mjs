@@ -304,6 +304,7 @@ async function main() {
 
     await verifyVoiceFlow({ apiBase });
     await verifyDraftFlow({ apiBase });
+    await verifyInvestigationFlow({ apiBase, db, databasePath });
 
     await verifyTimeLimit({ apiBase, databasePath });
     verifyPairs(db, browserUsed);
@@ -575,6 +576,104 @@ async function verifyDraftFlow({ apiBase }) {
   });
 
   log("draft flow verified: create, reload, start, delete");
+}
+
+/**
+ * Orders tests over HTTP: stored or filler results, the clock penalty, a free
+ * repeat, unknown and too-long tests, no leak of unordered results, and the
+ * ordered and missed tests in the feedback.
+ */
+async function verifyInvestigationFlow({ apiBase, db, databasePath }) {
+  const view = await readJson(
+    await fetch(`${apiBase}/api/sessions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mode: "text" }),
+    }),
+    "start investigation session",
+  );
+  assert.equal(view.penaltyMinutes, 0, "a new session has no test penalty");
+
+  const order = (testId) =>
+    fetch(`${apiBase}/api/sessions/${view.id}/investigations`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ testId }),
+    });
+
+  await apiAsk(apiBase, view.id, "Hello, what brings you in today?");
+
+  const vitalsResponse = await order("vitals");
+  const vitals = await readJson(vitalsResponse, "order vital signs");
+  assert.equal(vitalsResponse.status, 201, "vital signs ordered");
+  assert.ok(vitals.result.length > 0, "vital signs have a result");
+
+  const repeat = await order("vitals");
+  assert.equal(repeat.status, 200, "a repeated order returns the first result");
+
+  const thyroid = await readJson(await order("thyroid"), "order thyroid function");
+  assert.ok(thyroid.result.length > 0, "thyroid function has a result");
+
+  assert.equal((await order("not-a-test")).status, 400, "unknown tests are rejected");
+
+  const detail = await readJson(await fetch(`${apiBase}/api/sessions/${view.id}`), "session detail");
+  assert.equal(detail.session.penaltyMinutes, 1 + 4, "test costs are added to the clock");
+  assert.deepEqual(
+    detail.investigations.map((entry) => entry.testId),
+    ["vitals", "thyroid"],
+    "ordered tests are listed in order",
+  );
+
+  const stored = db
+    .prepare("select investigations from records where id = (select record_id from sessions where id = ?)")
+    .get(view.id);
+  const serialized = JSON.stringify(detail);
+
+  for (const entry of JSON.parse(stored.investigations)) {
+    if (entry.testId !== "vitals" && entry.testId !== "thyroid") {
+      assert.ok(
+        !serialized.includes(entry.result),
+        `the session does not leak the unordered ${entry.testId} result`,
+      );
+    }
+  }
+
+  // Leave 3 minutes: an 8 minute CT no longer fits and is refused.
+  const writer = new DatabaseSync(databasePath, { timeout: 5000 });
+
+  try {
+    writer
+      .prepare("update sessions set started_at = ? where id = ?")
+      .run(Date.now() - (view.hardLimitMinutes - 5 - 3) * 60_000, view.id);
+  } finally {
+    writer.close();
+  }
+
+  const tooLong = await order("ct-head");
+  assert.equal(tooLong.status, 409, "a test that does not fit into the remaining time is refused");
+
+  await fetch(`${apiBase}/api/sessions/${view.id}/end`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      suspectedDiagnosis: "Acute exacerbation of COPD",
+      nextSteps: "Pulse oximetry, blood gas and chest X-ray",
+    }),
+  });
+
+  const feedback = await verifyFeedback(apiBase, view.id, { expectedEvaluator: "jev" });
+  assert.ok(feedback.investigations, "feedback lists investigations");
+  assert.equal(feedback.investigations.ordered.length, 2, "both ordered tests are judged");
+  assert.equal(feedback.investigations.penaltyMinutes, 5, "feedback reports the test time");
+  assert.ok(Array.isArray(feedback.investigations.missed), "feedback lists missed tests");
+  assert.ok(
+    feedback.durationMs >= 5 * 60_000,
+    "the scored duration includes the test time",
+  );
+
+  log(
+    `investigation flow verified: ${feedback.investigations.ordered.map((entry) => `${entry.testId}=${entry.verdict}`).join(", ")}, ${feedback.investigations.missed.length} missed`,
+  );
 }
 
 async function apiAsk(apiBase, sessionId, text) {  const response = await fetch(`${apiBase}/api/sessions/${sessionId}/messages`, {
@@ -1028,6 +1127,23 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
         await evaluate("document.querySelector('[data-testid=timer]').innerText"),
       );
       assert.notEqual(timerBefore, timerAfter, "the timer keeps running");
+
+      // "/test vital" opens the test overlay pre-filtered instead of messaging.
+      ab(["fill", "[data-testid=chat-input]", "/test vital"]);
+      ab(["press", "Enter"]);
+      await waitFor(exists("[data-testid=investigation-overlay]"), "the test overlay");
+      ab(["click", "[data-testid=investigation-option][data-investigation=vitals]"]);
+      await waitFor(exists("[data-testid=investigation-result]"), "the vital signs result");
+      shot("e2e-03a-test-overlay.png", { full: false });
+      ab(["press", "Escape"]);
+      await waitFor("!document.querySelector('[data-testid=investigation-overlay]')", "the overlay to close");
+      await waitFor(exists("[data-testid=investigation-entry]"), "the test in the conversation");
+      await waitFor(exists("[data-testid=timer-penalty]"), "the test time on the timer");
+      assert.equal(
+        Number(await countPatientMessages()),
+        0,
+        "a slash command does not message the patient",
+      );
     }
 
     const questions =
@@ -1080,6 +1196,15 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     ab(["fill", "[data-testid=next-steps]", "Pulse oximetry, blood gas and chest X-ray"]);
     ab(["click", "[data-testid=submit-end]"]);
     await waitFor(exists("[data-testid=feedback-page]"), "the feedback page");
+
+    if (round === 1) {
+      await waitFor(
+        exists("[data-testid=feedback-investigations] [data-testid=investigation-verdict]"),
+        "the judged test in the feedback",
+        30_000,
+      );
+      assert.ok(await present("[data-testid=missed-investigations]"), "missed tests are listed");
+    }
 
     await waitFor(
       "document.querySelectorAll('[data-testid=metric-score]').length >= 4",

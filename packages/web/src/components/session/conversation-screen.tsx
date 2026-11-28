@@ -1,6 +1,6 @@
-import type { SessionDevInfo, SessionView, Utterance } from "@app/shared";
+import type { OrderedInvestigation, SessionDevInfo, SessionView, Utterance } from "@app/shared";
 import { cn } from "cn";
-import { CircleAlertIcon, SendIcon, SquareIcon } from "lucide-react";
+import { CircleAlertIcon, FlaskConicalIcon, SendIcon, SquareIcon } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { DevPanel } from "./dev-panel";
+import { InvestigationOverlay } from "./investigation-overlay";
 import type { PendingStudentMessage } from "./use-session-chat";
 import { PatientAvatar } from "./patient-avatar";
 import { SessionTimer } from "./session-timer";
@@ -17,6 +18,10 @@ export interface ConversationScreenProps {
   session: SessionView;
   dev?: SessionDevInfo;
   utterances: Utterance[];
+  investigations: OrderedInvestigation[];
+  /** Virtual time added by ordered tests; already included in `elapsedMs`. */
+  penaltyMs: number;
+  onOrderInvestigation: (testId: string) => Promise<OrderedInvestigation>;
   pendingStudent: PendingStudentMessage | null;
   streamedReply: string | null;
   isStreaming: boolean;
@@ -32,6 +37,9 @@ export function ConversationScreen({
   session,
   dev,
   utterances,
+  investigations,
+  penaltyMs,
+  onOrderInvestigation,
   pendingStudent,
   streamedReply,
   isStreaming,
@@ -43,6 +51,22 @@ export function ConversationScreen({
   onDismissError,
 }: ConversationScreenProps) {
   const [draft, setDraft] = useState("");
+  const [testsOpen, setTestsOpen] = useState(false);
+  const [testQuery, setTestQuery] = useState("");
+  const hardLimitMs = session.hardLimitMinutes * 60_000;
+  const timeline = [
+    ...utterances.map((utterance) => ({ kind: "utterance" as const, atMs: utterance.startMs, utterance })),
+    ...investigations.map((investigation) => ({
+      kind: "investigation" as const,
+      atMs: investigation.orderedAtMs,
+      investigation,
+    })),
+  ].sort((a, b) => a.atMs - b.atMs);
+
+  function openTests(query = "") {
+    setTestQuery(query);
+    setTestsOpen(true);
+  }
   const endRef = useRef<HTMLDivElement>(null);
   const inputDisabled = isStreaming || ended;
   // The patient's mouth moves while the reply is streaming in.
@@ -53,7 +77,7 @@ export function ConversationScreen({
       behavior: isStreaming ? "auto" : "smooth",
       block: "end",
     });
-  }, [utterances.length, pendingStudent, streamedReply, isStreaming]);
+  }, [utterances.length, investigations.length, pendingStudent, streamedReply, isStreaming]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -64,6 +88,16 @@ export function ConversationScreen({
     }
 
     setDraft("");
+
+    // Slash commands open the test overlay instead of talking to the patient:
+    // "/test trop", "/exam abdomen" or just "/ecg".
+    const command = /^\/(?:(?:tests?|exam)(?:\s+|$))?(.*)$/i.exec(text);
+
+    if (command) {
+      openTests(command[1]?.trim() ?? "");
+      return;
+    }
+
     onSend(text);
   }
 
@@ -79,9 +113,20 @@ export function ConversationScreen({
         <div className="flex flex-wrap items-center gap-3">
           <SessionTimer
             elapsedMs={elapsedMs}
-            hardLimitMs={session.hardLimitMinutes * 60_000}
+            hardLimitMs={hardLimitMs}
+            penaltyMs={penaltyMs}
             ended={ended}
           />
+          <Button
+            data-testid="order-investigation"
+            variant="outline"
+            onClick={() => openTests()}
+            disabled={ended}
+            title="Order a test (or type / in the chat)"
+          >
+            <FlaskConicalIcon data-icon="inline-start" />
+            Tests
+          </Button>
           <Button
             data-testid="end-conversation"
             variant="outline"
@@ -133,24 +178,29 @@ export function ConversationScreen({
       ) : null}
 
       <div className="conversation-transcript min-h-0 flex-1 overflow-y-auto p-3" aria-live="polite">
-        {utterances.length === 0 && !pendingStudent && streamedReply === null ? (
+        {timeline.length === 0 && !pendingStudent && streamedReply === null ? (
           <div className="flex h-full items-center justify-center p-6 text-center">
             <p className="max-w-sm text-sm text-muted-foreground">
-              The patient is waiting. Start by asking about the reason for the visit.
+              The patient is waiting. Start by asking about the reason for the visit. Type / to
+              order a test.
             </p>
           </div>
         ) : null}
 
         <div className="flex flex-col gap-4">
-          {utterances.map((utterance) => (
-            <MessageBubble
-              key={utterance.id}
-              speaker={utterance.speaker}
-              text={utterance.text}
-              timeMs={utterance.startMs}
-              patientName={session.patientName}
-            />
-          ))}
+          {timeline.map((entry) =>
+            entry.kind === "utterance" ? (
+              <MessageBubble
+                key={entry.utterance.id}
+                speaker={entry.utterance.speaker}
+                text={entry.utterance.text}
+                timeMs={entry.utterance.startMs}
+                patientName={session.patientName}
+              />
+            ) : (
+              <InvestigationEntry key={entry.investigation.id} investigation={entry.investigation} />
+            ),
+          )}
 
           {pendingStudent ? (
             <MessageBubble
@@ -181,13 +231,24 @@ export function ConversationScreen({
           data-testid="chat-input"
           className="h-10"
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            const value = event.target.value;
+
+            // A lone "/" opens the test overlay right away.
+            if (value === "/") {
+              setDraft("");
+              openTests();
+              return;
+            }
+
+            setDraft(value);
+          }}
           placeholder={
             ended
               ? "The conversation has ended"
               : isStreaming
                 ? "Waiting for the patient..."
-                : "Ask the patient a question..."
+                : "Ask the patient a question, or type / to order a test..."
           }
           disabled={inputDisabled}
           autoComplete="off"
@@ -204,6 +265,29 @@ export function ConversationScreen({
           Send
         </Button>
       </form>
+
+      <InvestigationOverlay
+        open={testsOpen}
+        onOpenChange={setTestsOpen}
+        initialQuery={testQuery}
+        ordered={investigations}
+        remainingMs={hardLimitMs - elapsedMs}
+        onOrder={onOrderInvestigation}
+      />
+    </div>
+  );
+}
+
+function InvestigationEntry({ investigation }: { investigation: OrderedInvestigation }) {
+  return (
+    <div data-testid="investigation-entry" className="investigation-entry">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <FlaskConicalIcon className="size-3.5" aria-hidden />
+        <span className="font-medium">{investigation.name}</span>
+        <span className="font-mono tabular-nums">{formatClock(investigation.orderedAtMs)}</span>
+        <span>+{investigation.costMinutes} min</span>
+      </div>
+      <p className="text-sm leading-relaxed">{investigation.result}</p>
     </div>
   );
 }

@@ -1,11 +1,19 @@
 import type { SessionView } from "@app/shared";
-import { CircleAlertIcon, LoaderCircleIcon, MicIcon, MicOffIcon, SquareIcon } from "lucide-react";
+import {
+  CircleAlertIcon,
+  FlaskConicalIcon,
+  LoaderCircleIcon,
+  MicIcon,
+  MicOffIcon,
+  SquareIcon,
+} from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { EndSessionDialog } from "./end-session-dialog";
+import { InvestigationOverlay, InvestigationResults } from "./investigation-overlay";
 import { SessionTimer } from "./session-timer";
 import { sexLabel } from "./time";
 import { useElapsed } from "./use-elapsed";
@@ -23,9 +31,62 @@ export interface VoiceScreenProps {
 export function VoiceScreen({ session }: VoiceScreenProps) {
   const voice = useVoiceSession(session.id);
   const [endOpen, setEndOpen] = useState(false);
+  const [testsOpen, setTestsOpen] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
-  const elapsedMs = useElapsed(session.startedAt, null);
+  const investigations = voice.detail?.investigations ?? [];
+  const penaltyMs = (voice.detail?.session.penaltyMinutes ?? session.penaltyMinutes) * 60_000;
+  const hardLimitMs = session.hardLimitMinutes * 60_000;
+  // The session clock: real time plus the time ordered tests take.
+  const elapsedMs = useElapsed(session.startedAt, null) + penaltyMs;
   const live = voice.phase === "live";
+  const { setTalking } = voice;
+  const keysActive = live && !voice.isEnding && !endOpen && !testsOpen;
+
+  // Hold S to talk, T opens the test overlay. Keys are ignored while typing in
+  // a field or while a dialog is open.
+  useEffect(() => {
+    if (!keysActive) {
+      setTalking(false);
+      return;
+    }
+
+    const editable = (target: EventTarget | null) =>
+      target instanceof HTMLElement &&
+      (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || editable(event.target)) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+
+      if (key === "s") {
+        event.preventDefault();
+        setTalking(true);
+      } else if (key === "t") {
+        event.preventDefault();
+        setTalking(false);
+        setTestsOpen(true);
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() === "s") {
+        setTalking(false);
+      }
+    };
+    const onBlur = () => setTalking(false);
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [keysActive, setTalking]);
   const busy = voice.phase === "connecting" || voice.isEnding;
 
   useEffect(() => {
@@ -57,9 +118,21 @@ export function VoiceScreen({ session }: VoiceScreenProps) {
         <div className="flex flex-wrap items-center gap-3">
           <SessionTimer
             elapsedMs={elapsedMs}
-            hardLimitMs={session.hardLimitMinutes * 60_000}
+            hardLimitMs={hardLimitMs}
+            penaltyMs={penaltyMs}
             ended={voice.phase === "ended"}
           />
+          <Button
+            data-testid="order-investigation"
+            variant="outline"
+            onClick={() => setTestsOpen(true)}
+            disabled={!live || voice.isEnding}
+            title="Order a test (T)"
+          >
+            <FlaskConicalIcon data-icon="inline-start" />
+            Tests
+            <kbd className="ml-1 rounded border px-1 text-[10px] text-muted-foreground">T</kbd>
+          </Button>
           <Button
             data-testid="end-conversation"
             variant="outline"
@@ -118,7 +191,7 @@ export function VoiceScreen({ session }: VoiceScreenProps) {
               <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
                 {voice.phase === "ended"
                   ? "Your recording is being transcribed. The feedback page updates automatically."
-                  : "Speak naturally. The transcript of this call appears on the feedback page, not here."}
+                  : "Hold S (or the talk button) while you speak and release it to let the patient answer. Press T to order a test. The transcript appears on the feedback page."}
               </p>
             </div>
 
@@ -136,31 +209,49 @@ export function VoiceScreen({ session }: VoiceScreenProps) {
                 tone="patient"
               />
             </div>
+
+            <InvestigationResults investigations={investigations} className="w-full max-w-md" />
           </>
         )}
       </div>
 
       <div className="conversation-composer flex flex-wrap items-center justify-between gap-3">
         <Button
-          data-testid="voice-mute"
-          variant="outline"
-          aria-pressed={voice.muted}
-          onClick={voice.toggleMute}
+          data-testid="voice-talk"
+          variant={voice.talking ? "default" : "outline"}
+          aria-pressed={voice.talking}
           disabled={!live}
+          className="touch-none select-none"
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setTalking(true);
+          }}
+          onPointerUp={() => setTalking(false)}
+          onPointerCancel={() => setTalking(false)}
+          onContextMenu={(event) => event.preventDefault()}
         >
-          {voice.muted ? (
-            <MicOffIcon data-icon="inline-start" />
-          ) : (
+          {voice.talking ? (
             <MicIcon data-icon="inline-start" />
+          ) : (
+            <MicOffIcon data-icon="inline-start" />
           )}
-          {voice.muted ? "Microphone off" : "Microphone on"}
+          {voice.talking ? "Talking... release to send" : "Hold to talk"}
+          <kbd className="ml-1 rounded border px-1 text-[10px] opacity-70">S</kbd>
         </Button>
         <p className="text-xs text-muted-foreground">
           {live
-            ? "The timer and the backend enforce the hard limit."
+            ? "The timer and the backend enforce the hard limit, including test time."
             : "Microphone access is required for voice mode."}
         </p>
       </div>
+
+      <InvestigationOverlay
+        open={testsOpen}
+        onOpenChange={setTestsOpen}
+        ordered={investigations}
+        remainingMs={hardLimitMs - elapsedMs}
+        onOrder={voice.orderInvestigation}
+      />
 
       <EndSessionDialog
         open={endOpen}

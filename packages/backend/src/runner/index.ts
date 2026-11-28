@@ -1,4 +1,4 @@
-import type { MedicalRecord, Persona, Session, Utterance } from "@app/shared";
+import type { MedicalRecord, OrderedInvestigation, Persona, Session, Utterance } from "@app/shared";
 import { getLlm } from "../llm/index.js";
 import type { LlmMessage } from "../llm/client.js";
 import {
@@ -30,6 +30,26 @@ export interface PatientTurnInput {
   /** Prior turns, oldest first. Does not include `studentMessage`. */
   history: Utterance[];
   studentMessage: string;
+  /** Tests the student ordered so far, with their results. */
+  investigations?: OrderedInvestigation[];
+}
+
+/**
+ * Tells the patient which tests were done. The patient knows the results but
+ * only talks about one after the student has explained it, and never
+ * volunteers or interprets a result.
+ */
+export function investigationsSection(investigations: readonly OrderedInvestigation[]): string[] {
+  if (investigations.length === 0) {
+    return [];
+  }
+
+  return [
+    "",
+    "## Examinations and tests done so far",
+    ...investigations.map((entry) => `- ${entry.name}: ${entry.result}`),
+    "You went through these. You may mention that they were done (for example that blood was taken). Do not state, explain or interpret a result yourself; only discuss a result after the student has told you about it, in your own lay words. If asked for results, say the doctor would know better.",
+  ];
 }
 
 /**
@@ -41,6 +61,7 @@ export function buildRunnerPrompt(
   record: MedicalRecord,
   persona: Persona,
   session: Session,
+  investigations: readonly OrderedInvestigation[] = [],
 ): string {
   const context = buildPatientContext(record, persona, session);
   const ageDescription =
@@ -87,6 +108,7 @@ export function buildRunnerPrompt(
     "- Start your replies in different ways. Never open several replies with the same words.",
     "- When a worry comes up, show it through a short story (\"my neighbour had something like this...\"), a question to the student, or hesitation, not by repeating the same sentence.",
     ...(unrelated ? ["", UNRELATED_DETAILS_RULES] : []),
+    ...investigationsSection(investigations),
     "",
     FEW_SHOT_EXAMPLES,
     "",
@@ -105,6 +127,7 @@ export function buildVoiceInstructions(
   record: MedicalRecord,
   persona: Persona,
   session: Session,
+  investigations: readonly OrderedInvestigation[] = [],
 ): string {
   const context = buildPatientContext(record, persona, session);
   // The checklist is deliberately left out of voice instructions.
@@ -153,6 +176,7 @@ export function buildVoiceInstructions(
     "5. React to how the student treats you. When they name your feelings, show understanding, respect or support, or explore your concerns, calm down and open up. When they are cold, rushed or dismissive, become more guarded or upset.",
     `6. Your health literacy is ${persona.healthLiteracy}. If the student uses unexplained medical jargon that you would not understand, ask what the word means instead of answering as if you did.`,
     "7. Stay in character at all times.",
+    ...investigationsSection(investigations),
     "",
     "## Case data (structured reference; never read this block aloud)",
     `${PATIENT_CONTEXT_START}\n${JSON.stringify(spokenContext, null, 2)}\n${PATIENT_CONTEXT_END}`,
@@ -181,9 +205,10 @@ function toLlmMessages(
   session: Session,
   history: Utterance[],
   studentMessage: string,
+  investigations: readonly OrderedInvestigation[],
 ): LlmMessage[] {
   return [
-    { role: "system", content: buildRunnerPrompt(record, persona, session) },
+    { role: "system", content: buildRunnerPrompt(record, persona, session, investigations) },
     ...history.map(
       (utterance): LlmMessage => ({
         role: utterance.speaker === "student" ? "user" : "assistant",
@@ -208,6 +233,7 @@ export async function* runPatientTurn(input: PatientTurnInput): AsyncIterable<st
     input.session,
     input.history,
     input.studentMessage,
+    input.investigations ?? [],
   );
 
   yield* withSentenceSpacing(

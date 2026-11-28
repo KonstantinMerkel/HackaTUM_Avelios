@@ -11,6 +11,7 @@ import { SlideReveal } from "../slide-reveal";
 import { DiagnosisCard } from "./diagnosis-card";
 import { FeedbackSection } from "./feedback-section";
 import { FulfillmentChart } from "./fulfillment-chart";
+import { InvestigationsFeedbackView, investigationsMeta } from "./investigations-section";
 import { MetricScores } from "./metric-scores";
 import { PatientRevealCard, PatientRevealDetails } from "./patient-reveal";
 import { TranscriptView } from "./transcript-view";
@@ -23,7 +24,7 @@ export interface FeedbackViewProps {
   className?: string;
 }
 
-type SectionKey = "moments" | "checklist" | "transcript";
+type SectionKey = "moments" | "checklist" | "investigations" | "transcript";
 
 /**
  * The feedback page in two layers. The first screen answers "how did it go":
@@ -51,6 +52,7 @@ export function FeedbackView({
   const [open, setOpen] = useState<Record<SectionKey, boolean>>(() => ({
     moments: false,
     checklist: false,
+    investigations: false,
     transcript: Boolean(highlightUtteranceId),
   }));
   const [linkedUtterance, setLinkedUtterance] = useState(highlightUtteranceId);
@@ -81,7 +83,11 @@ export function FeedbackView({
           value={`${covered}/${feedback.checklist.length}`}
         />
         <SummaryStat
-          label="Duration spent in the conversation"
+          label={
+            feedback.investigations && feedback.investigations.penaltyMinutes > 0
+              ? `Duration, including ${feedback.investigations.penaltyMinutes} min for tests`
+              : "Duration spent in the conversation"
+          }
           value={formatClock(feedback.durationMs)}
         />
       </div>
@@ -149,6 +155,15 @@ export function FeedbackView({
           </div>
           <FulfillmentChart feedback={feedback} bare />
         </div>
+      </FeedbackSection>
+
+      <FeedbackSection
+        title="Tests"
+        meta={investigationsMeta(feedback.investigations)}
+        testId="feedback-investigations"
+        {...section("investigations")}
+      >
+        <InvestigationsFeedbackView value={feedback.investigations} />
       </FeedbackSection>
 
       <FeedbackSection

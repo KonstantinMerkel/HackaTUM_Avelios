@@ -8,7 +8,13 @@ import {
   type VoiceRecording,
 } from "@/lib/realtime";
 import { setVoiceUploadNotice } from "@/lib/voice-notice";
-import { endSession, fetchSessionDetail, type EndSessionInput } from "./queries";
+import type { OrderedInvestigation, SessionDetail } from "@app/shared";
+import {
+  endSession,
+  fetchSessionDetail,
+  orderInvestigation as postInvestigation,
+  type EndSessionInput,
+} from "./queries";
 
 export type VoicePhase = "connecting" | "live" | "ended" | "error";
 
@@ -17,14 +23,18 @@ export interface VoiceSessionController {
   error: string | null;
   studentSpeaking: boolean;
   patientSpeaking: boolean;
-  muted: boolean;
+  /** True while the push-to-talk key or button is held. */
+  talking: boolean;
+  /** Latest polled session detail: penalty minutes and ordered tests. */
+  detail: SessionDetail | undefined;
   remoteStream: MediaStream | null;
   isEnding: boolean;
   endError: Error | null;
   /** Non-blocking warning when the student transcript could not be saved. */
   uploadNotice: string | null;
   retry: () => void;
-  toggleMute: () => void;
+  setTalking: (talking: boolean) => void;
+  orderInvestigation: (testId: string) => Promise<OrderedInvestigation>;
   requestEnd: (input?: EndSessionInput) => Promise<void>;
   clearEndError: () => void;
 }
@@ -50,7 +60,7 @@ export function useVoiceSession(sessionId: string): VoiceSessionController {
   const [error, setError] = useState<string | null>(null);
   const [studentSpeaking, setStudentSpeaking] = useState(false);
   const [patientSpeaking, setPatientSpeaking] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [talking, setTalkingState] = useState(false);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const [isEnding, setIsEnding] = useState(false);
   const [endError, setEndError] = useState<Error | null>(null);
@@ -295,7 +305,7 @@ export function useVoiceSession(sessionId: string): VoiceSessionController {
 
     setRemoteStream(null);
     setError(null);
-    setMuted(false);
+    setTalkingState(false);
     setStudentSpeaking(false);
     setPatientSpeaking(false);
     setUploadNotice(null);
@@ -335,13 +345,25 @@ export function useVoiceSession(sessionId: string): VoiceSessionController {
     [goToFeedback, sessionId, stopRecording, uploadRecording],
   );
 
-  const toggleMute = useCallback(() => {
-    setMuted((current) => {
-      const next = !current;
-      callRef.current?.setMuted(next);
-      return next;
-    });
+  const setTalking = useCallback((next: boolean) => {
+    if (!callRef.current && next) {
+      return;
+    }
+
+    callRef.current?.setTalking(next);
+    setTalkingState(next);
   }, []);
+
+  const orderInvestigation = useCallback(
+    async (testId: string) => {
+      const result = await postInvestigation(sessionId, testId);
+      // Only the voice status query is refreshed: invalidating the route's
+      // session query could swap the voice screen out before the upload.
+      await queryClient.invalidateQueries({ queryKey: ["session-status", sessionId] });
+      return result;
+    },
+    [queryClient, sessionId],
+  );
 
   const clearEndError = useCallback(() => setEndError(null), []);
 
@@ -381,13 +403,15 @@ export function useVoiceSession(sessionId: string): VoiceSessionController {
     error,
     studentSpeaking,
     patientSpeaking,
-    muted,
+    talking,
+    detail: statusQuery.data,
     remoteStream,
     isEnding,
     endError,
     uploadNotice,
     retry,
-    toggleMute,
+    setTalking,
+    orderInvestigation,
     requestEnd,
     clearEndError,
   };

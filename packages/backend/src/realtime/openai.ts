@@ -30,6 +30,8 @@ export interface SidebandSocket {
   on(event: "message", listener: (data: unknown) => void): void;
   on(event: "error", listener: (error: unknown) => void): void;
   on(event: "close", listener: () => void): void;
+  /** Sends a client event; optional so read-only test doubles stay small. */
+  send?(data: string): void;
   close(): void;
 }
 
@@ -57,9 +59,10 @@ function defaultSocketFactory(
 /**
  * The session as POSTed to /v1/realtime/calls. Leave `max_output_tokens` at
  * its `inf` default: the text runner's maxTokens does not apply to voice.
- * `interrupt_response` stays on so genuine student barge-in works; `near_field`
- * noise reduction and low semantic-VAD eagerness reduce false interruptions
- * from speaker echo.
+ * Voice mode is push-to-talk, so server turn detection is off: the browser
+ * commits the input buffer and asks for a response when the talk key is
+ * released, and cancels a running response when it is pressed (barge-in).
+ * `near_field` noise reduction stays on.
  */
 export function buildSessionConfig(
   session: RealtimeSessionConfig,
@@ -72,12 +75,7 @@ export function buildSessionConfig(
     audio: {
       input: {
         noise_reduction: { type: "near_field" },
-        turn_detection: {
-          type: "semantic_vad",
-          eagerness: "low",
-          create_response: true,
-          interrupt_response: true,
-        },
+        turn_detection: null,
       },
       output: {
         voice: openAiVoiceFor(session.voice),
@@ -231,6 +229,21 @@ class OpenAiRealtimeClient implements RealtimeClient {
     } finally {
       this.closeSideband(callId);
     }
+  }
+
+  async updateInstructions(callId: string, instructions: string): Promise<void> {
+    const socket = this.sockets.get(callId);
+
+    if (!socket?.send) {
+      return;
+    }
+
+    socket.send(
+      JSON.stringify({
+        type: "session.update",
+        session: { type: "realtime", instructions },
+      }),
+    );
   }
 
   private sidebandUrl(callId: string): string {

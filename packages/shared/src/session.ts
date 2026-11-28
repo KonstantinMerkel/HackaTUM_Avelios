@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OrderedInvestigationSchema } from "./investigation.js";
 import { PersonaSchema } from "./persona.js";
 import { MedicalRecordSchema, SexSchema } from "./record.js";
 
@@ -69,6 +70,8 @@ export const SessionViewSchema = z.object({
   startedAt: z.number().int(),
   endedAt: z.number().int().nullable(),
   hardLimitMinutes: z.number().int().positive(),
+  /** Virtual minutes added by ordered investigations; they count toward the hard limit. */
+  penaltyMinutes: z.number().int().nonnegative(),
 });
 export type SessionView = z.infer<typeof SessionViewSchema>;
 
@@ -101,6 +104,8 @@ export type SessionReveal = z.infer<typeof SessionRevealSchema>;
 export const SessionDetailSchema = z.object({
   session: SessionViewSchema,
   utterances: z.array(UtteranceSchema),
+  /** Investigations the student ordered, with their results, in order. */
+  investigations: z.array(OrderedInvestigationSchema),
   /** Present only in dev mode (`DEV_MODE=1`). */
   dev: SessionDevInfoSchema.optional(),
 });

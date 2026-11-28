@@ -1,5 +1,6 @@
 import {
   EndSessionRequestSchema,
+  OrderInvestigationRequestSchema,
   SendMessageRequestSchema,
   StartSessionRequestSchema,
   VoiceAudioUploadQuerySchema,
@@ -14,6 +15,7 @@ import {
   getSession,
   getSessionDetail,
   getSessionReveal,
+  orderInvestigation,
   sendStudentMessage,
   startSession,
   startVoiceCall,
@@ -59,6 +61,17 @@ export const sessionRoutes = new Hono()
   .get("/:id/reveal", (c) => {
     try {
       return c.json(getSessionReveal(c.req.param("id")));
+    } catch (error) {
+      return respondWithSessionError(c, error);
+    }
+  })
+  .post("/:id/investigations", zValidator("json", OrderInvestigationRequestSchema), (c) => {
+    try {
+      const { investigation, created } = orderInvestigation(
+        c.req.param("id"),
+        c.req.valid("json").testId,
+      );
+      return c.json(investigation, created ? 201 : 200);
     } catch (error) {
       return respondWithSessionError(c, error);
     }

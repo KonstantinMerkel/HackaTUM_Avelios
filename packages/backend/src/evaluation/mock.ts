@@ -5,6 +5,7 @@ import {
   assessNextStepsText,
   compareDiagnosisText,
   countItemMatches,
+  investigationIndicationText,
   isEmotionalText,
   itemKeywords,
   looksLikeQuestion,
@@ -194,6 +195,27 @@ function compareDiagnosisMock(payload: JsonObject): unknown {
   return compareDiagnosisText(suspected, actual);
 }
 
+
+function investigationContextText(record: JsonObject): { test: { name: string; keywords: string[] }; text: string } {
+  const test = asObject(record.test) ?? {};
+  const caseInfo = asObject(record.case) ?? {};
+  const lines = Array.isArray(record.transcriptBefore) ? record.transcriptBefore : [];
+  const text = [
+    asString(caseInfo.chiefComplaint) ?? "",
+    asString(caseInfo.diagnosis) ?? "",
+    Array.isArray(caseInfo.topics) ? caseInfo.topics.join(" ") : "",
+    ...lines.map((line) => asString(asObject(line)?.text) ?? ""),
+  ].join(" ");
+
+  return {
+    test: {
+      name: asString(test.name) ?? "",
+      keywords: Array.isArray(test.keywords) ? test.keywords.filter((value): value is string => typeof value === "string") : [],
+    },
+    text,
+  };
+}
+
 function evaluatorMock(messages: LlmMessage[]): unknown {
   const payload = extractPayload(messages);
 
@@ -210,6 +232,17 @@ function evaluatorMock(messages: LlmMessage[]): unknown {
       return compareDiagnosisMock(payload);
     case "next-steps":
       return assessNextStepsText(typeof payload.steps === "string" ? payload.steps : "");
+    case "investigation-indication": {
+      const { test, text } = investigationContextText(payload);
+      const verdict = investigationIndicationText(test, text);
+      return {
+        verdict,
+        reason:
+          verdict === "unnecessary"
+            ? "Nothing in the history so far pointed to this test."
+            : "The history so far pointed towards this test.",
+      };
+    }
     default:
       return {};
   }

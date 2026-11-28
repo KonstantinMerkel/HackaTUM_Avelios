@@ -19,7 +19,11 @@ export interface StartVoiceCallOptions {
 
 export interface VoiceCall {
   readonly remoteStream: MediaStream;
-  setMuted(muted: boolean): void;
+  /**
+   * Push-to-talk. Pressing opens the microphone (and interrupts a patient who
+   * is speaking); releasing closes it, commits the turn and asks for a reply.
+   */
+  setTalking(talking: boolean): void;
   /** Stops the recorder and closes the peer connection and microphone. */
   stop(): Promise<VoiceRecording>;
 }
@@ -41,6 +45,10 @@ const EMPTY_RECORDING: VoiceRecording = {
 const VOICE_RMS_THRESHOLD = 0.015;
 /** How long the speaking indicator stays on after the last loud sample. */
 const VOICE_HANGOVER_MS = 300;
+/** Audio still in flight when the talk key is released; closing earlier clips the last word. */
+const RELEASE_TAIL_MS = 250;
+/** Presses shorter than this are treated as accidental and discarded. */
+const MIN_TURN_MS = 300;
 
 interface LevelMonitor {
   stop(): void;
@@ -172,6 +180,21 @@ export async function startVoiceCall(options: StartVoiceCallOptions): Promise<Vo
   let lastStudent = false;
   let lastPatient = false;
   let responseInProgress = false;
+  let channel: RTCDataChannel | null = null;
+  let talkingSince: number | null = null;
+  let releaseTimer: number | null = null;
+
+  const sendEvent = (event: Record<string, unknown>) => {
+    if (channel?.readyState === "open") {
+      channel.send(JSON.stringify(event));
+    }
+  };
+
+  const setMicEnabled = (enabled: boolean) => {
+    for (const track of micStream?.getAudioTracks() ?? []) {
+      track.enabled = enabled;
+    }
+  };
 
   /** Combines server VAD/playback events with the measured audio level. */
   const emitSpeaking = () => {
@@ -191,6 +214,12 @@ export async function startVoiceCall(options: StartVoiceCallOptions): Promise<Vo
 
   const close = () => {
     intentionalStop = true;
+
+    if (releaseTimer !== null) {
+      window.clearTimeout(releaseTimer);
+      releaseTimer = null;
+    }
+
     pc?.close();
     pc = null;
     studentLevel?.stop();
@@ -233,6 +262,8 @@ export async function startVoiceCall(options: StartVoiceCallOptions): Promise<Vo
     // Echo cancellation is a hint; record what the browser actually applied so
     // barge-in problems can be diagnosed from the console.
     console.info("[voice] microphone settings", micStream.getAudioTracks()[0]?.getSettings());
+    // Push-to-talk: the microphone stays closed until the talk key is held.
+    setMicEnabled(false);
 
     try {
       audioContext = new AudioContext();
@@ -280,7 +311,7 @@ export async function startVoiceCall(options: StartVoiceCallOptions): Promise<Vo
       pc.addTrack(micTrack, micStream);
     }
 
-    const channel = pc.createDataChannel("oai-events");
+    channel = pc.createDataChannel("oai-events");
     channel.addEventListener("message", (event) => {
       try {
         const data = JSON.parse(String(event.data)) as {
@@ -427,14 +458,57 @@ export async function startVoiceCall(options: StartVoiceCallOptions): Promise<Vo
 
     return {
       remoteStream,
-      setMuted(muted: boolean) {
+      setTalking(talking: boolean) {
         if (!micStream) {
           return;
         }
 
-        for (const track of micStream.getAudioTracks()) {
-          track.enabled = !muted;
+        if (talking) {
+          if (releaseTimer !== null) {
+            // Pressed again before the previous release was committed: keep
+            // it as one turn.
+            window.clearTimeout(releaseTimer);
+            releaseTimer = null;
+            return;
+          }
+
+          if (talkingSince !== null) {
+            return;
+          }
+
+          // Barge-in: the student takes the turn, so stop the patient.
+          if (responseInProgress) {
+            sendEvent({ type: "response.cancel" });
+          }
+
+          if (responseInProgress || patientEvent || patientLevelSpeaking) {
+            sendEvent({ type: "output_audio_buffer.clear" });
+          }
+
+          sendEvent({ type: "input_audio_buffer.clear" });
+          talkingSince = performance.now();
+          setMicEnabled(true);
+          return;
         }
+
+        if (talkingSince === null || releaseTimer !== null) {
+          return;
+        }
+
+        const heldMs = performance.now() - talkingSince;
+        releaseTimer = window.setTimeout(() => {
+          releaseTimer = null;
+          talkingSince = null;
+          setMicEnabled(false);
+
+          if (heldMs < MIN_TURN_MS) {
+            sendEvent({ type: "input_audio_buffer.clear" });
+            return;
+          }
+
+          sendEvent({ type: "input_audio_buffer.commit" });
+          sendEvent({ type: "response.create" });
+        }, RELEASE_TAIL_MS);
       },
       stop,
     };

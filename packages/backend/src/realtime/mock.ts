@@ -25,6 +25,7 @@ const MOCK_SDP_ANSWER =
 let sequence = 0;
 const activeCalls = new Map<string, ActiveMockCall>();
 const hangups: string[] = [];
+const instructionUpdates: Array<{ callId: string; instructions: string }> = [];
 
 function removeCall(callId: string): ActiveMockCall | undefined {
   const call = activeCalls.get(callId);
@@ -84,6 +85,17 @@ class MockRealtimeClient implements RealtimeClient {
     hangups.push(callId);
     call.onClosed?.();
   }
+
+  async updateInstructions(callId: string, instructions: string): Promise<void> {
+    const call = activeCalls.get(callId);
+
+    if (!call) {
+      return;
+    }
+
+    call.session = { ...call.session, instructions };
+    instructionUpdates.push({ callId, instructions });
+  }
 }
 
 export function createMockRealtimeClient(): RealtimeClient {
@@ -124,6 +136,11 @@ export function getMockHangups(): string[] {
   return [...hangups];
 }
 
+/** Instruction updates sent to active mock calls, oldest first. */
+export function getMockInstructionUpdates(): Array<{ callId: string; instructions: string }> {
+  return [...instructionUpdates];
+}
+
 /** Clears active calls, hangup records and the call counter. */
 export function resetRealtimeMock(): void {
   for (const call of activeCalls.values()) {
@@ -132,5 +149,6 @@ export function resetRealtimeMock(): void {
 
   activeCalls.clear();
   hangups.length = 0;
+  instructionUpdates.length = 0;
   sequence = 0;
 }

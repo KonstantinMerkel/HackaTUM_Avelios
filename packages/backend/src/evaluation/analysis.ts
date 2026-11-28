@@ -68,7 +68,7 @@ const DiagnosisResponseSchema = z.object({
  * Wraps instructions and a machine-readable payload. The payload block is what
  * the deterministic mock parses, so every evaluator prompt carries one.
  */
-function evaluatorMessages(
+export function evaluatorMessages(
   task: string,
   system: string,
   instructions: string,

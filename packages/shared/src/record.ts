@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RecordInvestigationSchema } from "./investigation.js";
 
 /**
  * Canonical history-taking categories. Case checklists and the standard
@@ -77,6 +78,8 @@ export const MedicalRecordSchema = z.object({
   hardLimitMinutes: z.number().int().positive(),
   briefing: z.string(),
   checklist: z.array(ChecklistItemSchema),
+  /** Significant and essential tests of this case; every other test returns a filler. */
+  investigations: z.array(RecordInvestigationSchema).default([]),
 });
 export type MedicalRecord = z.infer<typeof MedicalRecordSchema>;
 
