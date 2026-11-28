@@ -20,6 +20,7 @@ import {
   utterances,
 } from "../db/schema.js";
 import { SessionError } from "../session/errors.js";
+import { TEST_PERSONA_ID } from "../import/index.js";
 import {
   getSchedulerSummary,
   getStudentProfile,
@@ -399,6 +400,43 @@ describe("selectPair", () => {
     }
 
     expect(weakCount).toBeGreaterThan(strongCount);
+  });
+});
+
+describe("TEST persona mode", () => {
+  it("selects only the serene low-literacy test persona when TEST=1", () => {
+    const previous = process.env.TEST;
+    process.env.TEST = "1";
+
+    try {
+      for (let index = 0; index < 4; index += 1) {
+        seedRecord(`record-${index}`, { topics: ["cardiology"] });
+      }
+
+      seedPersona("persona-other");
+
+      const recordIds = new Set<string>();
+
+      for (let index = 0; index < 4; index += 1) {
+        const pair = selectPair(getStudentProfile(), seededRng(11 + index));
+
+        expect(pair.personaId).toBe(TEST_PERSONA_ID);
+        recordIds.add(pair.recordId);
+        addSession(`test-session-${index}`, pair.recordId, pair.personaId);
+      }
+
+      expect(recordIds.size).toBe(4);
+
+      const stored = db.select().from(personas).all().find((row) => row.id === TEST_PERSONA_ID);
+      expect(stored?.baselineEmotion).toBe("serene");
+      expect(stored?.healthLiteracy).toBe("low");
+    } finally {
+      if (previous === undefined) {
+        delete process.env.TEST;
+      } else {
+        process.env.TEST = previous;
+      }
+    }
   });
 });
 

@@ -3,6 +3,7 @@ import { desc } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { personas, records, sessions } from "../db/schema.js";
 import { loadVectors } from "../embedding/index.js";
+import { ensureTestPersona, isTestMode } from "../import/index.js";
 import { SessionError } from "../session/errors.js";
 import { FALLBACK_PATTERN_URGENCY, patternUrgency } from "./patterns.js";
 import {
@@ -212,6 +213,9 @@ export function selectPair(
   const recordRows = scoped
     ? allRecordRows.filter((record) => allowedRecordIds.has(record.id))
     : allRecordRows;
+  // TEST=1 offers exactly one persona, whatever else is in the library. Ensure
+  // it exists before reading, so the first draw sees it.
+  const testPersonaId = isTestMode() ? ensureTestPersona() : undefined;
   const personaRows = db
     .select({
       id: personas.id,
@@ -224,8 +228,12 @@ export function selectPair(
     })
     .from(personas)
     .all();
+  const candidatePersonas =
+    testPersonaId === undefined
+      ? personaRows
+      : personaRows.filter((persona) => persona.id === testPersonaId);
 
-  if (recordRows.length === 0 || personaRows.length === 0) {
+  if (recordRows.length === 0 || candidatePersonas.length === 0) {
     throw noPairError(scoped);
   }
 
@@ -233,7 +241,7 @@ export function selectPair(
   const groups: RecordGroup[] = [];
 
   for (const record of recordRows) {
-    const available = personaRows.filter(
+    const available = candidatePersonas.filter(
       (persona) => !used.has(pairKey(record.id, persona.id)),
     );
 

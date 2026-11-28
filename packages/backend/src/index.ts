@@ -1,11 +1,15 @@
 import { serve } from "@hono/node-server";
 import { app } from "./app.js";
 import { syncEmbeddings } from "./embedding/index.js";
-import { seedIfEmpty, syncSeedInvestigations } from "./import/index.js";
+import { ensureTestPersona, isTestMode, seedIfEmpty, syncSeedInvestigations } from "./import/index.js";
 
 const port = Number(process.env.PORT ?? 3000);
 
 await seedIfEmpty();
+
+if (isTestMode()) {
+  ensureTestPersona();
+}
 
 try {
   const updated = await syncSeedInvestigations();

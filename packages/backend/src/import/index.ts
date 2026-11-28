@@ -20,6 +20,12 @@ export { getImportStats, importPersona, importRecord } from "./store.js";
 export { seedAll, seedIfEmpty, syncSeedInvestigations } from "./seed.js";
 export type { SeedResult, SeedSummary } from "./seed.js";
 export {
+  ensureTestPersona,
+  isTestMode,
+  TEST_PERSONA,
+  TEST_PERSONA_ID,
+} from "./test-persona.js";
+export {
   JsonPersonaAdapter,
   JsonRecordAdapter,
   SEED_SOURCE,
