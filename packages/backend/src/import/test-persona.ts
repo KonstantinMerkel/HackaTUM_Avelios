@@ -16,7 +16,7 @@ export const TEST_PERSONA_ID = "test-persona";
 export const TEST_PERSONA: NewPersona = {
   personalityTraits: ["calm", "patient", "cooperative"],
   baselineEmotion: "serene",
-  talkativeness: "medium",
+  talkativeness: "low",
   healthLiteracy: "low",
   speechStyle: "Speaks calmly and in plain words, asks what medical terms mean",
   concerns: ["Worries about what the symptoms could mean", "Wants to understand the plan before agreeing"],
@@ -43,6 +43,21 @@ export function ensureTestPersona(): string {
 
   if (existing) {
     return existing.id;
+  }
+
+  // An older definition of the test persona keeps its id and is updated in place.
+  const stale = db
+    .select({ id: personas.id })
+    .from(personas)
+    .where(eq(personas.id, TEST_PERSONA_ID))
+    .get();
+
+  if (stale) {
+    db.update(personas)
+      .set({ contentHash, ...persona })
+      .where(eq(personas.id, TEST_PERSONA_ID))
+      .run();
+    return TEST_PERSONA_ID;
   }
 
   db.insert(personas)
