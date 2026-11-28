@@ -230,29 +230,3 @@ export function InvestigationOverlay({
     </Dialog>
   );
 }
-
-/** Compact list of ordered tests and their results. */
-export function InvestigationResults({
-  investigations,
-  className,
-}: {
-  investigations: OrderedInvestigation[];
-  className?: string;
-}) {
-  if (investigations.length === 0) {
-    return null;
-  }
-
-  return (
-    <div data-testid="investigation-results" className={cn("investigation-results", className)}>
-      <p className="mb-1 text-xs font-medium text-muted-foreground">Test results</p>
-      <ul className="flex flex-col gap-1.5">
-        {investigations.map((entry) => (
-          <li key={entry.id} className="text-sm leading-snug">
-            <span className="font-medium">{entry.name}:</span> {entry.result}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}

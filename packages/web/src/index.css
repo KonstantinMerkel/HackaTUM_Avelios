@@ -411,8 +411,7 @@ h1, h2, [data-slot="card-title"], [data-slot="dialog-title"] {
   overflow-wrap: anywhere;
 }
 
-.investigation-result,
-.investigation-results {
+.investigation-result {
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--border);
   border-left: 3px solid var(--primary);

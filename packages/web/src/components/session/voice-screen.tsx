@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { EndSessionDialog } from "./end-session-dialog";
-import { InvestigationOverlay, InvestigationResults } from "./investigation-overlay";
+import { InvestigationOverlay } from "./investigation-overlay";
 import { SessionTimer } from "./session-timer";
 import { StudentNotes } from "./student-notes";
 import { sexLabel } from "./time";
@@ -211,14 +211,12 @@ export function VoiceScreen({ session }: VoiceScreenProps) {
                   tone="patient"
                 />
               </div>
-
-              <InvestigationResults investigations={investigations} className="w-full max-w-md" />
             </>
           )}
         </div>
 
         <aside className="conversation-transcript flex shrink-0 flex-col border-t md:w-80 md:border-t-0 md:border-l">
-          <StudentNotes sessionId={session.id} className="flex-1" />
+          <StudentNotes sessionId={session.id} investigations={investigations} className="flex-1" />
         </aside>
       </div>
 
