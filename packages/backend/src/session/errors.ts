@@ -3,7 +3,12 @@ export type SessionErrorCode =
   | "ended"
   | "time_limit"
   | "no_pair"
-  | "unavailable";
+  | "unavailable"
+  | "wrong_mode"
+  | "call_active"
+  | "evaluated"
+  | "audio_received"
+  | "transcription_failed";
 
 /**
  * A session failure with an HTTP status attached, so routes can map it without
@@ -13,7 +18,7 @@ export class SessionError extends Error {
   constructor(
     message: string,
     readonly code: SessionErrorCode,
-    readonly status: 404 | 409 | 500 = 409,
+    readonly status: 404 | 409 | 500 | 502 = 409,
   ) {
     super(message);
     this.name = "SessionError";

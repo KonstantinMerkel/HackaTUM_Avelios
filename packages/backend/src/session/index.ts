@@ -4,9 +4,16 @@ import type {
   SessionDetail,
   SessionMode,
   SessionView,
+  Transcription,
   Utterance,
 } from "@app/shared";
-import { evaluateSession } from "../evaluation/index.js";
+import { evaluateSession, getFeedback } from "../evaluation/index.js";
+import { getLlm } from "../llm/index.js";
+import {
+  getRealtime,
+  openAiVoiceFor,
+  type PatientTranscriptEvent,
+} from "../realtime/index.js";
 import {
   selectNextPair,
   updateProfileAfterFeedback,
@@ -25,13 +32,89 @@ import {
   rowToSession,
   setSuspectedDiagnosis,
 } from "./repository.js";
-import { runPatientTurn } from "../runner/index.js";
+import { buildVoiceInstructions, runPatientTurn } from "../runner/index.js";
 
 export interface StartSessionInput {
   mode: SessionMode;
 }
 
 const MINUTE_MS = 60_000;
+const DEFAULT_VOICE_EVALUATION_TIMEOUT_MS = 60_000;
+
+export interface VoiceAudioInput {
+  audio: Uint8Array;
+  filename: string;
+  mimeType: string;
+  /** Browser-measured ms between the call start and the recording start. */
+  offsetMs: number;
+}
+
+interface VoiceCallState {
+  controller: AbortController;
+  /** Hard-limit timer; it outlives a call that closed remotely. */
+  timer: ReturnType<typeof setTimeout>;
+  /** Milliseconds between the session start and the call start. */
+  callStartedMs: number;
+  call: { callId: string } | undefined;
+}
+
+let voiceEvaluationTimeoutMs = DEFAULT_VOICE_EVALUATION_TIMEOUT_MS;
+
+/**
+ * In-memory voice state. Call ids, controllers, timers and the call-start
+ * offset are not persisted: after a restart there is no active call, and the
+ * fallback is to evaluate on the next feedback or session read.
+ */
+const voiceCalls = new Map<string, VoiceCallState>();
+const voicePendingEvaluation = new Map<string, ReturnType<typeof setTimeout>>();
+const voiceEvaluationRunning = new Set<string>();
+const pipelineStarted = new Set<string>();
+const voiceAudioUploads = new Set<string>();
+const voiceAudioComplete = new Set<string>();
+
+function unrefTimer(timer: ReturnType<typeof setTimeout>): void {
+  if (typeof timer === "object" && timer !== null && "unref" in timer) {
+    (timer as { unref(): void }).unref();
+  }
+}
+
+/**
+ * How long a voice session waits for the student's audio upload before it is
+ * evaluated with whatever transcript exists. Intended for tests; production
+ * uses the 60 s default.
+ */
+export function setVoiceEvaluationTimeoutMs(ms: number): void {
+  voiceEvaluationTimeoutMs = ms;
+}
+
+/**
+ * Clears in-memory voice state without touching the database: call timers and
+ * controllers, pending evaluations and the deduplication sets. Tests use it
+ * between cases; a server restart has the same effect.
+ */
+export function resetVoiceRuntime(): void {
+  const states = [...voiceCalls.values()];
+  voiceCalls.clear();
+
+  for (const state of states) {
+    clearTimeout(state.timer);
+
+    if (!state.controller.signal.aborted) {
+      state.controller.abort();
+    }
+  }
+
+  for (const timer of voicePendingEvaluation.values()) {
+    clearTimeout(timer);
+  }
+
+  voicePendingEvaluation.clear();
+  voiceEvaluationRunning.clear();
+  pipelineStarted.clear();
+  voiceAudioUploads.clear();
+  voiceAudioComplete.clear();
+}
+
 
 function getSession(sessionId: string): Session | undefined {
   const row = findSessionRow(sessionId);
@@ -120,7 +203,25 @@ export async function startSession(input: StartSessionInput = { mode: "text" }):
   return createSession(sessionId, retryPair, input.mode);
 }
 
-function runPostSessionPipeline(sessionId: string): void {
+/**
+ * True while a voice session's feedback is waiting for its audio upload or for
+ * a pipeline that already started. Text sessions are never pending.
+ */
+export function isVoiceEvaluationPending(sessionId: string): boolean {
+  return voicePendingEvaluation.has(sessionId) || voiceEvaluationRunning.has(sessionId);
+}
+
+function runPostSessionPipeline(sessionId: string, mode: SessionMode): void {
+  if (pipelineStarted.has(sessionId)) {
+    return;
+  }
+
+  pipelineStarted.add(sessionId);
+
+  if (mode === "voice") {
+    voiceEvaluationRunning.add(sessionId);
+  }
+
   void Promise.resolve()
     .then(() => evaluateSession(sessionId))
     .then((feedback) => {
@@ -132,8 +233,92 @@ function runPostSessionPipeline(sessionId: string): void {
     })
     .catch((error) => {
       console.error("[session] evaluation after session end failed", error);
+    })
+    .finally(() => {
+      voiceEvaluationRunning.delete(sessionId);
     });
 }
+
+/** Waits for the student audio upload, then evaluates with what exists. */
+function deferVoiceEvaluation(sessionId: string): void {
+  if (voicePendingEvaluation.has(sessionId) || pipelineStarted.has(sessionId)) {
+    return;
+  }
+
+  const timer = setTimeout(() => {
+    voicePendingEvaluation.delete(sessionId);
+    runPostSessionPipeline(sessionId, "voice");
+  }, voiceEvaluationTimeoutMs);
+
+  unrefTimer(timer);
+  voicePendingEvaluation.set(sessionId, timer);
+}
+
+/** Evaluation after the audio arrived (or the session was ended with it). */
+function triggerVoiceEvaluation(sessionId: string): void {
+  const timer = voicePendingEvaluation.get(sessionId);
+
+  if (timer !== undefined) {
+    clearTimeout(timer);
+    voicePendingEvaluation.delete(sessionId);
+  }
+
+  runPostSessionPipeline(sessionId, "voice");
+}
+
+function stopVoiceCall(sessionId: string): void {
+  const state = voiceCalls.get(sessionId);
+
+  if (!state) {
+    return;
+  }
+
+  voiceCalls.delete(sessionId);
+  clearTimeout(state.timer);
+
+  if (!state.controller.signal.aborted) {
+    state.controller.abort();
+  }
+}
+
+function armHardLimitTimer(sessionId: string, session: Session): ReturnType<typeof setTimeout> {
+  const remainingMs = Math.max(
+    0,
+    session.startedAt + session.hardLimitMinutes * MINUTE_MS - Date.now(),
+  );
+
+  const timer = setTimeout(() => {
+    try {
+      endSession(sessionId, "time_limit");
+    } catch (error) {
+      console.error("[session] time-limit end of a voice session failed", error);
+    }
+  }, remainingMs);
+
+  unrefTimer(timer);
+  return timer;
+}
+
+function persistPatientTranscript(session: Session, event: PatientTranscriptEvent): void {
+  const text = event.text.trim();
+
+  if (!text) {
+    return;
+  }
+
+  const startMs = Math.max(0, Math.round(event.startedAtMs - session.startedAt));
+  const endMs = Math.max(startMs, Math.round(event.endedAtMs - session.startedAt));
+
+  insertUtterance({
+    id: crypto.randomUUID(),
+    sessionId: session.id,
+    speaker: "patient",
+    text,
+    startMs,
+    endMs,
+  });
+}
+
 
 /**
  * Ends a session. A time-limit end is persisted with reason "time_limit";
@@ -173,7 +358,17 @@ export function endSession(
     throw new SessionError("Session not found", "not_found", 404);
   }
 
-  runPostSessionPipeline(sessionId);
+  stopVoiceCall(sessionId);
+
+  if (ended.mode === "voice") {
+    if (voiceAudioComplete.has(sessionId)) {
+      triggerVoiceEvaluation(sessionId);
+    } else {
+      deferVoiceEvaluation(sessionId);
+    }
+  } else {
+    runPostSessionPipeline(sessionId, "text");
+  }
 
   return ended;
 }
@@ -227,10 +422,29 @@ export function getSessionDetail(sessionId: string): SessionDetail | undefined {
 
   const session = autoEndExpired(found);
 
+  resumeVoiceEvaluation(session);
+
   return {
     session: toSessionView(session),
     utterances: listUtterances(sessionId),
   };
+}
+
+/**
+ * A voice session may have ended in a previous process, or its deferred
+ * evaluation may have been lost. Reading it starts the pipeline once when no
+ * feedback exists and no audio upload is still awaited.
+ */
+function resumeVoiceEvaluation(session: Session): void {
+  if (session.mode !== "voice" || session.status !== "ended") {
+    return;
+  }
+
+  if (getFeedback(session.id) || isVoiceEvaluationPending(session.id)) {
+    return;
+  }
+
+  runPostSessionPipeline(session.id, "voice");
 }
 
 /**
@@ -312,4 +526,255 @@ export async function* sendStudentMessage(
   };
 
   insertUtterance(patientUtterance);
+}
+
+/**
+ * Starts the speech-to-speech call for a voice session. The call inherits the
+ * session's hard limit through a timer, and patient transcripts arrive through
+ * the realtime sideband. Call state is in memory only.
+ */
+export async function startVoiceCall(
+  sessionId: string,
+  sdpOffer: string,
+): Promise<{ sdpAnswer: string }> {
+  const session = getSession(sessionId);
+
+  if (!session) {
+    throw new SessionError("Session not found", "not_found", 404);
+  }
+
+  if (session.mode !== "voice") {
+    throw new SessionError("Session is not a voice session", "wrong_mode", 409);
+  }
+
+  if (session.status === "ended") {
+    throw new SessionError("Session has ended", "ended", 409);
+  }
+
+  if (Date.now() - session.startedAt >= session.hardLimitMinutes * MINUTE_MS) {
+    endSession(sessionId, "time_limit");
+    throw new SessionError(
+      "The time limit has been reached, so the session has ended.",
+      "time_limit",
+      409,
+    );
+  }
+
+  const existing = voiceCalls.get(sessionId);
+
+  if (existing?.call) {
+    throw new SessionError(
+      "A voice call is already active for this session",
+      "call_active",
+      409,
+    );
+  }
+
+  const record = findRecord(session.recordId);
+  const persona = findPersona(session.personaId);
+
+  if (!record || !persona) {
+    throw new SessionError("The record or persona for this session is missing", "unavailable", 500);
+  }
+
+  const controller = existing?.controller ?? new AbortController();
+  const timer = existing?.timer ?? armHardLimitTimer(sessionId, session);
+  // Keep the offset only in memory; after a restart the student audio is
+  // placed with an offset of zero relative to the session start.
+  const state: VoiceCallState = {
+    controller,
+    timer,
+    callStartedMs: Math.max(0, Date.now() - session.startedAt),
+    call: undefined,
+  };
+  voiceCalls.set(sessionId, state);
+
+  let call;
+
+  try {
+    call = await getRealtime().createCall({
+      sdp: sdpOffer,
+      session: {
+        instructions: buildVoiceInstructions(record, persona, session),
+        voice: openAiVoiceFor(session.voice),
+      },
+      signal: controller.signal,
+      onPatientTranscript: (event) => persistPatientTranscript(session, event),
+      onClosed: () => {
+        const current = voiceCalls.get(sessionId);
+
+        if (current === state) {
+          current.call = undefined;
+        }
+      },
+    });
+  } catch (error) {
+    if (!existing) {
+      voiceCalls.delete(sessionId);
+      clearTimeout(timer);
+    }
+
+    console.error("[session] voice call creation failed", error);
+    throw new SessionError("The voice call could not be started", "unavailable", 500);
+  }
+
+  state.call = { callId: call.callId };
+
+  return { sdpAnswer: call.sdpAnswer };
+}
+
+/**
+ * Transcribes the whole-call student recording and merges its segments into
+ * the transcript. Consecutive segments with no patient turn between them form
+ * one student utterance. Audio is not stored after transcription.
+ */
+export async function submitVoiceAudio(
+  sessionId: string,
+  input: VoiceAudioInput,
+): Promise<{ utterances: number }> {
+  const session = getSession(sessionId);
+
+  if (!session) {
+    throw new SessionError("Session not found", "not_found", 404);
+  }
+
+  if (session.mode !== "voice") {
+    throw new SessionError("Session is not a voice session", "wrong_mode", 409);
+  }
+
+  if (
+    getFeedback(sessionId) ||
+    voiceEvaluationRunning.has(sessionId) ||
+    pipelineStarted.has(sessionId)
+  ) {
+    throw new SessionError("Session has already been evaluated", "evaluated", 409);
+  }
+
+  if (voiceAudioUploads.has(sessionId)) {
+    throw new SessionError("Voice audio was already submitted", "audio_received", 409);
+  }
+
+  voiceAudioUploads.add(sessionId);
+
+  const state = voiceCalls.get(sessionId);
+  const baseMs = Math.max(
+    0,
+    (state?.callStartedMs ?? 0) + Math.max(0, input.offsetMs),
+  );
+
+  let transcription: Transcription | undefined;
+  let transcriptionFailure: Error | undefined;
+
+  try {
+    transcription = await getLlm().transcribe({
+      audio: input.audio,
+      filename: input.filename,
+      mimeType: input.mimeType,
+    });
+  } catch (error) {
+    transcriptionFailure = error instanceof Error ? error : new Error(String(error));
+    // Never drop a student transcript silently: keep the full provider error
+    // in the server log and return an error after the pipeline is scheduled.
+    console.error(
+      `[session] voice transcription failed for session ${sessionId}; the session will be scored without student turns`,
+      error,
+    );
+  }
+
+  let utterances = 0;
+  let persistenceFailure: Error | undefined;
+
+  if (transcription) {
+    try {
+      utterances = persistStudentTranscript(session, baseMs, transcription);
+    } catch (error) {
+      persistenceFailure = error instanceof Error ? error : new Error(String(error));
+      console.error(
+        `[session] voice transcript persistence failed for session ${sessionId}`,
+        error,
+      );
+    }
+  }
+
+  voiceAudioComplete.add(sessionId);
+
+  if (getSession(sessionId)?.status === "ended") {
+    // Evaluate with whatever transcript exists, even when the upload failed.
+    triggerVoiceEvaluation(sessionId);
+  }
+
+  const failure = transcriptionFailure ?? persistenceFailure;
+
+  if (failure) {
+    throw new SessionError(
+      `The student recording could not be transcribed: ${failure.message}`,
+      "transcription_failed",
+      502,
+    );
+  }
+
+  return { utterances };
+}
+
+function persistStudentTranscript(
+  session: Session,
+  baseMs: number,
+  transcription: Transcription,
+): number {
+  const patientTurns = listUtterances(session.id).filter(
+    (utterance) => utterance.speaker === "patient",
+  );
+  const sourceSegments =
+    transcription.segments.length > 0
+      ? transcription.segments
+      : transcription.text.trim()
+        ? [{ start: 0, end: 0, text: transcription.text }]
+        : [];
+  const segments = sourceSegments
+    .map((segment) => {
+      const startMs = Math.max(0, Math.round(baseMs + segment.start * 1000));
+      const endMs = Math.max(startMs, Math.round(baseMs + segment.end * 1000));
+
+      return { text: segment.text.trim(), startMs, endMs };
+    })
+    .filter((segment) => segment.text.length > 0);
+
+  const groups: Array<{ startMs: number; endMs: number; parts: string[] }> = [];
+  let previousStartMs: number | undefined;
+
+  for (const segment of segments) {
+    const group = groups.at(-1);
+    const patientBetween =
+      previousStartMs !== undefined &&
+      patientTurns.some(
+        (utterance) =>
+          utterance.startMs > previousStartMs! && utterance.startMs <= segment.startMs,
+      );
+
+    if (!group || patientBetween) {
+      groups.push({
+        startMs: segment.startMs,
+        endMs: segment.endMs,
+        parts: [segment.text],
+      });
+    } else {
+      group.endMs = Math.max(group.endMs, segment.endMs);
+      group.parts.push(segment.text);
+    }
+
+    previousStartMs = segment.startMs;
+  }
+
+  for (const group of groups) {
+    insertUtterance({
+      id: crypto.randomUUID(),
+      sessionId: session.id,
+      speaker: "student",
+      text: group.parts.join(" "),
+      startMs: group.startMs,
+      endMs: group.endMs,
+    });
+  }
+
+  return groups.length;
 }
