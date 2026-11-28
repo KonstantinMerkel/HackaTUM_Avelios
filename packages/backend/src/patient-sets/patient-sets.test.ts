@@ -1,4 +1,14 @@
-import type { ChecklistItem, Complexity, NewMedicalRecord, PatientSetFilter } from "@app/shared";
+import {
+  ORGAN_SYSTEMS,
+  PatientSetFilterSchema,
+  isKnownTopic,
+  systemsForTopics,
+  type ChecklistItem,
+  type Complexity,
+  type NewMedicalRecord,
+  type PatientSetFilter,
+} from "@app/shared";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "../db/client.js";
 import { patientSets, records } from "../db/schema.js";
@@ -62,7 +72,7 @@ function seedRecord(
 }
 
 function filter(overrides: Partial<PatientSetFilter> = {}): PatientSetFilter {
-  return { topics: [], complexity: [], checklistCategories: [], ...overrides };
+  return { systems: [], topics: [], complexity: [], checklistCategories: [], ...overrides };
 }
 
 beforeEach(() => {
@@ -139,7 +149,7 @@ describe("previewPatientSet", () => {
     ]);
     // A sample must never leak the diagnosis or the checklist.
     for (const sample of preview.samples) {
-      expect(Object.keys(sample).sort()).toEqual(["chiefComplaint", "complexity", "topics"]);
+      expect(Object.keys(sample).sort()).toEqual(["chiefComplaint", "complexity", "systems"]);
     }
   });
 
@@ -152,6 +162,101 @@ describe("previewPatientSet", () => {
 
     expect(preview.matchCount).toBe(8);
     expect(preview.samples).toHaveLength(5);
+  });
+});
+
+describe("organ systems", () => {
+  it("matches by broad system without the detailed topic", () => {
+    seedRecord("mi", { topics: ["cardiology", "acute chest pain", "myocardial infarction"] });
+    seedRecord("valve", { topics: ["valvular heart disease"] });
+    seedRecord("asthma", { topics: ["pulmonology", "asthma"] });
+
+    expect(matchingRecordIds(filter({ systems: ["Cardiovascular"] })).sort()).toEqual([
+      "mi",
+      "valve",
+    ]);
+    expect(
+      matchingRecordIds(filter({ systems: ["Cardiovascular", "Respiratory"] })).sort(),
+    ).toEqual(["asthma", "mi", "valve"]);
+  });
+
+  it("gives a record every system its topics map to", () => {
+    expect(systemsForTopics(["neurology", "meningitis"])).toEqual([
+      "Neurological",
+      "Infectious disease",
+    ]);
+  });
+
+  it("uses the general system only when nothing specific maps", () => {
+    expect(systemsForTopics(["geriatrics", "falls", "polypharmacy"])).toEqual([
+      "General and multisystem",
+    ]);
+    expect(systemsForTopics(["endocrinology", "fatigue"])).toEqual(["Endocrine and metabolic"]);
+    expect(systemsForTopics(["something new"])).toEqual(["General and multisystem"]);
+  });
+
+  it("accepts a system name given directly as a topic", () => {
+    expect(systemsForTopics(["cardiovascular"])).toEqual(["Cardiovascular"]);
+  });
+
+  it("lists every system with counts, in fixed order", () => {
+    seedRecord("mi", { topics: ["cardiology"] });
+    seedRecord("tia", { topics: ["neurology", "stroke"] });
+
+    const facets = listFacets();
+
+    expect(facets.systems.map((entry) => entry.value)).toEqual([...ORGAN_SYSTEMS]);
+    expect(facets.systems).toContainEqual({ value: "Cardiovascular", count: 1 });
+    expect(facets.systems).toContainEqual({ value: "Neurological", count: 1 });
+    expect(facets.systems).toContainEqual({ value: "Respiratory", count: 0 });
+  });
+
+  it("shows systems, not detailed topics, in preview samples", () => {
+    seedRecord("mi", { topics: ["cardiology", "myocardial infarction"] });
+
+    const [sample] = previewPatientSet(filter({ systems: ["Cardiovascular"] })).samples;
+
+    expect(sample?.systems).toEqual(["Cardiovascular"]);
+    expect(JSON.stringify(sample)).not.toContain("myocardial");
+  });
+
+  it("reads filters saved before systems existed", () => {
+    const old = PatientSetFilterSchema.parse({
+      topics: ["cardiology"],
+      complexity: [],
+      checklistCategories: [],
+    });
+
+    expect(old.systems).toEqual([]);
+  });
+
+  it("lists and matches a set stored before the systems facet existed", () => {
+    seedRecord("cardio", { topics: ["cardiology"] });
+    db.insert(patientSets)
+      .values({
+        id: "legacy",
+        name: "Legacy",
+        description: null,
+        filter: { topics: ["cardiology"], complexity: [], checklistCategories: [] } as PatientSetFilter,
+      })
+      .run();
+
+    const legacy = getPatientSet("legacy");
+
+    expect(legacy?.filter.systems).toEqual([]);
+    expect(listPatientSets().find((set) => set.id === "legacy")?.matchCount).toBe(1);
+    expect(matchingRecordIds(legacy!.filter)).toEqual(["cardio"]);
+  });
+
+  it("knows every topic in the seed library", () => {
+    const seed = JSON.parse(
+      readFileSync(new URL("../../seed/records.json", import.meta.url), "utf8"),
+    ) as { topics: string[] }[];
+    const unknown = [
+      ...new Set(seed.flatMap((record) => record.topics).filter((topic) => !isKnownTopic(topic))),
+    ];
+
+    expect(unknown).toEqual([]);
   });
 });
 

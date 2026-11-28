@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OrganSystemSchema } from "./organ-system.js";
 import { ChecklistCategorySchema, ComplexitySchema } from "./record.js";
 
 /**
@@ -9,8 +10,14 @@ import { ChecklistCategorySchema, ComplexitySchema } from "./record.js";
  * The filter deliberately exposes only metadata a student may see before a
  * session. There is no diagnosis facet: picking cases by diagnosis would remove
  * the diagnostic work the training is about.
+ *
+ * `systems` (broad organ systems) is the default scope. `topics` are the
+ * record's detailed tags, offered as an advanced option because some of them
+ * come close to naming the diagnosis. Filters saved before systems existed
+ * simply have no systems facet.
  */
 export const PatientSetFilterSchema = z.object({
+  systems: z.array(OrganSystemSchema).default([]),
   topics: z.array(z.string().min(1)).default([]),
   complexity: z.array(ComplexitySchema).default([]),
   checklistCategories: z.array(ChecklistCategorySchema).default([]),
@@ -43,12 +50,13 @@ export const PatientSetWithCountSchema = PatientSetSchema.extend({
 export type PatientSetWithCount = z.infer<typeof PatientSetWithCountSchema>;
 
 /**
- * One matching case as shown while building a set. Carries no diagnosis and no
- * checklist, so previewing a set cannot spoil the cases it contains.
+ * One matching case as shown while building a set. Carries no diagnosis, no
+ * checklist and no detailed topics, so previewing a set cannot spoil the cases it contains.
  */
 export const PatientSetPreviewSampleSchema = z.object({
   chiefComplaint: z.string(),
-  topics: z.array(z.string()),
+  /** Broad systems only: detailed topics could name the diagnosis. */
+  systems: z.array(OrganSystemSchema),
   complexity: ComplexitySchema,
 });
 export type PatientSetPreviewSample = z.infer<typeof PatientSetPreviewSampleSchema>;
@@ -71,6 +79,7 @@ export type PatientSetFacetValue = z.infer<typeof PatientSetFacetValueSchema>;
 
 /** The values a filter can be built from, for the set editor. */
 export const PatientSetFacetsSchema = z.object({
+  systems: z.array(PatientSetFacetValueSchema),
   topics: z.array(PatientSetFacetValueSchema),
   complexity: z.array(PatientSetFacetValueSchema),
   checklistCategories: z.array(PatientSetFacetValueSchema),

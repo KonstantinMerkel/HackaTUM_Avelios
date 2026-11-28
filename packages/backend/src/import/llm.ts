@@ -1,4 +1,4 @@
-import { NewMedicalRecordSchema, type NewMedicalRecord } from "@app/shared";
+import { NewMedicalRecordSchema, ORGAN_SYSTEMS, type NewMedicalRecord } from "@app/shared";
 import { getLlm, type LlmMessage } from "../llm/index.js";
 import { CaseImportError } from "./errors.js";
 import { registerImportMockHandler } from "./mock.js";
@@ -13,6 +13,8 @@ export const EXTRACTOR_SYSTEM_PROMPT = [
   "Every checklist item has id, category and finding. Categories must be one of",
   "current complaint, pre-existing conditions, medication, allergies, family history,",
   "social history, gynecological/reproductive, review of systems.",
+  `Topics must include at least one organ system, written exactly as one of: ${ORGAN_SYSTEMS.join(", ")}.`,
+  "Further topics may name the specialty and the presenting symptom.",
   "Return JSON only.",
 ].join(" ");
 

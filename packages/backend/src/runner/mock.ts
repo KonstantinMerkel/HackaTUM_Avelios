@@ -6,6 +6,7 @@ import {
   parsePatientContext,
   type PatientContext,
 } from "./context.js";
+import { TURN_GUIDANCE_MARKER } from "./style.js";
 
 type Intent =
   | "greeting"
@@ -455,23 +456,46 @@ function shapeForTalkativeness(
     .trim();
 }
 
-function concernFor(context: PatientContext, message: string, turn: number): string | undefined {
+/** The per-turn guidance message the runner adds before the student's message. */
+function turnGuidance(messages: LlmMessage[]): string {
+  return (
+    messages.find((entry) => entry.role === "system" && entry.content.includes(TURN_GUIDANCE_MARKER))
+      ?.content ?? ""
+  );
+}
+
+/**
+ * Follows the turn guidance: a worry only shows when the guidance allows it,
+ * so the mock is no more repetitive than the real runner should be.
+ */
+function concernFor(
+  context: PatientContext,
+  message: string,
+  turn: number,
+  guidance: string,
+): string | undefined {
   const concerns = context.persona.concerns;
 
-  if (concerns.length === 0 || EMPATHY_PATTERN.test(message)) {
+  if (concerns.length === 0 || EMPATHY_PATTERN.test(message) || guidance.includes("Do not bring up your worries")) {
     return undefined;
   }
 
-  const seed = hashString(message) + turn;
-
-  if (seed % 3 !== 0) {
+  if (!guidance.includes("A worry may show") && !guidance.includes("asking about your worries")) {
     return undefined;
   }
 
-  const concern = concerns[seed % concerns.length];
+  const concern = concerns[(hashString(message) + turn) % concerns.length];
 
   return concern ? concern.trim() : undefined;
 }
+
+/** Varied ways to let a worry show, never as the opening words. */
+const CONCERN_TEMPLATES: ((concern: string) => string)[] = [
+  (concern) => `To be honest, ${concern}.`,
+  (concern) => `It's silly, but ${concern}.`,
+  (concern) => `Could it be something serious? ${capitalizeFirst(concern)}.`,
+  (concern) => `${capitalizeFirst(concern)}, if I'm honest.`,
+];
 
 const CONCERN_OPENERS: Array<{ pattern: RegExp; prefix: string }> = [
   { pattern: /^fears?\s+/i, prefix: "I fear " },
@@ -520,6 +544,14 @@ export function mockPatientReply(messages: LlmMessage[]): string {
     return `I am sorry, I do not understand "${jargon}". What does that mean?`;
   }
 
+  const guidance = turnGuidance(messages);
+  const firstConcern = context.persona.concerns[0];
+
+  // Asked about worries (ideas, concerns, expectations): answer with the concern.
+  if (guidance.includes("asking about your worries") && firstConcern) {
+    return `Well... ${firstPersonConcern(firstConcern)}.`;
+  }
+
   if (!intent) {
     return "I am not sure, doctor.";
   }
@@ -531,10 +563,11 @@ export function mockPatientReply(messages: LlmMessage[]): string {
     reply = "I am not sure, doctor.";
   }
 
-  const concern = concernFor(context, message, turn);
+  const concern = concernFor(context, message, turn, guidance);
 
   if (concern) {
-    reply = `${reply} To be honest, ${firstPersonConcern(concern)}.`;
+    const template = CONCERN_TEMPLATES[(hashString(concern) + turn) % CONCERN_TEMPLATES.length];
+    reply = `${reply} ${template ? template(firstPersonConcern(concern)) : ""}`.trim();
   }
 
   return reply;

@@ -1,8 +1,10 @@
 import type {
   DiagnosisMatch,
+  EvaluationTrace,
   HealthLiteracy,
   NextStepsCompleteness,
   NextStepsCorrectness,
+  RawDecisionAnswer,
 } from "@app/shared";
 import {
   choice,
@@ -86,6 +88,8 @@ export interface StudentTurnSignals {
     jargon: number;
     coverage: Record<string, number>;
   };
+  /** Raw decision answers before gating; decision path only. */
+  raw?: Record<string, RawDecisionAnswer>;
 }
 
 export interface PatientTurnSignals {
@@ -94,6 +98,8 @@ export interface PatientTurnSignals {
   confidence: number;
   /** The reply the evaluator attached to this emotion, when it named one. */
   replyUtteranceId?: string | null;
+  /** Raw decision answers before gating; decision path only. */
+  raw?: Record<string, RawDecisionAnswer>;
 }
 
 export type UncertainKind =
@@ -214,6 +220,44 @@ function readBoolean(probability: number | undefined): BooleanDecision {
 
 type Answers = Record<string, NoulAnswer | ChoiceAnswer<string> | ScoreAnswer>;
 
+/** Copies the answers into the stored trace shape, dropping score legends. */
+function rawAnswers(answers: Answers): Record<string, RawDecisionAnswer> {
+  const raw: Record<string, RawDecisionAnswer> = {};
+
+  for (const [id, answer] of Object.entries(answers)) {
+    if (answer.type === "noul") {
+      raw[id] = { type: "noul", noul: clamp01(answer.noul) };
+    } else if (answer.type === "choice") {
+      raw[id] = {
+        type: "choice",
+        choice: answer.choice,
+        probabilities: { ...answer.probabilities },
+        confidence: clamp01(answer.confidence),
+      };
+    } else {
+      raw[id] = {
+        type: "score",
+        score: answer.score,
+        probabilities: { ...answer.probabilities },
+        confidence: clamp01(answer.confidence),
+      };
+    }
+  }
+
+  return raw;
+}
+
+/** The stored per-turn trace of a session's signals. */
+export function traceFromSignals(signals: SessionSignals): EvaluationTrace {
+  return {
+    provider: signals.provider,
+    student: signals.student,
+    patient: signals.patient,
+    uncertain: signals.uncertain,
+    empathyFailed: signals.empathyFailed,
+  };
+}
+
 function readNoul(answers: Answers, id: string): number | undefined {
   const answer = answers[id];
   return answer?.type === "noul" ? clamp01(answer.noul) : undefined;
@@ -223,7 +267,7 @@ function readChoice<K extends string>(
   answers: Answers,
   id: string,
   options: readonly K[],
-): { value: K; confidence: number } | undefined {
+): { value: K; confidence: number; probabilities: Partial<Record<K, number>> } | undefined {
   const answer = answers[id];
 
   if (!answer || answer.type !== "choice") {
@@ -236,7 +280,60 @@ function readChoice<K extends string>(
     return undefined;
   }
 
-  return { value, confidence: clamp01(answer.confidence) };
+  const probabilities: Partial<Record<K, number>> = {};
+
+  for (const option of options) {
+    const probability = answer.probabilities[option];
+
+    if (typeof probability === "number") {
+      probabilities[option] = clamp01(probability);
+    }
+  }
+
+  return { value, confidence: clamp01(answer.confidence), probabilities };
+}
+
+/**
+ * Gates the NURSE choice. A reply that combines elements (an apology that
+ * also offers support) splits the probability between them, so no single
+ * element may reach the threshold although "responds to the emotion" clearly
+ * does. When the top element is unsure, the summed mass of all elements other
+ * than "none" decides, and the most likely element is kept as the label.
+ */
+export function gateNurse(
+  answer: { value: NurseElement; confidence: number; probabilities: Partial<Record<NurseElement, number>> } | undefined,
+): { nurse: NurseElement; certain: boolean; confidence: number } {
+  if (!answer) {
+    return { nurse: "none", certain: false, confidence: 0.5 };
+  }
+
+  if (answer.confidence >= CHOICE_CONFIDENCE_THRESHOLD) {
+    return { nurse: answer.value, certain: true, confidence: answer.confidence };
+  }
+
+  let responsiveMass = 0;
+  let best: { element: NurseElement; probability: number } | undefined;
+
+  for (const element of NURSE_ELEMENTS) {
+    if (element === "none") {
+      continue;
+    }
+
+    const probability = answer.probabilities[element] ?? 0;
+    responsiveMass += probability;
+
+    if (!best || probability > best.probability) {
+      best = { element, probability };
+    }
+  }
+
+  responsiveMass = clamp01(responsiveMass);
+
+  if (best && best.probability > 0 && responsiveMass >= CHOICE_CONFIDENCE_THRESHOLD) {
+    return { nurse: best.element, certain: true, confidence: responsiveMass };
+  }
+
+  return { nurse: "none", certain: false, confidence: answer.confidence };
 }
 
 function nearestLine(
@@ -495,11 +592,11 @@ async function decideStudentTurn(
     });
   }
 
-  const nurseAnswer = readChoice(answers, "nurse", NURSE_ELEMENTS);
-  const nurseCertain =
-    nurseAnswer !== undefined && nurseAnswer.confidence >= CHOICE_CONFIDENCE_THRESHOLD;
-  const nurse = nurseCertain && nurseAnswer ? nurseAnswer.value : "none";
-  const nurseConfidence = nurseAnswer?.confidence ?? 0.5;
+  const {
+    nurse,
+    certain: nurseCertain,
+    confidence: nurseConfidence,
+  } = gateNurse(readChoice(answers, "nurse", NURSE_ELEMENTS));
 
   if (!nurseCertain) {
     uncertain.push({
@@ -576,6 +673,7 @@ async function decideStudentTurn(
       jargon: jargonDecision.confidence,
       coverage: coverageConfidence,
     },
+    raw: rawAnswers(answers),
   };
 
   return { kind: "student", index, signals, uncertain, jargon };
@@ -626,7 +724,12 @@ async function decidePatientTurn(
   return {
     kind: "patient",
     index,
-    signals: { utteranceId: line.id, isEmotional: decision.value, confidence: decision.confidence },
+    signals: {
+      utteranceId: line.id,
+      isEmotional: decision.value,
+      confidence: decision.confidence,
+      raw: rawAnswers(answers),
+    },
     uncertain,
   };
 }
