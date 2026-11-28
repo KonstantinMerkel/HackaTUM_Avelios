@@ -13,6 +13,7 @@ import {
   endSession,
   getSession,
   getSessionDetail,
+  getSessionReveal,
   sendStudentMessage,
   startSession,
   startVoiceCall,
@@ -54,6 +55,13 @@ export const sessionRoutes = new Hono()
     }
 
     return c.json(detail);
+  })
+  .get("/:id/reveal", (c) => {
+    try {
+      return c.json(getSessionReveal(c.req.param("id")));
+    } catch (error) {
+      return respondWithSessionError(c, error);
+    }
   })
   .post("/:id/messages", zValidator("json", SendMessageRequestSchema), (c) => {
     const sessionId = c.req.param("id");

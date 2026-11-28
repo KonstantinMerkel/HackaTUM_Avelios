@@ -9,6 +9,8 @@ export interface PatientAvatarProps {
   mood?: Mood;
   /** True while the patient's reply is being streamed; the mouth moves then. */
   speaking: boolean;
+  /** Overrides the default size (h-44 w-[8.5rem]). */
+  className?: string;
 }
 
 interface MouthShape {
@@ -31,7 +33,13 @@ function applyMouth(root: HTMLElement, shape: MouthShape) {
  * closes; otherwise it rests in the shape of the current mood. The figure
  * blinks on its own.
  */
-export function PatientAvatar({ age, sex, mood = "neutral", speaking }: PatientAvatarProps) {
+export function PatientAvatar({
+  age,
+  sex,
+  mood = "neutral",
+  speaking,
+  className = "h-44 w-[8.5rem]",
+}: PatientAvatarProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svg = useMemo(
     () => buildPatientSvg(pickAppearance(age, sex), mood),
@@ -95,7 +103,7 @@ export function PatientAvatar({ age, sex, mood = "neutral", speaking }: PatientA
       ref={containerRef}
       role="img"
       aria-label={`Patient, ${age} years${speaking ? ", speaking" : ""}`}
-      className="patient-avatar h-44 w-[8.5rem] shrink-0 [&_svg]:block [&_svg]:h-full [&_svg]:w-full"
+      className={`patient-avatar ${className} shrink-0 [&_svg]:block [&_svg]:h-full [&_svg]:w-full`}
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );

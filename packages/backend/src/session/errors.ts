@@ -1,5 +1,6 @@
 export type SessionErrorCode =
   | "not_found"
+  | "active"
   | "ended"
   | "time_limit"
   | "no_pair"

@@ -416,6 +416,13 @@ h1, h2, [data-slot="card-title"], [data-slot="dialog-title"] {
   box-shadow: var(--shadow-panel);
 }
 
+/* Feedback page: expandable sections and the reveal card share the panel look. */
+.feedback-section,
+[data-testid="patient-reveal"] {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+}
+
 .summary-stat > :first-child {
   margin-bottom: 0.5rem;
   font-size: 0.6875rem;
@@ -426,11 +433,6 @@ h1, h2, [data-slot="card-title"], [data-slot="dialog-title"] {
 .summary-stat > :nth-child(2) {
   margin-bottom: 0.25rem;
   font-weight: 500;
-}
-
-[data-testid="metric-score"] {
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-panel);
 }
 
 [data-testid="trend-chart"] [role="group"] {

@@ -4,6 +4,7 @@ import type {
   Session,
   SessionDetail,
   SessionDevInfo,
+  SessionReveal,
   SessionMode,
   SessionView,
   Transcription,
@@ -643,6 +644,35 @@ export function getSessionDetail(sessionId: string): SessionDetail | undefined {
     utterances: listUtterances(sessionId),
     ...(dev ? { dev } : {}),
   };
+}
+
+/**
+ * The full case and persona behind an ended session, for the feedback reveal.
+ * An active session is a 409 so the reveal cannot be used to peek mid-case.
+ */
+export function getSessionReveal(sessionId: string): SessionReveal {
+  const found = getSession(sessionId);
+
+  if (!found) {
+    throw new SessionError("Session not found", "not_found", 404);
+  }
+
+  const session = autoEndExpired(found);
+
+  if (session.status !== "ended") {
+    throw new SessionError("The case is revealed once the session has ended.", "active", 409);
+  }
+
+  const record = findRecord(session.recordId);
+  const persona = findPersona(session.personaId);
+
+  if (!record || !persona) {
+    throw new SessionError("The case for this session is no longer available", "unavailable", 500);
+  }
+
+  const { checklist: _checklist, ...revealed } = record;
+
+  return { record: revealed, persona, concernsAttachment: session.concernsAttachment };
 }
 
 /** Dev mode exposes hidden persona and record data; read per call so tests can toggle it. */

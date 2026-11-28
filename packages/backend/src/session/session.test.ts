@@ -239,6 +239,40 @@ describe("getSessionDetail", () => {
   });
 });
 
+describe("GET /api/sessions/:id/reveal", () => {
+  it("is a 409 while the session is active and reveals case and persona after it ends", async () => {
+    seed();
+    const session = await startSession({ mode: "text" });
+
+    const early = await app.request(`/api/sessions/${session.id}/reveal`);
+    expect(early.status).toBe(409);
+    expect(JSON.stringify(await early.json())).not.toContain("diagnosis");
+
+    endSession(session.id, "student");
+
+    const response = await app.request(`/api/sessions/${session.id}/reveal`);
+    const body = (await response.json()) as {
+      record: Record<string, unknown>;
+      persona: { id: string };
+      concernsAttachment: string;
+    };
+    const stored = getSession(session.id);
+
+    expect(response.status).toBe(200);
+    expect(body.record.id).toBe(stored?.recordId);
+    expect(body.record.diagnosis).toBeTruthy();
+    expect(body.record).not.toHaveProperty("checklist");
+    expect(body.persona.id).toBe(stored?.personaId);
+    expect(body.concernsAttachment).toBe(stored?.concernsAttachment);
+    // The session detail itself stays free of the diagnosis.
+    expect(JSON.stringify(getSessionDetail(session.id))).not.toContain('"diagnosis"');
+  });
+
+  it("is a 404 for an unknown session", async () => {
+    expect((await app.request("/api/sessions/missing/reveal")).status).toBe(404);
+  });
+});
+
 describe("endSession", () => {
   it("stores the suspected diagnosis and is idempotent", async () => {
     seed();

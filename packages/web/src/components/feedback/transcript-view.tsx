@@ -11,6 +11,8 @@ export interface TranscriptViewProps {
   markers: TranscriptMarker[];
   patientName: string;
   highlightUtteranceId?: string;
+  /** Leaves out the heading, for use inside a titled section. */
+  bare?: boolean;
   className?: string;
 }
 
@@ -19,6 +21,7 @@ export function TranscriptView({
   markers,
   patientName,
   highlightUtteranceId,
+  bare = false,
   className,
 }: TranscriptViewProps) {
   const markersByUtterance = useMemo(() => {
@@ -59,7 +62,7 @@ export function TranscriptView({
       aria-labelledby="transcript-title"
       className={cn("flex flex-col gap-3", className)}
     >
-      <div>
+      <div className={bare ? "sr-only" : undefined}>
         <h2 id="transcript-title" className="font-heading text-lg font-medium">
           Transcript
         </h2>

@@ -84,6 +84,20 @@ export const SessionDevInfoSchema = z.object({
 });
 export type SessionDevInfo = z.infer<typeof SessionDevInfoSchema>;
 
+/**
+ * The case and the patient behind a finished session, for the reveal card on
+ * the feedback page. Only served once the session has ended, from its own
+ * endpoint, so SessionDetail never carries the diagnosis. The checklist is
+ * left out: feedback already shows it with what was covered.
+ */
+export const SessionRevealSchema = z.object({
+  record: MedicalRecordSchema.omit({ checklist: true }),
+  persona: PersonaSchema,
+  /** The worry the patient was given for this session. */
+  concernsAttachment: z.string(),
+});
+export type SessionReveal = z.infer<typeof SessionRevealSchema>;
+
 export const SessionDetailSchema = z.object({
   session: SessionViewSchema,
   utterances: z.array(UtteranceSchema),

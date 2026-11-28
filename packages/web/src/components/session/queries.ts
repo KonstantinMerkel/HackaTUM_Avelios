@@ -3,6 +3,7 @@ import {
   FeedbackPendingSchema,
   FeedbackSchema,
   SessionDetailSchema,
+  SessionRevealSchema,
   SessionViewSchema,
 } from "@app/shared";
 import type {
@@ -10,6 +11,7 @@ import type {
   Feedback,
   SessionDetail,
   SessionMode,
+  SessionReveal,
   SessionView,
 } from "@app/shared";
 import { queryOptions } from "@tanstack/react-query";
@@ -140,6 +142,25 @@ export async function fetchFeedback(sessionId: string): Promise<Feedback | null>
 
   return FeedbackSchema.parse(body);
 }
+
+/** The case and patient behind an ended session; the backend refuses it while active. */
+export async function fetchSessionReveal(sessionId: string): Promise<SessionReveal> {
+  const response = await api.api.sessions[":id"].reveal.$get({ param: { id: sessionId } });
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  return SessionRevealSchema.parse(await response.json());
+}
+
+export const sessionRevealQuery = (sessionId: string) =>
+  queryOptions({
+    queryKey: ["session-reveal", sessionId],
+    queryFn: () => fetchSessionReveal(sessionId),
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
 
 export const sessionDetailQuery = (sessionId: string) =>
   queryOptions({

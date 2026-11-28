@@ -37,10 +37,12 @@ function shortFinding(finding: string): string {
 
 export interface FulfillmentChartProps {
   feedback: Feedback;
+  /** Leaves out the heading, for use inside a titled section. */
+  bare?: boolean;
   className?: string;
 }
 
-export function FulfillmentChart({ feedback, className }: FulfillmentChartProps) {
+export function FulfillmentChart({ feedback, bare = false, className }: FulfillmentChartProps) {
   const { fulfillment, checklist, durationMs } = feedback;
 
   const data = useMemo<FulfillmentDatum[]>(() => {
@@ -84,7 +86,7 @@ export function FulfillmentChart({ feedback, className }: FulfillmentChartProps)
       aria-labelledby="fulfillment-title"
       className={cn("flex flex-col gap-3", className)}
     >
-      <div>
+      <div className={bare ? "sr-only" : undefined}>
         <h2 id="fulfillment-title" className="font-heading text-lg font-medium">
           Checklist fulfillment
         </h2>

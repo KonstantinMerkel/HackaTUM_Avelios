@@ -778,6 +778,11 @@ async function verifyLlmFallback({ env, dataDir }) {
 async function assertSessionViewIsHidden(apiBase, db, view) {
   const serialized = JSON.stringify(view);
 
+  if (view.status === "active") {
+    const reveal = await fetch(`${apiBase}/api/sessions/${view.id}/reveal`);
+    assert.equal(reveal.status, 409, "the patient reveal is refused while the session is active");
+  }
+
   assert.ok(!serialized.includes('"diagnosis"'), "SessionView has no diagnosis field");
   assert.ok(!serialized.includes('"checklist"'), "SessionView has no checklist field");
   assert.ok(
@@ -832,9 +837,23 @@ async function verifySessionViews({ apiBase, db }) {
 
     assert.ok(!serialized.includes('"diagnosis"'), "SessionView has no diagnosis");
     assert.ok(!serialized.includes('"checklist"'), "SessionView has no checklist");
+
+    if (detail.session.status === "ended") {
+      const reveal = await readJson(
+        await fetch(`${apiBase}/api/sessions/${row.id}/reveal`),
+        `reveal ${row.id}`,
+      );
+      const hidden = db
+        .prepare("select r.diagnosis as diagnosis from sessions s join records r on r.id = s.record_id where s.id = ?")
+        .get(row.id);
+
+      assert.equal(reveal.record.diagnosis, hidden.diagnosis, "the reveal shows the case diagnosis");
+      assert.ok(!("checklist" in reveal.record), "the reveal leaves the checklist to the feedback");
+      assert.ok(reveal.persona?.id, "the reveal includes the persona");
+    }
   }
 
-  log(`session view leak check covered ${rows.length} sessions`);
+  log(`session view leak check covered ${rows.length} sessions, reveal checked for ended ones`);
 }
 
 function agentBrowser(env, args, { allowFailure = false } = {}) {
@@ -1091,6 +1110,8 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     await waitFor(exists("[data-testid=forgotten-items]"), "forgotten items");
     await waitFor(exists("[data-testid=fulfillment-chart]"), "fulfillment chart");
     await waitFor(exists("[data-testid=diagnosis-comparison]"), "diagnosis comparison");
+    ab(["click", "[data-testid=patient-reveal-toggle]"]);
+    await waitFor(exists("[data-testid=patient-reveal-diagnosis]"), "the revealed patient case");
     if (round === 1) {
       if (await present("[data-testid=marker-uncertain]")) {
         log("uncertain transcript marker is visible");
@@ -1203,10 +1224,12 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     ab(["click", "[data-testid=session-list-item]"]);
     await waitFor(exists("[data-testid=feedback-page]"), "feedback for the moment link");
     await waitFor(
-      "!!document.querySelector(\"a[href*='u=']\")",
+      "!!document.querySelector(\"[data-testid=feedback-moments] a[href*='u=']\")",
       "a transcript moment link",
     );
-    ab(["click", "a[href*='u=']"]);
+    // Moments sit in a collapsed section; open it so the link can be clicked.
+    ab(["click", "[data-testid=feedback-moments] > summary"]);
+    ab(["click", "[data-testid=feedback-moments] a[href*='u=']"]);
   }
 
   await browser.waitForUrl("u=");
