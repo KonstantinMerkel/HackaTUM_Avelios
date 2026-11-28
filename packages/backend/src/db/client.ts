@@ -73,6 +73,31 @@ function applyMigrationStatements(sql: string): void {
   }
 }
 
+function ensureMigrationsTable(): void {
+  if (tableExists("__drizzle_migrations")) {
+    return;
+  }
+
+  sqlite.exec(
+    "create table __drizzle_migrations (id serial primary key, hash text not null, created_at numeric)",
+  );
+}
+
+/** Runs one journal entry outside Drizzle, for repairs of skipped migrations. */
+function applyMigrationEntry(entry: JournalEntry): void {
+  applyMigrationStatements(readMigration(entry).sql);
+  recordMigration(entry);
+}
+
+/** Marks an entry as applied without running it, when its effect is already present. */
+function recordMigration(entry: JournalEntry): void {
+  const migration = readMigration(entry);
+  ensureMigrationsTable();
+  sqlite
+    .prepare("insert into __drizzle_migrations (hash, created_at) values (?, ?)")
+    .run(migration.hash, entry.when);
+}
+
 /**
  * Databases created before the migration renumbering applied `hard_limit_minutes`
  * as migration 0001 (slow_barracuda). Its recorded timestamp is newer than the
@@ -101,18 +126,7 @@ function repairLegacyHardLimitMigration(): void {
   }
 
   if (!tableExists("embeddings")) {
-    const migration = readMigration(embeddingsEntry);
-    applyMigrationStatements(migration.sql);
-
-    if (!tableExists("__drizzle_migrations")) {
-      sqlite.exec(
-        "create table __drizzle_migrations (id serial primary key, hash text not null, created_at numeric)",
-      );
-    }
-
-    sqlite
-      .prepare("insert into __drizzle_migrations (hash, created_at) values (?, ?)")
-      .run(migration.hash, embeddingsEntry.when);
+    applyMigrationEntry(embeddingsEntry);
   }
 
   sqlite
@@ -121,15 +135,76 @@ function repairLegacyHardLimitMigration(): void {
     )
     .run();
 
-  const migration = readMigration(hardLimitEntry);
-  sqlite
-    .prepare("insert into __drizzle_migrations (hash, created_at) values (?, ?)")
-    .run(migration.hash, hardLimitEntry.when);
+  recordMigration(hardLimitEntry);
+}
+
+/**
+ * Databases on the drafts branch applied `0003_abandoned_sasquatch`, which
+ * created `session_drafts`. Its timestamp is newer than the upstream
+ * `0003_white_vampiro` (`sessions.next_steps`) and `0004_sparkling_outlaw_kid`
+ * (`patient_sets`), and the drafts table now lives after both as
+ * `0005_session_drafts`. Drizzle only reads the newest applied timestamp, so it
+ * would skip the two upstream migrations while the drafts migration would try
+ * to create an existing table. Bring such a database onto the merged chain:
+ * apply the upstream migrations that are structurally missing and record the
+ * drafts migration as applied, since its table already exists with the same
+ * shape. Draft rows are preserved. Fresh databases and databases on the merged
+ * chain are untouched.
+ */
+function repairDraftBranchMigration(): void {
+  if (!tableExists("session_drafts")) {
+    return;
+  }
+
+  const entries = readJournal();
+  const draftsEntry = entries.find((entry) =>
+    readMigration(entry).sql.includes("CREATE TABLE `session_drafts`"),
+  );
+  const latest = lastMigrationWhen();
+
+  if (!draftsEntry || latest === null || latest >= draftsEntry.when) {
+    return;
+  }
+
+  const nextStepsEntry = entries.find((entry) => entry.tag === "0003_white_vampiro");
+  const patientSetsEntry = entries.find((entry) => entry.tag === "0004_sparkling_outlaw_kid");
+
+  if (nextStepsEntry && !tableHasColumn("sessions", "next_steps")) {
+    applyMigrationEntry(nextStepsEntry);
+  }
+
+  if (patientSetsEntry && !tableExists("patient_sets")) {
+    applyMigrationEntry(patientSetsEntry);
+  }
+
+  const draftColumns = [
+    "id",
+    "record_id",
+    "persona_id",
+    "patient_name",
+    "voice",
+    "concerns_attachment",
+    "hard_limit_minutes",
+    "created_at",
+  ];
+  const missingColumns = draftColumns.filter(
+    (column) => !tableHasColumn("session_drafts", column),
+  );
+
+  if (missingColumns.length > 0) {
+    throw new Error(
+      `session_drafts is missing ${missingColumns.join(", ")}; ` +
+        "cannot place it on the merged migration chain",
+    );
+  }
+
+  recordMigration(draftsEntry);
 }
 
 /** Applied on import so the API and tests always start against a current schema. */
 export function runMigrations(): void {
   repairLegacyHardLimitMigration();
+  repairDraftBranchMigration();
   migrate(db, { migrationsFolder });
 }
 

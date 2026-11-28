@@ -40,9 +40,10 @@ function HomePage() {
         <CardContent className="flex flex-col gap-5">
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
             Every case pairs one medical record with one persona, so no conversation repeats. Read
-            the briefing, take the history in text mode, and review your feedback right after.
+            the briefing, take the history in text or voice, and review your feedback right after.
             Pick a patient set to narrow what you practise; the next case is still chosen for you.
           </p>
+
           <div className="flex flex-wrap items-center gap-3">
             <PatientSetPicker
               value={patientSetId}
@@ -99,7 +100,7 @@ function HomePage() {
         <StepCard
           icon={<MessageSquareIcon className="size-4" aria-hidden />}
           title="Conversation"
-          text="Ask your questions in text mode and keep an eye on the timer."
+          text="Ask your questions and keep an eye on the timer."
         />
         <StepCard
           icon={<ClipboardCheckIcon className="size-4" aria-hidden />}

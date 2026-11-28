@@ -92,10 +92,35 @@ export const SessionDetailSchema = z.object({
 });
 export type SessionDetail = z.infer<typeof SessionDetailSchema>;
 
+/**
+ * A case selected but not started yet. It exposes the same briefing surface as
+ * SessionView and never the diagnosis, checklist or expected duration. `dev`
+ * is only present when the backend runs with `DEV_MODE=1`.
+ */
+export const DraftViewSchema = z.object({
+  id: z.string(),
+  patientName: z.string(),
+  age: z.number().int().min(0).max(130),
+  sex: SexSchema,
+  briefing: z.string(),
+  hardLimitMinutes: z.number().int().positive(),
+  /** Hidden case data, only sent in dev mode (`DEV_MODE=1`). */
+  dev: SessionDevInfoSchema.optional(),
+});
+export type DraftView = z.infer<typeof DraftViewSchema>;
+
+export const CreateDraftRequestSchema = z.object({
+  /** Restricts the draw to the records matching this patient set. */
+  patientSetId: z.string().min(1).optional(),
+});
+export type CreateDraftRequest = z.infer<typeof CreateDraftRequestSchema>;
+
 export const StartSessionRequestSchema = z.object({
   mode: SessionModeSchema.default("text"),
   /** Restricts the draw to the records matching this patient set. */
   patientSetId: z.string().optional(),
+  /** Starts the case from a draft created by POST /api/drafts. */
+  draftId: z.string().min(1).optional(),
 });
 export type StartSessionRequest = z.infer<typeof StartSessionRequestSchema>;
 

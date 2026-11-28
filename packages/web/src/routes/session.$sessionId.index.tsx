@@ -14,10 +14,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BriefingScreen } from "@/components/session/briefing-screen";
 import { ConversationScreen } from "@/components/session/conversation-screen";
 import { EndSessionDialog } from "@/components/session/end-session-dialog";
-import { endSession, sessionDetailQuery, type EndSessionInput } from "@/components/session/queries";
+import { VoiceScreen } from "@/components/session/voice-screen";
+import {
+  endSession,
+  sessionDetailQuery,
+  type EndSessionInput,
+} from "@/components/session/queries";
 import { formatClock } from "@/components/session/time";
 import { useElapsed } from "@/components/session/use-elapsed";
 import { useSessionChat } from "@/components/session/use-session-chat";
@@ -62,7 +66,6 @@ interface ActiveSessionProps {
 function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [phase, setPhase] = useState<"briefing" | "conversation">("briefing");
   const [endOpen, setEndOpen] = useState(false);
   const { session } = detail;
   const chat = useSessionChat(sessionId);
@@ -84,7 +87,11 @@ function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
   const { mutate: endNow } = endMutation;
 
   useEffect(() => {
-    if (autoEndedRef.current || elapsedMs < hardLimitMs) {
+    if (
+      session.mode !== "text" ||
+      autoEndedRef.current ||
+      elapsedMs < hardLimitMs
+    ) {
       return;
     }
 
@@ -99,10 +106,12 @@ function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
         });
       },
     });
-  }, [elapsedMs, endNow, hardLimitMs, navigate, queryClient, sessionId]);
+  }, [elapsedMs, endNow, hardLimitMs, navigate, queryClient, session.mode, sessionId]);
 
-  if (phase === "briefing" && !chat.ended) {
-    return <BriefingScreen session={session} dev={detail.dev} onBegin={() => setPhase("conversation")} />;
+  if (session.mode === "voice") {
+    // Voice ends itself: it uploads the recording before opening feedback, so
+    // the routed end mutation only handles text sessions.
+    return <VoiceScreen session={session} />;
   }
 
   return (

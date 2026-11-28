@@ -1,5 +1,17 @@
-import { FeedbackSchema, SessionDetailSchema, SessionViewSchema } from "@app/shared";
-import type { Feedback, SessionDetail, SessionView } from "@app/shared";
+import {
+  DraftViewSchema,
+  FeedbackPendingSchema,
+  FeedbackSchema,
+  SessionDetailSchema,
+  SessionViewSchema,
+} from "@app/shared";
+import type {
+  DraftView,
+  Feedback,
+  SessionDetail,
+  SessionMode,
+  SessionView,
+} from "@app/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -26,16 +38,16 @@ async function readErrorMessage(response: ErrorResponse): Promise<string> {
   return `Request failed (${response.status})`;
 }
 
-export interface StartSessionOptions {
-  /** Scopes the draw to one patient set. Absent means the whole library. */
-  patientSetId?: string;
+export interface StartSessionInput {
+  mode?: SessionMode;
+  draftId?: string;
 }
 
-export async function startSession(options: StartSessionOptions = {}): Promise<SessionView> {
+export async function startSession(input: StartSessionInput = {}): Promise<SessionView> {
   const response = await api.api.sessions.$post({
     json: {
-      mode: "text",
-      ...(options.patientSetId ? { patientSetId: options.patientSetId } : {}),
+      mode: input.mode ?? "text",
+      ...(input.draftId ? { draftId: input.draftId } : {}),
     },
   });
 
@@ -46,12 +58,45 @@ export async function startSession(options: StartSessionOptions = {}): Promise<S
   return SessionViewSchema.parse(await response.json());
 }
 
+export interface StartCaseOptions {
+  /** Scopes the draw to one patient set. Absent means the whole library. */
+  patientSetId?: string;
+}
+
+/** Selects a case without starting it. */
+export async function createDraft(options: StartCaseOptions = {}): Promise<DraftView> {
+  const response = await api.api.drafts.$post({
+    json: {
+      ...(options.patientSetId ? { patientSetId: options.patientSetId } : {}),
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  return DraftViewSchema.parse(await response.json());
+}
+
+export async function fetchDraft(draftId: string): Promise<DraftView> {
+  const response = await api.api.drafts[":id"].$get({ param: { id: draftId } });
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  return DraftViewSchema.parse(await response.json());
+}
+
 export interface EndSessionInput {
   suspectedDiagnosis?: string;
   nextSteps?: string;
 }
 
-export async function endSession(sessionId: string, input: EndSessionInput = {}): Promise<SessionView> {
+export async function endSession(
+  sessionId: string,
+  input: EndSessionInput = {},
+): Promise<SessionView> {
   const diagnosis = input.suspectedDiagnosis?.trim();
   const nextSteps = input.nextSteps?.trim();
   const response = await api.api.sessions[":id"].end.$post({
@@ -79,14 +124,21 @@ export async function fetchSessionDetail(sessionId: string): Promise<SessionDeta
   return SessionDetailSchema.parse(await response.json());
 }
 
-export async function fetchFeedback(sessionId: string): Promise<Feedback> {
+export async function fetchFeedback(sessionId: string): Promise<Feedback | null> {
   const response = await api.api.sessions[":id"].feedback.$get({ param: { id: sessionId } });
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response));
   }
 
-  return FeedbackSchema.parse(await response.json());
+  const body: unknown = await response.json();
+
+  // 202 with { status: "pending" } while a voice transcript is assembled.
+  if (FeedbackPendingSchema.safeParse(body).success) {
+    return null;
+  }
+
+  return FeedbackSchema.parse(body);
 }
 
 export const sessionDetailQuery = (sessionId: string) =>
@@ -96,13 +148,26 @@ export const sessionDetailQuery = (sessionId: string) =>
     refetchOnWindowFocus: false,
   });
 
+export const draftQuery = (draftId: string) =>
+  queryOptions({
+    queryKey: ["draft", draftId],
+    queryFn: () => fetchDraft(draftId),
+    refetchOnWindowFocus: false,
+  });
+
 export const feedbackQuery = (sessionId: string) =>
   queryOptions({
     queryKey: ["feedback", sessionId],
     queryFn: () => fetchFeedback(sessionId),
     refetchOnWindowFocus: false,
-    // Evaluation runs on the first read and can take a moment. While the
-    // request is failing or still pending, keep polling until it is ready.
-    refetchInterval: (query) => (query.state.status === "error" ? 4000 : false),
+    // null means the voice transcript is still being prepared (HTTP 202), so
+    // poll until the feedback is ready. Errors retry more slowly.
+    refetchInterval: (query) => {
+      if (query.state.data === null) {
+        return 2000;
+      }
+
+      return query.state.status === "error" ? 4000 : false;
+    },
     retry: false,
   });
