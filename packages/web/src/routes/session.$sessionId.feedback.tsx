@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FeedbackView } from "@/components/feedback";
+import { ShareButton } from "@/components/feedback/share-button";
 import { feedbackQuery, sessionDetailQuery } from "@/components/session/queries";
 import { formatDateTime, sexLabel } from "@/components/session/time";
 import { useStartCase } from "@/components/session/use-start-case";
@@ -95,6 +96,7 @@ function FeedbackPage() {
             )}
             Next case
           </Button>
+          <ShareButton sessionId={sessionId} />
           <Button variant="outline" asChild>
             <Link to="/dashboard">Dashboard</Link>
           </Button>

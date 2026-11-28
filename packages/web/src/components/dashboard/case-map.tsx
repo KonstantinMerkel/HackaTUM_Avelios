@@ -5,6 +5,7 @@ import type {
   CaseMapPoint,
   DecisionLevel,
 } from "@app/shared";
+import { cn } from "cn";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis, usePlotArea } from "recharts";
@@ -255,12 +256,16 @@ function LegendMark({ kind, label }: { kind: MarkKind; label: string }) {
  * clinically similar. Played cases are highlighted and open their feedback;
  * dashed regions are the weak-pattern clusters the next case is drawn from.
  */
-export function CaseMapView() {
+export function CaseMapView({ fill = false }: { fill?: boolean } = {}) {
   const navigate = useNavigate();
   const query = useQuery({ queryKey: ["case-map"], queryFn: fetchCaseMap });
 
   if (query.isPending) {
-    return <Skeleton className="h-[340px] w-full rounded-xl sm:h-[460px]" />;
+    return (
+      <Skeleton
+        className={cn("h-[340px] w-full rounded-xl sm:h-[460px]", fill && "lg:h-full lg:min-h-0")}
+      />
+    );
   }
 
   if (query.isError) {
@@ -301,8 +306,18 @@ export function CaseMapView() {
   };
 
   return (
-    <div data-testid="case-map" className="space-y-3">
-      <ChartContainer config={config} className="aspect-auto h-[340px] w-full sm:h-[460px]">
+    <div
+      data-testid="case-map"
+      className={cn("space-y-3", fill && "lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:space-y-3")}
+    >
+      {/* With fill, the map takes the height its panel leaves on large screens. */}
+      <ChartContainer
+        config={config}
+        className={cn(
+          "aspect-auto h-[340px] w-full sm:h-[460px]",
+          fill && "lg:h-auto lg:min-h-[260px] lg:flex-1",
+        )}
+      >
         <ScatterChart margin={{ top: 16, right: 40, bottom: 16, left: 40 }}>
           <XAxis type="number" dataKey="x" domain={domainX} hide />
           <YAxis type="number" dataKey="y" domain={domainY} hide />

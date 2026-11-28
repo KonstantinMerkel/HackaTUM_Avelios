@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OrderedInvestigationSchema } from "./investigation.js";
 import { PersonaSchema } from "./persona.js";
 import { MedicalRecordSchema, SexSchema } from "./record.js";
 
@@ -89,6 +90,8 @@ export const SessionViewSchema = z.object({
   hardLimitMinutes: z.number().int().positive(),
   /** Facial state from the persona's baseline emotion; optional for old views. */
   demeanour: PatientDemeanourSchema.optional(),
+  /** Virtual minutes added by ordered investigations; they count toward the hard limit. */
+  penaltyMinutes: z.number().int().nonnegative(),
 });
 export type SessionView = z.infer<typeof SessionViewSchema>;
 
@@ -104,9 +107,25 @@ export const SessionDevInfoSchema = z.object({
 });
 export type SessionDevInfo = z.infer<typeof SessionDevInfoSchema>;
 
+/**
+ * The case and the patient behind a finished session, for the reveal card on
+ * the feedback page. Only served once the session has ended, from its own
+ * endpoint, so SessionDetail never carries the diagnosis. The checklist is
+ * left out: feedback already shows it with what was covered.
+ */
+export const SessionRevealSchema = z.object({
+  record: MedicalRecordSchema.omit({ checklist: true }),
+  persona: PersonaSchema,
+  /** The worry the patient was given for this session. */
+  concernsAttachment: z.string(),
+});
+export type SessionReveal = z.infer<typeof SessionRevealSchema>;
+
 export const SessionDetailSchema = z.object({
   session: SessionViewSchema,
   utterances: z.array(UtteranceSchema),
+  /** Investigations the student ordered, with their results, in order. */
+  investigations: z.array(OrderedInvestigationSchema),
   /** Present only in dev mode (`DEV_MODE=1`). */
   dev: SessionDevInfoSchema.optional(),
 });

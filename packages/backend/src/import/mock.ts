@@ -9,6 +9,7 @@ import {
 } from "@app/shared";
 import { getMockHandler, registerMockHandler, type MockHandler } from "../llm/index.js";
 import { normaliseText } from "./hash.js";
+import { INVESTIGATIONS_TASK_MARKER, mockInvestigations } from "./investigations-data.js";
 
 const SECTION_NAMES = [
   "CASE FILE",
@@ -147,10 +148,22 @@ export function mockExtractRecord(text: string, source = "unstructured-case-file
       normaliseText(section(text, ["Briefing"])) ||
       `A patient presents with: ${chiefComplaint.toLowerCase()}.`,
     checklist: looseChecklist(text, chiefComplaint),
+    investigations: [],
   };
 }
 
 const handler: MockHandler = (messages) => {
+  if (messages.some((message) => message.role === "system" && message.content.includes(INVESTIGATIONS_TASK_MARKER))) {
+    const user = messages.find((message) => message.role === "user")?.content ?? "";
+    const caseJson = /CASE:\n([\s\S]*?)\n\nCATALOGUE:/.exec(user)?.[1] ?? "{}";
+
+    try {
+      return { investigations: mockInvestigations(JSON.parse(caseJson) as Record<string, unknown>) };
+    } catch {
+      return { investigations: mockInvestigations({}) };
+    }
+  }
+
   const text = messages
     .filter((message) => message.role === "user")
     .map((message) => message.content)

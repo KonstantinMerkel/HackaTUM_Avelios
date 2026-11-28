@@ -10,6 +10,7 @@ import {
   assessNextStepsText,
   compareDiagnosisText,
   countItemMatches,
+  investigationIndicationText,
   isEmotionalText,
   itemKeywords,
   looksLikeQuestion,
@@ -241,6 +242,46 @@ function nextStepsAnswers(
   return answers;
 }
 
+
+function investigationContextText(record: JsonObject): { test: { name: string; keywords: string[] }; text: string } {
+  const test = asObject(record.test) ?? {};
+  const caseInfo = asObject(record.case) ?? {};
+  const lines = Array.isArray(record.transcriptBefore) ? record.transcriptBefore : [];
+  const text = [
+    asString(caseInfo.chiefComplaint) ?? "",
+    asString(caseInfo.diagnosis) ?? "",
+    Array.isArray(caseInfo.topics) ? caseInfo.topics.join(" ") : "",
+    ...lines.map((line) => asString(asObject(line)?.text) ?? ""),
+  ].join(" ");
+
+  return {
+    test: {
+      name: asString(test.name) ?? "",
+      keywords: Array.isArray(test.keywords) ? test.keywords.filter((value): value is string => typeof value === "string") : [],
+    },
+    text,
+  };
+}
+
+function investigationAnswers(
+  record: JsonObject,
+  questions: Record<string, DecisionQuestion>,
+): Record<string, DecisionMockAnswer> {
+  const { test, text } = investigationContextText(record);
+  const hint = investigationIndicationText(test, text);
+  const answers: Record<string, DecisionMockAnswer> = {};
+
+  if ("indication" in questions) {
+    answers.indication = choiceAnswer(
+      ["indicated", "defensible", "unnecessary"] as const,
+      hint,
+      hint === "defensible" ? 0.65 : 0.8,
+    );
+  }
+
+  return answers;
+}
+
 function evaluationDecisionMock(
   state: unknown,
   questions: Record<string, DecisionQuestion>,
@@ -257,6 +298,8 @@ function evaluationDecisionMock(
       return diagnosisAnswers(record ?? {}, questions);
     case "next-steps":
       return nextStepsAnswers(record ?? {}, questions);
+    case "investigation":
+      return investigationAnswers(record ?? {}, questions);
     default:
       return undefined;
   }

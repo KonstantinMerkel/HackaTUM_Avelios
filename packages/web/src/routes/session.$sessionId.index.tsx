@@ -19,6 +19,7 @@ import { EndSessionDialog } from "@/components/session/end-session-dialog";
 import { VoiceScreen } from "@/components/session/voice-screen";
 import {
   endSession,
+  orderInvestigation,
   sessionDetailQuery,
   type EndSessionInput,
 } from "@/components/session/queries";
@@ -69,7 +70,9 @@ function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
   const [endOpen, setEndOpen] = useState(false);
   const { session } = detail;
   const chat = useSessionChat(sessionId);
-  const elapsedMs = useElapsed(session.startedAt, session.endedAt);
+  const penaltyMs = session.penaltyMinutes * 60_000;
+  // The session clock: real time plus the time ordered tests take.
+  const elapsedMs = useElapsed(session.startedAt, session.endedAt) + penaltyMs;
   const hardLimitMs = session.hardLimitMinutes * 60_000;
   const autoEndedRef = useRef(false);
 
@@ -120,6 +123,13 @@ function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
         session={session}
         dev={detail.dev}
         utterances={detail.utterances}
+        investigations={detail.investigations}
+        penaltyMs={penaltyMs}
+        onOrderInvestigation={async (testId) => {
+          const result = await orderInvestigation(sessionId, testId);
+          await queryClient.invalidateQueries({ queryKey: ["session", sessionId] });
+          return result;
+        }}
         pendingStudent={chat.pendingStudent}
         streamedReply={chat.streamedReply}
         streamedReplyAt={chat.streamedReplyAt}

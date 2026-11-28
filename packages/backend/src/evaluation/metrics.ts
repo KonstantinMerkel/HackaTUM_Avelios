@@ -223,17 +223,22 @@ function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: Tran
   const enoughEvidence = studentTurns.length >= MIN_EVIDENCE_TURNS;
   const unrelatedFlags = conduct.filter((flag) => flag.kind !== "rude");
   const markers: TranscriptMarker[] = [];
-  let score: number;
+  let score: number | null;
   let summary: string;
 
   if (input.signals.empathyFailed) {
     score = 0;
     summary = "Empathy could not be evaluated reliably, so it is scored conservatively.";
+  } else if (opportunities.length === 0 && conduct.length === 0) {
+    // Like conversation balance in text mode: nothing to measure, so the
+    // metric is left out of the communication average instead of guessed.
+    score = null;
+    summary = "The patient showed no emotion, so empathy is not scored for this conversation.";
   } else if (opportunities.length === 0) {
-    score = enoughEvidence && rudeFlags.length === 0 ? 50 : 0;
-    summary = enoughEvidence
-      ? "No emotional moments were detected, so empathy could not be positively evidenced (neutral score)."
-      : "There were too few substantive student turns to evidence empathy.";
+    // No emotional moment, but rude, dismissive or unrelated turns are
+    // evidence against empathy: start neutral and apply the penalties below.
+    score = 50;
+    summary = "The patient showed no emotion.";
   } else if (!enoughEvidence) {
     score = (addressed / opportunities.length) * 100;
     summary = `You responded to ${addressed} of ${opportunities.length} emotional moment(s), but the conversation was too short to evidence empathy.`;
@@ -242,18 +247,20 @@ function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: Tran
     summary = `You responded to ${addressed} of ${opportunities.length} emotional moment(s).`;
   }
 
-  score = clampScore(score - rudeFlags.length * 20 - unrelatedFlags.length * 10);
+  if (score !== null) {
+    score = clampScore(score - rudeFlags.length * 20 - unrelatedFlags.length * 10);
 
-  if (rudeFlags.length > 0) {
-    score = Math.min(score, 60);
-    summary += ` ${rudeFlags.length} rude or dismissive turn(s) were penalised.`;
-  } else if (unrelatedFlags.length > 0) {
-    score = Math.min(score, 70);
-    summary += ` ${unrelatedFlags.length} unrelated or unintelligible turn(s) were penalised.`;
-  }
+    if (rudeFlags.length > 0) {
+      score = Math.min(score, 60);
+      summary += ` ${rudeFlags.length} rude or dismissive turn(s) were penalised.`;
+    } else if (unrelatedFlags.length > 0) {
+      score = Math.min(score, 70);
+      summary += ` ${unrelatedFlags.length} unrelated or unintelligible turn(s) were penalised.`;
+    }
 
-  if (!enoughEvidence && !input.signals.empathyFailed) {
-    score = Math.min(score, 30);
+    if (!enoughEvidence && !input.signals.empathyFailed) {
+      score = Math.min(score, 30);
+    }
   }
 
   for (const opportunity of opportunities) {

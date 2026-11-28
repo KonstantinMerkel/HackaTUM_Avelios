@@ -24,6 +24,8 @@ export interface PatientAvatarProps {
    * while speaking, which is what text mode uses.
    */
   getLevel?: () => number;
+  /** Overrides the default size (h-44 w-[8.5rem]). */
+  className?: string;
 }
 
 /** The one seed shape used by every caller: name, age and sex only. */
@@ -92,6 +94,7 @@ export function PatientAvatar({
   speaking,
   listening = false,
   getLevel,
+  className = "h-44 w-[8.5rem]",
 }: PatientAvatarProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -282,7 +285,7 @@ export function PatientAvatar({
       ref={containerRef}
       role="img"
       aria-label={`Patient, ${age} years${state ? `, ${state}` : ""}`}
-      className="patient-avatar h-44 w-[8.5rem] shrink-0"
+      className={`patient-avatar ${className} shrink-0`}
       data-speaking={speaking ? "true" : "false"}
     >
       <div

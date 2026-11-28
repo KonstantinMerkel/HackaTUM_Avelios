@@ -49,6 +49,9 @@ Any persona can be combined with any medical record. The patient runner is alway
   "briefing": "string",              // setting and reason for visit shown before the session
   "checklist": [
     { "id": "string", "category": "string", "finding": "string" }
+  ],
+  "investigations": [                // significant and essential tests of this case
+    { "testId": "string", "result": "string", "abnormal": true, "essential": true }
   ]
 }
 ```
@@ -121,9 +124,19 @@ At session start the backend builds the session patient:
 - A long-term dashboard with trends across all sessions, where any past session can be selected and opened.
 - Problem areas stand out: the weakest metric is highlighted and linked to the transcript moments that caused it.
 
+### 6. Investigations (tests and examinations)
+- During a session the student can order investigations from a fixed catalogue of 30 tests in five groups: vital signs, physical examination, bedside tests, laboratory and imaging. There is no free-text ordering, so the catalogue never hints at what a case contains.
+- Text mode: typing `/` in the chat input, or sending `/test <query>` (alias `/exam <query>`), opens the investigation overlay pre-filtered by the query. Voice mode: `T` opens the same overlay.
+- The overlay lists every test with its time cost. Ordering a test reveals its result in the overlay. Afterwards the result stays visible: as a marked entry in the conversation timeline in text mode, and in voice mode as a line added to the student's notes pad, which the student can edit like any other note. Ordering the same test again shows the first result and costs nothing.
+- **Time penalty**: every test has a fixed cost in virtual minutes (vital signs 1, physical examinations 1-2, bedside tests 1-3, laboratory 3-4, imaging 4-8). The cost is added to the session clock: the timer shows real time plus penalties, the hard limit is reached earlier, and the scored duration includes the penalties. A test whose cost exceeds the remaining time is greyed out and cannot be ordered at all; the backend refuses it too.
+- **Results**: a record stores the significant investigations of its case: each entry names a catalogue test, its result text, whether the result is abnormal, and whether the test is essential for the case. Every other test returns a filler. Laboratory fillers are "Normal", "Slightly elevated" or "Slightly low", picked deterministically per session and test (about 80% normal), so a slight deviation is no hint. Fillers for examinations, bedside tests and imaging are the test's normal finding (for example "Unremarkable").
+- The patient knows which tests were done and their results, but only talks about a result after the student has explained it and never volunteers or interprets one. In voice mode the realtime instructions are updated when a test is ordered.
+- Essential tests count toward the hidden expected duration (expected duration plus the cost of the record's essential tests), so ordering what the case needs does not lower time effectiveness; extra tests do. The hard limit does not grow.
+- **Push-to-talk**: voice mode is push-to-talk. The student holds `S` (or the on-screen talk button) to speak, and the patient answers on release. Pressing while the patient speaks interrupts it. `S` is ignored while the overlay or the end dialog is open.
+
 ## Session flow
 1. (optional) Briefing: a short scenario (setting, reason for visit). The checklist stays hidden.
-2. Conversation in voice or text mode, with a visible timer. Ended by the student or by the time limit.
+2. Conversation in voice or text mode, with a visible timer. The student may order investigations at a time cost (see Feature 6). Ended by the student or by the time limit.
 3. Optional: the student enters a suspected diagnosis or summary.
 4. Direct feedback on this session (see Feedback).
 5. Go to the long-term dashboard or start the next case.
@@ -136,6 +149,7 @@ At session start the backend builds the session patient:
 - **Forgotten questions**: every case-specific and standard checklist item that was not asked about (e.g. "allergies not asked", "contraceptive pill not asked").
 - **Diagnosis**: the student's suspected diagnosis compared with the record's diagnosis (only if one was entered).
 - **Fulfillment graph** for this session.
+- **Investigations**: every ordered test with its result, cost and time, judged as essential, abnormal finding, indicated, defensible or unnecessary, plus the **missed tests**: essential tests of the case that were not ordered, with the result they would have shown. A test is never unnecessary when it is essential or its stored result is abnormal. Every other ordered test is judged by the decision model (Jev) against the case and the transcript up to the moment it was ordered, with the text LLM as the fallback. Investigations do not change the session score formula; they act through the time penalty only.
 
 ### Per-session metrics
 
@@ -149,7 +163,7 @@ At session start the backend builds the session patient:
 | **Fulfillment** | When the student found what | Cumulative percentage of checklist items uncovered, plotted over session time (message timestamps in text mode) | Step-line chart (x: time, y: % of checklist), each step labelled with the finding; missed items listed below |
 
 ### Long-term dashboard
-- A radar chart of the skill scores (conversation balance, empathy, goal-directedness, lay comprehensibility, time effectiveness). Conversation balance only includes voice sessions.
+- A radar chart of the skill scores (conversation balance, empathy, goal-directedness, lay comprehensibility, time effectiveness). Conversation balance only includes voice sessions; empathy only includes sessions where the patient showed emotion or a turn was flagged as rude, dismissive or unrelated.
 - The radar uses recent-window averages for the conversation skills, while the time effectiveness axis covers all evaluated sessions. Its tooltip shows the average score, the share finished within the expected duration, and the counts per verdict.
 - A trend line per metric across sessions, including fulfillment.
 - A case map of every record, placed by embedding similarity, with played cases marked and the scheduler's focus areas outlined.

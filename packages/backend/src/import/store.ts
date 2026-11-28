@@ -10,6 +10,7 @@ import {
   type NewPersona,
 } from "@app/shared";
 import { count, eq } from "drizzle-orm";
+import { cleanInvestigations } from "./investigations-data.js";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/client.js";
 import { personas, records, sessions } from "../db/schema.js";
@@ -37,6 +38,7 @@ function cleanRecord(record: NewMedicalRecord): NewMedicalRecord {
       category: normaliseText(item.category),
       finding: normaliseText(item.finding),
     })),
+    investigations: cleanInvestigations(record.investigations ?? []),
   };
 }
 
@@ -50,16 +52,52 @@ function cleanPersona(persona: NewPersona): NewPersona {
   };
 }
 
+/** The cleaned, pseudonymised and age-shifted record exactly as it would be stored. */
+function prepareRecord(input: NewMedicalRecord): { record: NewMedicalRecord; contentHash: string } {
+  const pseudonymised = pseudonymiseRecord(cleanRecord(input));
+  const offset = ageOffsetFromHash(recordContentHash(pseudonymised));
+  const record = shiftRecordAge(pseudonymised, offset);
+
+  return { record, contentHash: recordContentHash(record) };
+}
+
+/**
+ * Copies investigations onto an already stored record that has none. The
+ * content hash ignores investigations, so a backfilled dataset record still
+ * finds its stored row. Returns true when a row was updated.
+ */
+export function fillStoredInvestigations(input: NewMedicalRecord): boolean {
+  const { record, contentHash } = prepareRecord(input);
+
+  if (record.investigations.length === 0) {
+    return false;
+  }
+
+  const existing = db
+    .select({ id: records.id, investigations: records.investigations })
+    .from(records)
+    .where(eq(records.contentHash, contentHash))
+    .get();
+
+  if (!existing || existing.investigations.length > 0) {
+    return false;
+  }
+
+  db.update(records)
+    .set({ investigations: record.investigations })
+    .where(eq(records.id, existing.id))
+    .run();
+
+  return true;
+}
+
 /**
  * Stores a record unless an equivalent one already exists. Returns the
  * existing id with status "duplicate" instead of inserting a second row.
  * Age is shifted by a deterministic -2..+2 offset derived from the content.
  */
 export async function importRecord(input: NewMedicalRecord): Promise<ImportRecordResult> {
-  const pseudonymised = pseudonymiseRecord(cleanRecord(input));
-  const offset = ageOffsetFromHash(recordContentHash(pseudonymised));
-  const record = shiftRecordAge(pseudonymised, offset);
-  const contentHash = recordContentHash(record);
+  const { record, contentHash } = prepareRecord(input);
 
   const existing = db
     .select({ id: records.id })

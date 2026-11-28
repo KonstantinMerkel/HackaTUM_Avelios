@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { InvestigationsFeedbackSchema } from "./investigation.js";
 import { SessionScoreSchema } from "./score.js";
 
 export const MetricKeySchema = z.enum([
@@ -258,6 +259,8 @@ const FeedbackObjectSchema = z.object({
   score: SessionScoreSchema.optional(),
   /** Per-turn evaluator decisions; absent on feedback stored before it existed. */
   trace: EvaluationTraceSchema.optional(),
+  /** Ordered and missed investigations; absent on feedback stored before they existed. */
+  investigations: InvestigationsFeedbackSchema.optional(),
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {

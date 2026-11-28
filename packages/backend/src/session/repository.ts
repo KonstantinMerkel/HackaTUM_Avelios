@@ -1,5 +1,6 @@
 import type {
   EndReason,
+  OrderedInvestigation,
   MedicalRecord,
   PatientDemeanour,
   Persona,
@@ -10,7 +11,15 @@ import type {
 } from "@app/shared";
 import { asc, eq, lt, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { personas, records, sessionDrafts, sessions, utterances } from "../db/schema.js";
+import { findInvestigation } from "@app/shared";
+import {
+  personas,
+  records,
+  sessionDrafts,
+  sessionInvestigations,
+  sessions,
+  utterances,
+} from "../db/schema.js";
 
 type SessionRow = typeof sessions.$inferSelect;
 type DraftRow = typeof sessionDrafts.$inferSelect;
@@ -156,6 +165,14 @@ export function setSessionMood(sessionId: string, mood: PatientDemeanour): void 
     .run();
 }
 
+export function findSessionRowByShareToken(token: string): SessionRow | undefined {
+  return db.select().from(sessions).where(eq(sessions.shareToken, token)).get();
+}
+
+export function setShareToken(sessionId: string, shareToken: string): void {
+  db.update(sessions).set({ shareToken }).where(eq(sessions.id, sessionId)).run();
+}
+
 export function findDraftRow(draftId: string): DraftRow | undefined {
   return db.select().from(sessionDrafts).where(eq(sessionDrafts.id, draftId)).get();
 }
@@ -181,4 +198,53 @@ export function deleteDraft(draftId: string): void {
 
 export function deleteDraftsOlderThan(cutoffMs: number): void {
   db.delete(sessionDrafts).where(lt(sessionDrafts.createdAt, cutoffMs)).run();
+}
+
+type InvestigationRow = typeof sessionInvestigations.$inferSelect;
+
+function rowToOrderedInvestigation(row: InvestigationRow): OrderedInvestigation {
+  const test = findInvestigation(row.testId);
+
+  return {
+    id: row.id,
+    testId: row.testId,
+    name: test?.name ?? row.testId,
+    group: test?.group ?? "lab",
+    result: row.result,
+    costMinutes: row.costMinutes,
+    orderedAtMs: row.orderedAtMs,
+  };
+}
+
+/** Ordered investigations of a session, oldest first. */
+export function listSessionInvestigations(sessionId: string): OrderedInvestigation[] {
+  return db
+    .select()
+    .from(sessionInvestigations)
+    .where(eq(sessionInvestigations.sessionId, sessionId))
+    .orderBy(asc(sessionInvestigations.orderedAtMs), sql`rowid`)
+    .all()
+    .map(rowToOrderedInvestigation);
+}
+
+export function insertSessionInvestigation(input: {
+  id: string;
+  sessionId: string;
+  testId: string;
+  result: string;
+  costMinutes: number;
+  orderedAtMs: number;
+}): void {
+  db.insert(sessionInvestigations).values(input).run();
+}
+
+/** Virtual minutes the ordered investigations add to the session clock. */
+export function sessionPenaltyMinutes(sessionId: string): number {
+  const row = db
+    .select({ total: sql<number>`coalesce(sum(${sessionInvestigations.costMinutes}), 0)` })
+    .from(sessionInvestigations)
+    .where(eq(sessionInvestigations.sessionId, sessionId))
+    .get();
+
+  return Number(row?.total ?? 0);
 }

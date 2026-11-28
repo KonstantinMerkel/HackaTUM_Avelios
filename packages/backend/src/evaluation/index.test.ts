@@ -737,20 +737,42 @@ describe("evidence-based scoring", () => {
       utterances: exchange(["hi"], "Hello."),
     });
 
-    expectBelow(value, "empathy", 30);
+    // No emotion and no conduct flags: empathy is not scored at all.
+    expect(metric(value, "empathy")?.score).toBeNull();
     expectBelow(value, "goalDirectedness", 40);
     expectBelow(value, "layComprehensibility", 40);
   });
 
-  it("gives empathy a neutral score, never 100, when the patient shows no emotion", async () => {
+  it("leaves empathy unscored, and out of the average, when the patient shows no emotion", async () => {
     const value = await scoreScenario({
       id: "session-no-emotion",
       concerns: [],
       utterances: exchange(NO_EMOTION_MESSAGES),
     });
+    const scored = value.metrics.flatMap((entry) => (entry.score === null ? [] : [entry.score]));
 
-    expectBelow(value, "empathy", 50);
-    expect(metric(value, "empathy")?.score).not.toBe(100);
+    expect(metric(value, "empathy")?.score).toBeNull();
+    expect(value.score?.skills).toBeCloseTo(
+      scored.reduce((sum, entry) => sum + entry, 0) / scored.length,
+      1,
+    );
+  });
+
+  it("does not read an invitation to speak as rushing", async () => {
+    const value = await scoreScenario({
+      id: "session-invitation",
+      concerns: [],
+      utterances: exchange([
+        "What brings you here today?",
+        "If anything worries you, just tell me so I can help you best.",
+        "Do you have any pain in your ear?",
+      ]),
+    });
+
+    expect(
+      value.markers.some((marker) => marker.metric === "empathy" && marker.kind === "negative"),
+    ).toBe(false);
+    expect(metric(value, "empathy")?.score).toBeNull();
   });
 
   it("keeps a structured and empathic control conversation high", async () => {
@@ -910,21 +932,20 @@ describe("decision-model evaluation", () => {
     });
 
     for (const value of values) {
-      expectBelow(value, "empathy", 30);
+      expect(metric(value, "empathy")?.score).toBeNull();
       expectBelow(value, "goalDirectedness", 40);
       expectBelow(value, "layComprehensibility", 40);
       }
   });
 
-  it("keeps empathy neutral without emotion on both paths", async () => {
+  it("leaves empathy unscored without emotion on both paths", async () => {
     const values = await both("no-emotion-both", {
       concerns: [],
       utterances: exchange(NO_EMOTION_MESSAGES),
     });
 
     for (const value of values) {
-      expectBelow(value, "empathy", 50);
-      expect(metric(value, "empathy")?.score).not.toBe(100);
+      expect(metric(value, "empathy")?.score).toBeNull();
     }
   });
 

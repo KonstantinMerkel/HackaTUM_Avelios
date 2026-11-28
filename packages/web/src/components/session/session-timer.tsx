@@ -6,6 +6,8 @@ export interface SessionTimerProps {
   elapsedMs: number;
   hardLimitMs: number;
   ended?: boolean;
+  /** Part of `elapsedMs` that comes from ordered tests. */
+  penaltyMs?: number;
   className?: string;
 }
 
@@ -27,6 +29,7 @@ export function SessionTimer({
   elapsedMs,
   hardLimitMs,
   ended = false,
+  penaltyMs = 0,
   className,
 }: SessionTimerProps) {
   const remainingMs = Math.max(0, hardLimitMs - elapsedMs);
@@ -35,7 +38,7 @@ export function SessionTimer({
     <div
       data-testid="timer"
       role="timer"
-      aria-label={`Elapsed ${formatClock(elapsedMs)}, ${formatClock(remainingMs)} remaining`}
+      aria-label={`Elapsed ${formatClock(elapsedMs)}${penaltyMs > 0 ? `, including ${Math.round(penaltyMs / 60_000)} min for tests` : ""}, ${formatClock(remainingMs)} remaining`}
       className={cn("flex items-center gap-2", className)}
     >
       <TimerIcon className="size-4 text-muted-foreground" aria-hidden />
@@ -47,6 +50,15 @@ export function SessionTimer({
       >
         {formatClock(elapsedMs)}
       </span>
+      {penaltyMs > 0 ? (
+        <span
+          data-testid="timer-penalty"
+          className="rounded-sm bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums"
+          title="Time added by ordered tests"
+        >
+          +{Math.round(penaltyMs / 60_000)} min tests
+        </span>
+      ) : null}
       <span className="text-xs text-muted-foreground">
         {ended
           ? "session ended"

@@ -8,6 +8,8 @@ import { db } from "../db/client.js";
 import { personas, records } from "../db/schema.js";
 import {
   CaseImportError,
+  cleanInvestigations,
+  syncSeedInvestigations,
   getImportStats,
   importPdf,
   importPersona,
@@ -337,5 +339,59 @@ describe("import routes", () => {
     });
 
     expect(response.status).toBe(400);
+  });
+});
+
+describe("investigations on import", () => {
+  it("generates investigations for an imported PDF through the extractor", async () => {
+    const fixture = await readFile(new URL("../../fixtures/case-ectopic-pregnancy.pdf", import.meta.url));
+    const result = await importPdf(new Uint8Array(fixture), "case-ectopic-pregnancy.pdf");
+    const stored = db.select().from(records).where(eq(records.id, result.recordId)).get();
+
+    expect(stored?.investigations.length).toBeGreaterThan(1);
+    expect(stored?.investigations.find((entry) => entry.testId === "vitals")?.essential).toBe(true);
+    expect(stored?.investigations.find((entry) => entry.testId === "pregnancy-test")).toMatchObject({
+      abnormal: true,
+      essential: true,
+    });
+  });
+
+  it("keeps the content hash when investigations are added later", async () => {
+    const bare = parseCaseFile(CASE_FILE, { source: "hash-check" });
+    const first = await importRecord({ ...bare, chiefComplaint: "Unique hash check complaint" });
+    const second = await importRecord({
+      ...bare,
+      chiefComplaint: "Unique hash check complaint",
+      investigations: [{ testId: "ecg", result: "ST elevation.", abnormal: true, essential: true }],
+    });
+
+    expect(second).toEqual({ status: "duplicate", recordId: first.recordId });
+  });
+
+  it("drops unknown test ids and duplicates", () => {
+    expect(
+      cleanInvestigations([
+        { testId: "ecg", result: " ST  elevation ", abnormal: true, essential: true },
+        { testId: "ecg", result: "Second", abnormal: false, essential: false },
+        { testId: "mri-everything", result: "x", abnormal: true, essential: true },
+      ]),
+    ).toEqual([{ testId: "ecg", result: "ST elevation", abnormal: true, essential: true }]);
+  });
+
+  it("copies bundled investigations onto stored seed records that have none", async () => {
+    const bare = parseCaseFile(CASE_FILE, { source: "seed-sync" });
+    const input = { ...bare, chiefComplaint: "Seed sync complaint" };
+    const created = await importRecord(input);
+    const filled = {
+      ...input,
+      investigations: [{ testId: "troponin", result: "Raised.", abnormal: true, essential: true }],
+    };
+    const adapter = { name: "test", async *load() { yield filled; } };
+
+    expect(await syncSeedInvestigations(adapter)).toBe(1);
+    expect(await syncSeedInvestigations(adapter)).toBe(0);
+    expect(
+      db.select().from(records).where(eq(records.id, created.recordId)).get()?.investigations,
+    ).toEqual(filled.investigations);
   });
 });

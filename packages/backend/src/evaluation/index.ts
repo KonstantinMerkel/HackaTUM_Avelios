@@ -1,11 +1,30 @@
-import type { Feedback, MedicalRecord, MetricResult, TranscriptMarker } from "@app/shared";
-import { FeedbackSchema, computeSessionScore } from "@app/shared";
+import type {
+  Feedback,
+  MedicalRecord,
+  MetricResult,
+  OrderedInvestigation,
+  TranscriptMarker,
+} from "@app/shared";
+import {
+  FeedbackSchema,
+  computeSessionScore,
+  essentialCostMinutes,
+  findInvestigation,
+} from "@app/shared";
 import { asc, eq, sql } from "drizzle-orm";
 import { getDecider } from "../decision/index.js";
 import { db } from "../db/client.js";
-import { feedback, personas, records, sessions, utterances } from "../db/schema.js";
+import {
+  feedback,
+  personas,
+  records,
+  sessionInvestigations,
+  sessions,
+  utterances,
+} from "../db/schema.js";
 import type { TranscriptLine } from "./analysis.js";
 import { buildChecklist, forgottenLabel, standardChecklist } from "./checklist.js";
+import { assessInvestigations } from "./investigations.js";
 import { buildFulfillment, computeMetrics, formatScore, metricLabel } from "./metrics.js";
 import "./mock.js";
 import {
@@ -92,6 +111,28 @@ function loadTranscript(sessionId: string): TranscriptLine[] {
     }));
 }
 
+function loadInvestigations(sessionId: string): OrderedInvestigation[] {
+  return db
+    .select()
+    .from(sessionInvestigations)
+    .where(eq(sessionInvestigations.sessionId, sessionId))
+    .orderBy(asc(sessionInvestigations.orderedAtMs), sql`rowid`)
+    .all()
+    .map((row) => {
+      const test = findInvestigation(row.testId);
+
+      return {
+        id: row.id,
+        testId: row.testId,
+        name: test?.name ?? row.testId,
+        group: test?.group ?? "lab",
+        result: row.result,
+        costMinutes: row.costMinutes,
+        orderedAtMs: row.orderedAtMs,
+      };
+    });
+}
+
 /**
  * Uses the decision model when one is configured and falls back to the text
  * LLM on any decision error, so a provider outage cannot break scoring.
@@ -152,8 +193,14 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
     0,
   );
   const endedAt = session.endedAt ?? session.startedAt + lastUtteranceEndMs;
-  const durationMs = Math.max(0, Math.round(endedAt - session.startedAt));
-  const expectedDurationMs = record.expectedDurationMinutes * 60000;
+  const ordered = loadInvestigations(sessionId);
+  const penaltyMs = ordered.reduce((sum, entry) => sum + entry.costMinutes, 0) * 60000;
+  // The scored duration is the session clock: real time plus test penalties.
+  const durationMs = Math.max(0, Math.round(endedAt - session.startedAt)) + penaltyMs;
+  // Ordering what the case needs must not lower time effectiveness, so the
+  // essential tests extend the hidden expected duration.
+  const expectedDurationMs =
+    (record.expectedDurationMinutes + essentialCostMinutes(record.investigations)) * 60000;
   const hardLimitMs = session.hardLimitMinutes * 60000;
 
   const suspectedDiagnosis = session.suspectedDiagnosis?.trim() ?? null;
@@ -175,7 +222,13 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
       suspectedDiagnosis && suspectedDiagnosis.length > 0 ? suspectedDiagnosis : null,
     nextSteps: enteredNextSteps && enteredNextSteps.length > 0 ? enteredNextSteps : null,
   };
-  const signals = await buildSignals(context);
+  const [signals, investigations] = await Promise.all([
+    buildSignals(context),
+    assessInvestigations(
+      { record: record as MedicalRecord, ordered, transcript },
+      getDecider(),
+    ),
+  ]);
   const coverage = coverageFromSignals(checklist, signals);
 
   const { metrics, markers } = computeMetrics({
@@ -236,6 +289,7 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
     durationMs,
     evaluator: signals.provider,
     trace: traceFromSignals(signals),
+    investigations,
   });
   const value: Feedback = { ...unscored, score: computeSessionScore(unscored) };
 

@@ -351,3 +351,29 @@ export function assessNextStepsText(text: string): NextStepsHint {
     explanation: `${count} step(s) named; ${correctness === "correct" ? "all targeted" : "includes unneeded steps"}, ${completeness === "complete" ? "key steps covered" : "key steps missing"}.`,
   };
 }
+
+export type IndicationHint = "indicated" | "defensible" | "unnecessary";
+
+/**
+ * Deterministic indication guess for the mocks: a test counts as indicated
+ * when its name or search words appear in the case or the conversation before
+ * it was ordered, defensible when only a broad word overlaps, and unnecessary
+ * otherwise.
+ */
+export function investigationIndicationText(
+  test: { name: string; keywords: string[] },
+  context: string,
+): IndicationHint {
+  const haystack = context.toLowerCase();
+
+  if (test.keywords.some((keyword) => keyword.length > 2 && haystack.includes(keyword.toLowerCase()))) {
+    return "indicated";
+  }
+
+  const words = test.name
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 4);
+
+  return words.some((word) => haystack.includes(word)) ? "defensible" : "unnecessary";
+}
