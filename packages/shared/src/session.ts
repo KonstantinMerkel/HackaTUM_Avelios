@@ -75,8 +75,24 @@ export const SessionDetailSchema = z.object({
 });
 export type SessionDetail = z.infer<typeof SessionDetailSchema>;
 
+/**
+ * A case selected but not started yet. It exposes the same briefing surface as
+ * SessionView and never the diagnosis, checklist or expected duration.
+ */
+export const DraftViewSchema = z.object({
+  id: z.string(),
+  patientName: z.string(),
+  age: z.number().int().min(0).max(130),
+  sex: SexSchema,
+  briefing: z.string(),
+  hardLimitMinutes: z.number().int().positive(),
+});
+export type DraftView = z.infer<typeof DraftViewSchema>;
+
 export const StartSessionRequestSchema = z.object({
   mode: SessionModeSchema.default("text"),
+  /** Starts the case from a draft created by POST /api/drafts. */
+  draftId: z.string().min(1).optional(),
 });
 export type StartSessionRequest = z.infer<typeof StartSessionRequestSchema>;
 

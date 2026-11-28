@@ -303,6 +303,7 @@ async function main() {
     }
 
     await verifyVoiceFlow({ apiBase });
+    await verifyDraftFlow({ apiBase });
 
     await verifyTimeLimit({ apiBase, databasePath });
     verifyPairs(db, browserUsed);
@@ -504,6 +505,64 @@ async function verifyVoiceFlow({ apiBase }) {
   );
   assert.equal(patientTurns.length, 0, "no patient turns were mocked");
   log("voice flow verified: SDP, pending feedback, student transcript, feedback");
+}
+
+async function verifyDraftFlow({ apiBase }) {
+  const draftStartedAt = Date.now();
+  const draftResponse = await fetch(`${apiBase}/api/drafts`, { method: "POST" });
+  const draft = await readJson(draftResponse, "create draft");
+  assert.equal(draftResponse.status, 201, "draft created");
+  assert.ok(draft.id, "draft id");
+  assert.ok(draft.briefing, "draft briefing");
+
+  const draftJson = JSON.stringify(draft);
+  for (const hidden of ["diagnosis", "checklist", "expectedDurationMinutes"]) {
+    assert.ok(!draftJson.includes(hidden), `draft view does not expose ${hidden}`);
+  }
+
+  const fetched = await readJson(
+    await fetch(`${apiBase}/api/drafts/${draft.id}`),
+    "fetch draft",
+  );
+  assert.deepEqual(fetched, draft, "draft survives a reload");
+
+  await sleep(50);
+
+  const startResponse = await fetch(`${apiBase}/api/sessions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ draftId: draft.id, mode: "text" }),
+  });
+  const view = await readJson(startResponse, "start from draft");
+  assert.equal(startResponse.status, 201, "session created from draft");
+  assert.equal(view.patientName, draft.patientName, "draft patient name is kept");
+  assert.equal(view.age, draft.age, "draft age is kept");
+  assert.equal(view.sex, draft.sex, "draft sex is kept");
+  assert.equal(view.hardLimitMinutes, draft.hardLimitMinutes, "draft limit is kept");
+  assert.equal(view.mode, "text", "chosen mode is used");
+  assert.equal(view.status, "active", "session is active");
+  assert.ok(
+    view.startedAt - draftStartedAt >= 40,
+    "session clock starts at Begin conversation, not at draft selection",
+  );
+
+  const gone = await fetch(`${apiBase}/api/drafts/${draft.id}`);
+  assert.equal(gone.status, 404, "draft is deleted when its session starts");
+
+  const unknown = await fetch(`${apiBase}/api/sessions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ draftId: "does-not-exist", mode: "text" }),
+  });
+  assert.equal(unknown.status, 404, "unknown draft is rejected");
+
+  await fetch(`${apiBase}/api/sessions/${view.id}/end`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+
+  log("draft flow verified: create, reload, start, delete");
 }
 
 async function apiAsk(apiBase, sessionId, text) {  const response = await fetch(`${apiBase}/api/sessions/${sessionId}/messages`, {
@@ -882,15 +941,10 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
       ab(["click", "[data-testid=start-case]"]);
     }
 
-    await waitFor(
-      `${exists("[data-testid=briefing]")} || ${exists("[data-testid=chat-input]")}`,
-      "a case to start",
-    );
+    await waitFor(exists("[data-testid=briefing]"), "a case briefing");
 
-    const url = ab(["get", "url"]).stdout;
-    const match = /\/session\/([0-9a-f-]+)/.exec(url);
-    assert.ok(match, `session id in URL: ${url}`);
-    sessionIds.push(match[1]);
+    const draftUrl = ab(["get", "url"]).stdout;
+    assert.match(draftUrl, /\/case\/[0-9a-f-]+/, `draft id in URL: ${draftUrl}`);
 
     const briefing = evaluate(
       "document.querySelector('[data-testid=briefing]')?.innerText ?? ''",
@@ -900,16 +954,23 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
 
     if (round === 1) {
       shot("e2e-02-briefing.png");
+    }
 
+    ab(["click", "[data-testid=begin-conversation]"]);
+    await waitFor(exists("[data-testid=chat-input]"), "the conversation view");
+
+    const url = ab(["get", "url"]).stdout;
+    const match = /\/session\/([0-9a-f-]+)/.exec(url);
+    assert.ok(match, `session id in URL after begin: ${url}`);
+    sessionIds.push(match[1]);
+
+    if (round === 1) {
       const view = await readJson(
         await fetch(`${apiBase}/api/sessions/${match[1]}`),
         "active session view",
       );
       await assertSessionViewIsHidden(apiBase, db, view.session);
     }
-
-    ab(["click", "[data-testid=begin-conversation]"]);
-    await waitFor(exists("[data-testid=chat-input]"), "the conversation view");
 
     if (round === 1) {
       const timerBefore = String(

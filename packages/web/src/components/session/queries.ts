@@ -1,5 +1,17 @@
-import { FeedbackPendingSchema, FeedbackSchema, SessionDetailSchema, SessionViewSchema } from "@app/shared";
-import type { Feedback, SessionDetail, SessionMode, SessionView } from "@app/shared";
+import {
+  DraftViewSchema,
+  FeedbackPendingSchema,
+  FeedbackSchema,
+  SessionDetailSchema,
+  SessionViewSchema,
+} from "@app/shared";
+import type {
+  DraftView,
+  Feedback,
+  SessionDetail,
+  SessionMode,
+  SessionView,
+} from "@app/shared";
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -26,8 +38,18 @@ async function readErrorMessage(response: ErrorResponse): Promise<string> {
   return `Request failed (${response.status})`;
 }
 
-export async function startSession(mode: SessionMode = "text"): Promise<SessionView> {
-  const response = await api.api.sessions.$post({ json: { mode } });
+export interface StartSessionInput {
+  mode?: SessionMode;
+  draftId?: string;
+}
+
+export async function startSession(input: StartSessionInput = {}): Promise<SessionView> {
+  const response = await api.api.sessions.$post({
+    json: {
+      mode: input.mode ?? "text",
+      ...(input.draftId ? { draftId: input.draftId } : {}),
+    },
+  });
 
   if (!response.ok) {
     throw new Error(await readErrorMessage(response));
@@ -36,11 +58,31 @@ export async function startSession(mode: SessionMode = "text"): Promise<SessionV
   return SessionViewSchema.parse(await response.json());
 }
 
+/** Selects a case without starting it. */
+export async function createDraft(): Promise<DraftView> {
+  const response = await api.api.drafts.$post();
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  return DraftViewSchema.parse(await response.json());
+}
+
+export async function fetchDraft(draftId: string): Promise<DraftView> {
+  const response = await api.api.drafts[":id"].$get({ param: { id: draftId } });
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+
+  return DraftViewSchema.parse(await response.json());
+}
+
 export async function endSession(
   sessionId: string,
   suspectedDiagnosis?: string,
-): Promise<SessionView> {
-  const diagnosis = suspectedDiagnosis?.trim();
+): Promise<SessionView> {  const diagnosis = suspectedDiagnosis?.trim();
   const response = await api.api.sessions[":id"].end.$post({
     param: { id: sessionId },
     json: diagnosis ? { suspectedDiagnosis: diagnosis } : {},
@@ -84,6 +126,13 @@ export const sessionDetailQuery = (sessionId: string) =>
   queryOptions({
     queryKey: ["session", sessionId],
     queryFn: () => fetchSessionDetail(sessionId),
+    refetchOnWindowFocus: false,
+  });
+
+export const draftQuery = (draftId: string) =>
+  queryOptions({
+    queryKey: ["draft", draftId],
+    queryFn: () => fetchDraft(draftId),
     refetchOnWindowFocus: false,
   });
 

@@ -73,6 +73,30 @@ export const sessions = sqliteTable(
   ],
 );
 
+/**
+ * A case chosen but not started yet. Drafts duplicate the per-session details
+ * so the briefing shown before Begin equals the session that is created, and
+ * they do not reserve the record/persona pair.
+ */
+export const sessionDrafts = sqliteTable(
+  "session_drafts",
+  {
+    id: text("id").primaryKey(),
+    recordId: text("record_id")
+      .notNull()
+      .references(() => records.id),
+    personaId: text("persona_id")
+      .notNull()
+      .references(() => personas.id),
+    patientName: text("patient_name").notNull(),
+    voice: text("voice").notNull(),
+    concernsAttachment: text("concerns_attachment").notNull(),
+    hardLimitMinutes: integer("hard_limit_minutes").notNull(),
+    createdAt,
+  },
+  (table) => [index("session_drafts_created_at_index").on(table.createdAt)],
+);
+
 export const utterances = sqliteTable(
   "utterances",
   {

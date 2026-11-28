@@ -1,4 +1,5 @@
 import type {
+  DraftView,
   EndReason,
   Session,
   SessionDetail,
@@ -22,23 +23,31 @@ import {
 import { generateConcernsAttachment, patientNameFor, voiceFor } from "./details.js";
 import { SessionError } from "./errors.js";
 import {
+  deleteDraft,
+  deleteDraftsOlderThan,
+  findDraftRow,
   findPersona,
   findRecord,
   findSessionRow,
+  insertDraft,
   insertSession,
   insertUtterance,
   listUtterances,
   markSessionEnded,
   rowToSession,
   setSuspectedDiagnosis,
+  type SessionDraftRecord,
 } from "./repository.js";
 import { buildVoiceInstructions, runPatientTurn } from "../runner/index.js";
 
 export interface StartSessionInput {
-  mode: SessionMode;
+  mode?: SessionMode;
+  /** Starts from a case draft created by POST /api/drafts. */
+  draftId?: string;
 }
 
 const MINUTE_MS = 60_000;
+const DRAFT_TTL_MS = 24 * 60 * 60_000;
 const DEFAULT_VOICE_EVALUATION_TIMEOUT_MS = 60_000;
 
 export interface VoiceAudioInput {
@@ -182,16 +191,163 @@ async function createSession(
 }
 
 /**
- * Starts a conversation. Selects a record/persona pair through the scheduler,
- * generates the per-session patient name, voice and concerns attachment, and
- * persists both the student's utterances and the patient's replies.
+ * Builds a draft with the same per-session details session creation would use,
+ * so the briefing shown before Begin equals the session that is created.
  */
-export async function startSession(input: StartSessionInput = { mode: "text" }): Promise<Session> {
+async function buildDraftRecord(
+  draftId: string,
+  pair: SelectedPair,
+): Promise<SessionDraftRecord> {
+  const record = findRecord(pair.recordId);
+  const persona = findPersona(pair.personaId);
+
+  if (!record || !persona) {
+    throw noPairError();
+  }
+
+  const concernsAttachment = await generateConcernsAttachment(record, persona);
+
+  return {
+    id: draftId,
+    recordId: record.id,
+    personaId: persona.id,
+    patientName: patientNameFor(draftId, record.sex),
+    voice: voiceFor(record.sex, record.age),
+    concernsAttachment,
+    hardLimitMinutes: record.hardLimitMinutes,
+    createdAt: Date.now(),
+  };
+}
+
+/**
+ * Selects a record/persona pair for a case that has not started yet. Drafts do
+ * not reserve the pair: an abandoned draft's pair may be drawn again.
+ */
+export async function createDraft(): Promise<DraftView> {
+  deleteDraftsOlderThan(Date.now() - DRAFT_TTL_MS);
+
+  const draftId = crypto.randomUUID();
+  const pair = await resolvePair();
+  const draft = await buildDraftRecord(draftId, pair);
+
+  insertDraft(draft);
+  const view = getDraft(draftId);
+
+  if (!view) {
+    throw new SessionError("The case draft could not be created", "unavailable", 500);
+  }
+
+  return view;
+}
+
+/** Student-visible draft briefing; never exposes the diagnosis or checklist. */
+export function getDraft(draftId: string): DraftView | undefined {
+  const draft = findDraftRow(draftId);
+
+  if (!draft) {
+    return undefined;
+  }
+
+  const record = findRecord(draft.recordId);
+
+  if (!record) {
+    return undefined;
+  }
+
+  return {
+    id: draft.id,
+    patientName: draft.patientName,
+    age: record.age,
+    sex: record.sex,
+    briefing: record.briefing,
+    hardLimitMinutes: draft.hardLimitMinutes,
+  };
+}
+
+/**
+ * Creates the session from a draft. The session clock starts here, so reading
+ * the briefing no longer consumes the hard limit or the scored duration.
+ */
+function createSessionFromDraft(
+  sessionId: string,
+  draftId: string,
+  mode: SessionMode,
+): Session {
+  const draft = findDraftRow(draftId);
+
+  if (!draft) {
+    throw new SessionError(
+      "The case draft was not found. Start a new case.",
+      "not_found",
+      404,
+    );
+  }
+
+  const record = findRecord(draft.recordId);
+  const persona = findPersona(draft.personaId);
+
+  if (!record || !persona) {
+    deleteDraft(draftId);
+    throw new SessionError(
+      "The case for this draft is no longer available. Start a new case.",
+      "unavailable",
+      409,
+    );
+  }
+
+  const session: Session = {
+    id: sessionId,
+    recordId: draft.recordId,
+    personaId: draft.personaId,
+    patientName: draft.patientName,
+    voice: draft.voice,
+    concernsAttachment: draft.concernsAttachment,
+    mode,
+    status: "active",
+    startedAt: Date.now(),
+    endedAt: null,
+    // The briefing showed this limit, so the session keeps it.
+    hardLimitMinutes: draft.hardLimitMinutes,
+    suspectedDiagnosis: null,
+    endReason: null,
+  };
+
+  try {
+    insertSession(session);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      deleteDraft(draftId);
+      throw new SessionError(
+        "This record and persona pair has already been played. Start a new case.",
+        "no_pair",
+        409,
+      );
+    }
+
+    throw error;
+  }
+
+  deleteDraft(draftId);
+  return session;
+}
+
+/**
+ * Starts a conversation, either directly from the scheduler or from a case
+ * draft. Drafts carry the generated patient details, and the session clock
+ * starts at creation (Begin conversation).
+ */
+export async function startSession(input: StartSessionInput = {}): Promise<Session> {
+  const mode = input.mode ?? "text";
   const sessionId = crypto.randomUUID();
+
+  if (input.draftId) {
+    return createSessionFromDraft(sessionId, input.draftId, mode);
+  }
+
   const pair = await resolvePair();
 
   try {
-    return await createSession(sessionId, pair, input.mode);
+    return await createSession(sessionId, pair, mode);
   } catch (error) {
     if (!isUniqueViolation(error)) {
       throw error;
@@ -200,7 +356,7 @@ export async function startSession(input: StartSessionInput = { mode: "text" }):
 
   const retryPair = await resolvePair();
 
-  return createSession(sessionId, retryPair, input.mode);
+  return createSession(sessionId, retryPair, mode);
 }
 
 /**

@@ -14,7 +14,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BriefingScreen } from "@/components/session/briefing-screen";
 import { ConversationScreen } from "@/components/session/conversation-screen";
 import { EndSessionDialog } from "@/components/session/end-session-dialog";
 import { VoiceScreen } from "@/components/session/voice-screen";
@@ -63,7 +62,6 @@ interface ActiveSessionProps {
 function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [phase, setPhase] = useState<"briefing" | "conversation">("briefing");
   const [endOpen, setEndOpen] = useState(false);
   const { session } = detail;
   const chat = useSessionChat(sessionId);
@@ -105,10 +103,6 @@ function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
       },
     });
   }, [elapsedMs, endNow, hardLimitMs, navigate, queryClient, session.mode, sessionId]);
-
-  if (phase === "briefing" && !chat.ended) {
-    return <BriefingScreen session={session} onBegin={() => setPhase("conversation")} />;
-  }
 
   if (session.mode === "voice") {
     // Voice ends itself: it uploads the recording before opening feedback, so

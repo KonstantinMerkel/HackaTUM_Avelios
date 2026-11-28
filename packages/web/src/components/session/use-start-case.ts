@@ -1,18 +1,17 @@
-import type { SessionMode } from "@app/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { startSession } from "./queries";
+import { createDraft } from "./queries";
 
-/** Starts a fresh case in the chosen mode and opens its briefing. */
+/** Selects a fresh case and opens its briefing; the session starts there. */
 export function useStartCase() {
   const navigate = useNavigate();
 
   return useMutation({
-    mutationFn: (mode?: SessionMode) => startSession(mode ?? "text"),
-    onSuccess: async (session) => {
+    mutationFn: createDraft,
+    onSuccess: async (draft) => {
       await navigate({
-        to: "/session/$sessionId",
-        params: { sessionId: session.id },
+        to: "/case/$draftId",
+        params: { draftId: draft.id },
       });
     },
   });
