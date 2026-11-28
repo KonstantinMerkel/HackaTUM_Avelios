@@ -1,10 +1,27 @@
 import type { PatternKind, StudentProfile } from "@app/shared";
 import { countRemainingPairs, selectPair } from "./selection.js";
 import { getStudentProfile, updateProfileAfterFeedback } from "./state.js";
-import type { SelectedPair } from "./types.js";
+import { syncEmbeddings } from "../embedding/index.js";
+import { getCaseMap } from "./case-map.js";
+import type { SelectedPair, SelectionTrace } from "./types.js";
 
-export { getStudentProfile, selectPair, updateProfileAfterFeedback };
-export type { SelectedPair };
+export { getCaseMap, getStudentProfile, selectPair, updateProfileAfterFeedback };
+export type { SelectedPair, SelectionTrace };
+
+/**
+ * Picks the next pair after making sure every record and persona has a current
+ * embedding. Embedding failures never block a session: the scalar draw runs
+ * on whatever vectors exist.
+ */
+export async function selectNextPair(profile: StudentProfile = getStudentProfile()): Promise<SelectedPair> {
+  try {
+    await syncEmbeddings();
+  } catch (error) {
+    console.error("[scheduler] embedding sync failed", error);
+  }
+
+  return selectPair(profile);
+}
 
 export interface SchedulerPatternSummary {
   key: string;

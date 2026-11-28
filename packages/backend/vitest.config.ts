@@ -7,6 +7,7 @@ export default defineConfig({
     env: {
       DATABASE_URL: ":memory:",
       LLM_MOCK: "1",
+      EMBEDDINGS: "hash",
     },
   },
 });

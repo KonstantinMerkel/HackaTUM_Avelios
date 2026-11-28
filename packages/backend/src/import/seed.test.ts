@@ -16,21 +16,21 @@ describe("seed dataset", () => {
     const first = await seedIfEmpty();
 
     expect(first.seeded).toBe(true);
-    expect(first.summary.records.created).toBe(30);
-    expect(first.summary.personas.created).toBe(15);
+    expect(first.summary.records.created).toBe(102);
+    expect(first.summary.personas.created).toBe(30);
 
     const stats = getImportStats();
-    expect(stats).toEqual({ records: 30, personas: 15, sessions: 0 });
+    expect(stats).toEqual({ records: 102, personas: 30, sessions: 0 });
 
     const second = await seedIfEmpty();
     expect(second.seeded).toBe(false);
-    expect(getImportStats()).toEqual({ records: 30, personas: 15, sessions: 0 });
+    expect(getImportStats()).toEqual({ records: 102, personas: 30, sessions: 0 });
   });
 
   it("imports diverse, well-formed records", async () => {
     const stored = db.select().from(records).all();
 
-    expect(stored).toHaveLength(30);
+    expect(stored).toHaveLength(102);
 
     for (const record of stored) {
       expect(record.source).toBe(SEED_SOURCE);
@@ -72,7 +72,7 @@ describe("seed dataset", () => {
       loaded.push(record);
     }
 
-    expect(loaded).toHaveLength(30);
+    expect(loaded).toHaveLength(102);
     expect(loaded.every((record) => record.source === SEED_SOURCE)).toBe(true);
 
     let personaCount = 0;
@@ -80,15 +80,15 @@ describe("seed dataset", () => {
       personaCount += 1;
     }
 
-    expect(personaCount).toBe(15);
+    expect(personaCount).toBe(30);
   });
 
   it("reports duplicates when seeding again explicitly", async () => {
     const summary = await seedAll();
 
-    expect(summary.records).toEqual({ created: 0, duplicates: 30 });
-    expect(summary.personas).toEqual({ created: 0, duplicates: 15 });
-    expect(db.select({ value: count() }).from(records).get()?.value).toBe(30);
-    expect(db.select({ value: count() }).from(personas).get()?.value).toBe(15);
+    expect(summary.records).toEqual({ created: 0, duplicates: 102 });
+    expect(summary.personas).toEqual({ created: 0, duplicates: 30 });
+    expect(db.select({ value: count() }).from(records).get()?.value).toBe(102);
+    expect(db.select({ value: count() }).from(personas).get()?.value).toBe(30);
   });
 });

@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CaseMapView } from "@/components/dashboard/case-map";
 import { MissedCategories } from "@/components/dashboard/missed-categories";
 import { SkillRadarChart } from "@/components/dashboard/radar-chart";
 import { SessionList } from "@/components/dashboard/session-list";
@@ -171,6 +172,19 @@ function DashboardPage() {
             trend={dashboard.trend}
             defaultMetric={dashboard.weakestMetric?.key}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Case map</CardTitle>
+          <CardDescription>
+            Every case placed by clinical similarity. Your next case is drawn from the dashed focus
+            areas, away from what you played recently.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <CaseMapView />
         </CardContent>
       </Card>
 
