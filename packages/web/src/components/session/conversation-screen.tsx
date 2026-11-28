@@ -1,4 +1,4 @@
-import type { SessionView, Utterance } from "@app/shared";
+import type { SessionDevInfo, SessionView, Utterance } from "@app/shared";
 import { cn } from "cn";
 import { CircleAlertIcon, SendIcon, SquareIcon } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -7,12 +7,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { DevPanel } from "./dev-panel";
 import type { PendingStudentMessage } from "./use-session-chat";
 import { SessionTimer } from "./session-timer";
 import { formatClock, sexLabel } from "./time";
 
 export interface ConversationScreenProps {
   session: SessionView;
+  dev?: SessionDevInfo;
   utterances: Utterance[];
   pendingStudent: PendingStudentMessage | null;
   streamedReply: string | null;
@@ -27,6 +29,7 @@ export interface ConversationScreenProps {
 
 export function ConversationScreen({
   session,
+  dev,
   utterances,
   pendingStudent,
   streamedReply,
@@ -89,6 +92,8 @@ export function ConversationScreen({
       </div>
 
       <Separator />
+
+      {dev ? <DevPanel dev={dev} className="shrink-0" /> : null}
 
       {error ? (
         <Alert variant={ended ? "default" : "destructive"}>

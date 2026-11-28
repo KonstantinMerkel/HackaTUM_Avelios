@@ -2,6 +2,7 @@ import type {
   EndReason,
   Session,
   SessionDetail,
+  SessionDevInfo,
   SessionMode,
   SessionView,
   Utterance,
@@ -272,9 +273,33 @@ export function getSessionDetail(sessionId: string): SessionDetail | undefined {
 
   const session = autoEndExpired(found);
 
+  const dev = isDevMode() ? toSessionDevInfo(session) : undefined;
+
   return {
     session: toSessionView(session),
     utterances: listUtterances(sessionId),
+    ...(dev ? { dev } : {}),
+  };
+}
+
+/** Dev mode exposes hidden persona and record data; read per call so tests can toggle it. */
+export function isDevMode(): boolean {
+  return process.env.DEV_MODE === "1";
+}
+
+function toSessionDevInfo(session: Session): SessionDevInfo | undefined {
+  const record = findRecord(session.recordId);
+  const persona = findPersona(session.personaId);
+
+  if (!record || !persona) {
+    return undefined;
+  }
+
+  return {
+    persona,
+    voice: session.voice,
+    concernsAttachment: session.concernsAttachment,
+    record,
   };
 }
 
