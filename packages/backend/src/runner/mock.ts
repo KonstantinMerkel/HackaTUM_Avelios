@@ -166,32 +166,181 @@ const VERB_MAP: Record<string, string> = {
   eats: "eat",
   sleeps: "sleep",
   smoker: "smoke",
+  shares: "share",
+  plays: "play",
+  runs: "run",
+  does: "do",
 };
 
-function firstPerson(item: string): string {
-  const trimmed = item.trim().replace(/[.]$/, "");
+/** Record fields sometimes hold placeholder entries such as "None known". */
+const EMPTY_VALUES =
+  /^(none|none known|no known|no known allergies|no known drug allergies|no relevant family history|no significant family history|no regular medication|nil|n\/a|nothing|no)$/i;
+
+function meaningfulValues(items: string[]): string[] {
+  return items.filter((item) => !EMPTY_VALUES.test(item.trim()));
+}
+
+const OCCUPATIONS =
+  /^(retired\b.*|primary school teacher|secondary school teacher|university student|construction worker|office administrator|office manager|nurse|graphic designer|accountant|marketing assistant|childcare worker|physiotherapist|barista|software developer|warehouse worker|bus mechanic|seamstress|postal worker|coal miner|cleaner|electrician|teacher|student|worker|mechanic)$/i;
+
+/** "a university student" but "an office manager". */
+function articleFor(value: string): string {
+  const lower = value.toLowerCase();
+
+  if (/^(uni|use|user|eu|one|once|ubiq)/.test(lower)) {
+    return "a";
+  }
+
+  return /^[aeiou]/.test(lower) ? "an" : "a";
+}
+
+/** Swaps third-person possessives in a social-history fragment. */
+function myOwn(text: string): string {
+  return text.replace(/\b(his|her|their)\b/gi, "my");
+}
+
+function firstPersonClause(clause: string): string {
+  const trimmed = clause.trim();
 
   if (!trimmed) {
     return "";
   }
 
-  if (/^non[- ]smoker$/i.test(trimmed)) {
+  if (/^(non[- ]smoker|never smoked)$/i.test(trimmed)) {
     return "I do not smoke";
   }
 
+  if (/^binge drinks?\b/i.test(trimmed)) {
+    return `I binge drink${trimmed.replace(/^binge drinks?\b/i, "")}`;
+  }
+
+  if (/^(irregular|heavy|poor|regular)\s/i.test(trimmed)) {
+    return `I have ${trimmed[0]?.toLowerCase()}${trimmed.slice(1)}`;
+  }
+
+  if (/^ex[- ]smoker\b/i.test(trimmed)) {
+    const rest = trimmed.replace(/^ex[- ]smoker,?\s*/i, "");
+
+    return rest ? `I stopped smoking ${rest}` : "I used to smoke";
+  }
+
   const words = trimmed.split(/\s+/);
-  const first = words[0] ?? "";
+  const first = (words[0] ?? "").replace(/,$/, "");
   const mapped = VERB_MAP[first.toLowerCase()];
 
   if (mapped) {
-    return `I ${mapped}${words.length > 1 ? ` ${words.slice(1).join(" ")}` : ""}`;
+    const rest = myOwn(words.slice(1).join(" "));
+
+    return `I ${mapped}${rest ? ` ${rest}` : ""}`;
+  }
+
+  // "Rarely drinks alcohol" -> "I rarely drink alcohol".
+  const adverbVerb = VERB_MAP[(words[1] ?? "").toLowerCase()];
+
+  if (/ly$/i.test(first) && adverbVerb) {
+    const rest = myOwn(words.slice(2).join(" "));
+
+    return `I ${first.toLowerCase()} ${adverbVerb}${rest ? ` ${rest}` : ""}`;
   }
 
   if (/^no\b/i.test(trimmed)) {
     return `I have ${trimmed}`;
   }
 
+  if (OCCUPATIONS.test(trimmed)) {
+    return `I am ${articleFor(trimmed)} ${trimmed[0]?.toLowerCase()}${trimmed.slice(1)}`;
+  }
+
+  if (/^(widowed|divorced|unemployed|single)$/i.test(trimmed)) {
+    return `I am ${trimmed.toLowerCase()}`;
+  }
+
   return `I ${trimmed[0]?.toLowerCase()}${trimmed.slice(1)}`;
+}
+
+function firstPerson(item: string): string {
+  return item
+    .trim()
+    .replace(/[.]$/, "")
+    .split(/,\s*/)
+    .map(firstPersonClause)
+    .filter(Boolean)
+    .join(" and ");
+}
+
+const PRESENT_THIRD_PERSON: Record<string, string> = {
+  has: "have",
+  is: "am",
+  does: "do",
+  goes: "go",
+  feels: "feel",
+  seems: "seem",
+  sleeps: "sleep",
+  eats: "eat",
+  drinks: "drink",
+  smokes: "smoke",
+  lives: "live",
+  works: "work",
+  takes: "take",
+  suffers: "suffer",
+  needs: "need",
+  wakes: "wake",
+  notices: "notice",
+  reports: "report",
+  denies: "deny",
+  describes: "describe",
+  complains: "complain",
+  finds: "find",
+  gets: "get",
+  becomes: "become",
+  shows: "show",
+  presents: "present",
+  uses: "use",
+  develops: "develop",
+  radiates: "radiate",
+  lasts: "last",
+  starts: "start",
+  stops: "stop",
+  comes: "come",
+  makes: "make",
+  keeps: "keep",
+  remains: "remain",
+  appears: "appear",
+  gains: "gain",
+  loses: "lose",
+  vomits: "vomit",
+  coughs: "cough",
+};
+
+const I_VERB_PATTERN = new RegExp(
+  `\\bI (${Object.keys(PRESENT_THIRD_PERSON).join("|")})\\b`,
+  "gi",
+);
+
+/** Rewrites third-person record prose into the patient's own words. */
+function firstPersonNarrative(text: string): string {
+  return (
+    text
+      // Object pronouns after a verb ("wakes her twice") become "me".
+      .replace(
+        /\b(wakes|woke|makes|made|gives|gave|tells|told|takes|took|brings|brought|finds|found|saw|sees|notices|noticed|helps|helped|lets)\s+(her|him|them)\b/gi,
+        "$1 me",
+      )
+      .replace(/\b(he|she|they)\b/gi, "I")
+      .replace(/\b(his|her|their)\b/gi, "my")
+      .replace(/\b(him|them)\b/gi, "me")
+      .replace(/\b(himself|herself|themselves)\b/gi, "myself")
+      .replace(/\bthe patient\b/gi, "I")
+      // "I has had" -> "I have had"; other subjects keep their agreement.
+      .replace(
+        I_VERB_PATTERN,
+        (_, verb: string) => `I ${PRESENT_THIRD_PERSON[verb.toLowerCase()] ?? verb}`,
+      )
+      // Conjugated sentences can start with a lowercase "my" after a full stop.
+      .replace(/(^|[.!?]\s+)([a-z])/g, (_, boundary: string, letter: string) =>
+        `${boundary}${letter.toUpperCase()}`,
+      )
+  );
 }
 
 function detectIntent(message: string): Intent | undefined {
@@ -219,29 +368,34 @@ function findJargon(message: string): string | undefined {
 function checklistFindings(context: PatientContext, category: string): string[] {
   return context.checklist
     .filter((item) => item.category === category)
-    .map((item) => item.finding);
+    .map((item) => sentence(item.finding));
 }
 
 function intentFacts(context: PatientContext, intent: Intent): string[] {
+  const medication = meaningfulValues(context.medication);
+  const allergies = meaningfulValues(context.allergies);
+  const familyHistory = meaningfulValues(context.familyHistory);
+  const preExisting = meaningfulValues(context.preExistingConditions);
+
   switch (intent) {
     case "medication": {
       const main =
-        context.medication.length > 0
-          ? `I take ${joinList(context.medication)}.`
+        medication.length > 0
+          ? `I take ${joinList(medication)}.`
           : "I do not take any medication.";
       return [main, ...checklistFindings(context, "medication")];
     }
     case "allergies": {
       const main =
-        context.allergies.length > 0
-          ? `I am allergic to ${joinList(context.allergies)}.`
+        allergies.length > 0
+          ? `I am allergic to ${joinList(allergies)}.`
           : "I have no allergies that I know of.";
       return [main, ...checklistFindings(context, "allergies")];
     }
     case "family": {
       const main =
-        context.familyHistory.length > 0
-          ? `In my family, ${joinList(context.familyHistory)}.`
+        familyHistory.length > 0
+          ? `In my family, ${joinList(familyHistory)}.`
           : "I do not know of anything that runs in my family.";
       return [main, ...checklistFindings(context, "family history")];
     }
@@ -254,8 +408,8 @@ function intentFacts(context: PatientContext, intent: Intent): string[] {
     }
     case "preExisting": {
       const main =
-        context.preExistingConditions.length > 0
-          ? `I have ${joinList(context.preExistingConditions)}.`
+        preExisting.length > 0
+          ? `I have ${joinList(preExisting)}.`
           : "I have no other conditions that I know of.";
       return [main, ...checklistFindings(context, "pre-existing conditions")];
     }
@@ -265,7 +419,7 @@ function intentFacts(context: PatientContext, intent: Intent): string[] {
     }
     case "hpi": {
       const main = context.historyOfPresentIllness
-        ? `It is like this: ${context.historyOfPresentIllness}`
+        ? `It is like this: ${firstPersonNarrative(context.historyOfPresentIllness)}`
         : "";
       return [main, ...checklistFindings(context, "current complaint")].filter(Boolean);
     }
@@ -282,8 +436,19 @@ function shapeForTalkativeness(
   const talkativeness = context.persona.talkativeness;
   const maxSegments = talkativeness === "low" ? 1 : talkativeness === "medium" ? 2 : 3;
   const sentenceLimit = talkativeness === "low" ? 1 : talkativeness === "medium" ? 2 : 4;
+  const unique = segments.filter((segment, index, all) => {
+    const normalized = segment.toLowerCase().replace(/[.!?]+$/, "").trim();
 
-  return segments
+    if (!normalized) {
+      return false;
+    }
+
+    return !all
+      .slice(0, index)
+      .some((previous) => previous.toLowerCase().includes(normalized));
+  });
+
+  return unique
     .slice(0, maxSegments)
     .map((part) => takeSentences(part, sentenceLimit))
     .join(" ")
@@ -305,7 +470,32 @@ function concernFor(context: PatientContext, message: string, turn: number): str
 
   const concern = concerns[seed % concerns.length];
 
-  return concern ? concernPhrase(concern) : undefined;
+  return concern ? concern.trim() : undefined;
+}
+
+const CONCERN_OPENERS: Array<{ pattern: RegExp; prefix: string }> = [
+  { pattern: /^fears?\s+/i, prefix: "I fear " },
+  { pattern: /^(is\s+)?(afraid|scared)\s+of\s+/i, prefix: "I am afraid of " },
+  { pattern: /^(is\s+)?(worried|concerned)\s+about\s+/i, prefix: "I am worried about " },
+  { pattern: /^worries\s+about\s+/i, prefix: "I worry about " },
+  { pattern: /^feels\s+/i, prefix: "I feel " },
+  { pattern: /^does\s+not\s+want\s+to\s+/i, prefix: "I do not want to " },
+  { pattern: /^wants\s+/i, prefix: "I want " },
+];
+
+/** Turns a persona concern ("Fears losing independence") into patient speech. */
+function firstPersonConcern(concern: string): string {
+  const trimmed = concern.trim().replace(/[.!]+$/, "");
+
+  for (const { pattern, prefix } of CONCERN_OPENERS) {
+    if (pattern.test(trimmed)) {
+      const rest = trimmed.replace(pattern, "");
+
+      return `${prefix}${rest[0]?.toLowerCase()}${rest.slice(1)}`;
+    }
+  }
+
+  return `I am worried about ${concernPhrase(trimmed)}`;
 }
 
 /** Builds the deterministic patient reply for the mock runner. */
@@ -344,7 +534,7 @@ export function mockPatientReply(messages: LlmMessage[]): string {
   const concern = concernFor(context, message, turn);
 
   if (concern) {
-    reply = `${reply} To be honest, I am worried that it could be ${concern}.`;
+    reply = `${reply} To be honest, ${firstPersonConcern(concern)}.`;
   }
 
   return reply;

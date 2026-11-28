@@ -163,7 +163,8 @@ export function endSession(
   markSessionEnded(
     sessionId,
     Date.now(),
-    reason,
+    // An explicit end that happens after the hard limit is still a time-limit end.
+    Date.now() - session.startedAt >= session.hardLimitMinutes * MINUTE_MS ? "time_limit" : reason,
     suspectedDiagnosis ?? session.suspectedDiagnosis,
   );
 

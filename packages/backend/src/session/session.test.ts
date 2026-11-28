@@ -230,6 +230,19 @@ describe("endSession", () => {
     expect(first.suspectedDiagnosis).toBe("heart attack");
     expect(second.endedAt).toBe(first.endedAt);
   });
+
+  it("marks an explicit end after the hard limit as a time-limit end", async () => {
+    seed();
+    const session = await startSession({ mode: "text" });
+    db.update(sessions)
+      .set({ startedAt: Date.now() - (session.hardLimitMinutes + 1) * 60_000 })
+      .where(eq(sessions.id, session.id))
+      .run();
+
+    const ended = endSession(session.id, "student");
+
+    expect(ended.endReason).toBe("time_limit");
+  });
 });
 
 describe("session routes", () => {

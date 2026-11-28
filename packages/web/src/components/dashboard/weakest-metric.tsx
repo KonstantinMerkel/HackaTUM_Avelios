@@ -55,7 +55,9 @@ export function WeakestMetricCard({
           </Badge>
         </CardTitle>
         <CardDescription>
-          Transcript moments that pulled your weakest skill down. Open one to review it in context.
+          {visibleMarkers.length > 0
+            ? "Transcript moments that pulled your weakest skill down. Open one to review it in context."
+            : "This skill is scored from the conversation as a whole, so there are no individual transcript moments to open."}
         </CardDescription>
       </CardHeader>
       <CardContent>

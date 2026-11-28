@@ -141,7 +141,7 @@ function DashboardPage() {
         </div>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Skills</CardTitle>
@@ -153,12 +153,10 @@ function DashboardPage() {
             <SkillRadarChart points={dashboard.radar} />
           </CardContent>
         </Card>
-        <div className="lg:col-span-2">
-          <WeakestMetricCard
-            metric={dashboard.weakestMetric}
-            sessions={dashboard.sessions}
-          />
-        </div>
+        <WeakestMetricCard
+          metric={dashboard.weakestMetric}
+          sessions={dashboard.sessions}
+        />
       </div>
 
       <Card>
@@ -217,9 +215,9 @@ function DashboardLoading() {
   return (
     <div data-testid="dashboard-page" className="space-y-6" aria-busy="true">
       <DashboardHeader />
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Skeleton className="h-[340px] rounded-xl" />
-        <Skeleton className="h-[340px] rounded-xl lg:col-span-2" />
+        <Skeleton className="h-[340px] rounded-xl" />
       </div>
       <Skeleton className="h-[340px] rounded-xl" />
       <div className="grid gap-4 lg:grid-cols-2">

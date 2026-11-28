@@ -302,7 +302,13 @@ function coverChecklist(payload: JsonObject): unknown {
           continue;
         }
 
-        if (countMatches(utterance.text, keywords) < required) {
+        // A patient can reveal a finding in their own words without echoing
+        // every keyword of the checklist label, for example "combined oral
+        // contraceptive" for "contraceptive pill". One clear match in a
+        // patient answer is enough.
+        const patientRequired = required <= 1 ? required : required - 1;
+
+        if (countMatches(utterance.text, keywords) < patientRequired) {
           continue;
         }
 
@@ -327,7 +333,7 @@ function coverChecklist(payload: JsonObject): unknown {
 }
 
 const EMOTION_PATTERN =
-  /\b(worr\w*|scared|afraid|fear\w*|anxi\w*|nervous|upset|cry\w*|stress\w*|pain\w*|hurt\w*|terrible|awful|frighten\w*|panic\w*|concern\w*|depress\w*|alone|dying)\b/;
+  /\b(worr\w*|scared|afraid|fear\w*|anxi\w*|nervous|upset|cry\w*|stress\w*|pain\w*|hurt\w*|terrible|awful|frighten\w*|panic\w*|concern\w*|depress\w*|sad\w*|hopeless|helpless|empty|miserable|overwhelm\w*|lonely|alone|guilt\w*|ashamed|embarrass\w*|frustrat\w*|angry|irritab\w*|exhaust\w*|tired|dying|suicid\w*)\b/;
 
 const EMPATHY_PATTERN =
   /\b(i understand|understand that|understand|that sounds|must be|i'?m sorry|sorry|worried|let'?s|how do you feel|how are you feeling|tell me more|i can see|i hear you|take your time|you'?re safe|that'?s (hard|tough|difficult)|i appreciate)\b/;

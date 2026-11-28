@@ -60,6 +60,24 @@ export function FulfillmentChart({ feedback, className }: FulfillmentChartProps)
   const missed = checklist.filter((item) => !item.covered);
   const maxTime = Math.max(durationMs, data[data.length - 1]?.tMs ?? 0, 60_000);
 
+  // Findings found in quick succession would stack their labels on top of each
+  // other, so only label points that are far enough apart on the time axis.
+  const labelled = useMemo(() => {
+    let lastLabelTime = -Infinity;
+
+    return data.map((point, index) => {
+      const isLast = index === data.length - 1;
+      const isFarEnough = point.tMs - lastLabelTime >= maxTime * 0.15;
+      const show = isLast || isFarEnough;
+
+      if (show) {
+        lastLabelTime = point.tMs;
+      }
+
+      return { ...point, label: show ? point.finding : "" };
+    });
+  }, [data, maxTime]);
+
   return (
     <section
       data-testid="fulfillment-chart"
@@ -77,7 +95,7 @@ export function FulfillmentChart({ feedback, className }: FulfillmentChartProps)
 
       <div className="rounded-xl bg-card p-3 ring-1 ring-foreground/10">
         <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full">
-          <LineChart data={data} margin={{ top: 24, right: 16, bottom: 4, left: 0 }}>
+          <LineChart data={labelled} margin={{ top: 24, right: 16, bottom: 4, left: 0 }}>
             <CartesianGrid vertical={false} />
             <XAxis
               dataKey="tMs"
@@ -119,12 +137,12 @@ export function FulfillmentChart({ feedback, className }: FulfillmentChartProps)
               isAnimationActive={false}
             >
               <LabelList
-                dataKey="finding"
+                dataKey="label"
                 position="top"
                 offset={8}
                 className="fill-muted-foreground"
                 fontSize={10}
-                formatter={(value) => shortFinding(String(value))}
+                formatter={(value) => (value ? shortFinding(String(value)) : "")}
               />
             </Line>
           </LineChart>

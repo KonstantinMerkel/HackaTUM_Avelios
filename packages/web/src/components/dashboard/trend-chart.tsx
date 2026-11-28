@@ -88,6 +88,7 @@ export function SkillTrendChart({
             strokeWidth={2}
             dot={{ r: 3 }}
             connectNulls={false}
+            isAnimationActive={false}
           />
         </LineChart>
       </ChartContainer>
