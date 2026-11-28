@@ -28,7 +28,7 @@ import {
 import { generateConcernsAttachment, patientNameFor, voiceFor } from "./details.js";
 import { demeanourFromEmotion } from "./demeanour.js";
 import { SessionError } from "./errors.js";
-import { assessMood } from "./mood.js";
+import { assessMoodDetailed, type MoodAssessment } from "./mood.js";
 import {
   deleteDraft,
   deleteDraftsOlderThan,
@@ -60,6 +60,12 @@ export interface StartSessionInput {
 export interface CreateDraftInput {
   /** Scopes the draw to one patient set. Absent means the whole library. */
   patientSetId?: string;
+  /**
+   * Starts from an explicit record/persona pair instead of a scheduler draw.
+   * Used by the backend conversation driver and the `converse` script, never by
+   * the HTTP route. The scheduler's no-repeat rule still applies at start.
+   */
+  pair?: { recordId: string; personaId: string };
 }
 
 const MINUTE_MS = 60_000;
@@ -192,6 +198,23 @@ function resolvePair(patientSetId?: string): Promise<SelectedPair> {
   return selectNextPair(getStudentProfile(), resolveAllowedRecordIds(patientSetId));
 }
 
+/** Explicit pair for the conversation driver; the ids must exist. */
+function resolveExplicitPair(pair: { recordId: string; personaId: string }): SelectedPair {
+  const record = findRecord(pair.recordId);
+
+  if (!record) {
+    throw new SessionError("Record not found", "not_found", 404);
+  }
+
+  const persona = findPersona(pair.personaId);
+
+  if (!persona) {
+    throw new SessionError("Persona not found", "not_found", 404);
+  }
+
+  return { recordId: record.id, personaId: persona.id };
+}
+
 function isUniqueViolation(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -276,7 +299,9 @@ export async function createDraft(input: CreateDraftInput = {}): Promise<DraftVi
   deleteDraftsOlderThan(Date.now() - DRAFT_TTL_MS);
 
   const draftId = crypto.randomUUID();
-  const pair = await resolvePair(input.patientSetId);
+  const pair = input.pair
+    ? resolveExplicitPair(input.pair)
+    : await resolvePair(input.patientSetId);
   const draft = await buildDraftRecord(draftId, pair);
 
   insertDraft(draft);
@@ -743,9 +768,60 @@ const MOOD_DONE_WAIT_MS = 2_500;
  */
 const moodAssessmentSequence = new Map<string, number>();
 
+const MOOD_TRACE_LIMIT = 50;
+const MOOD_TRACE_SESSION_LIMIT = 200;
+
+/** Latest assessments per session, oldest first. Inspected by tests and the driver. */
+const moodTraces = new Map<string, MoodAssessment[]>();
+
+/**
+ * The mood assessments kept for one session, oldest first, at most the last
+ * 50. An empty array means no assessment ran in this process. In-memory only:
+ * a restart clears the trace, just like the voice call state.
+ */
+export function getMoodTrace(sessionId: string): MoodAssessment[] {
+  return [...(moodTraces.get(sessionId) ?? [])];
+}
+
+function recordMoodAssessment(sessionId: string, assessment: MoodAssessment): void {
+  const entries = moodTraces.get(sessionId) ?? [];
+
+  entries.push(assessment);
+  moodTraces.delete(sessionId);
+  moodTraces.set(sessionId, entries.slice(-MOOD_TRACE_LIMIT));
+
+  if (moodTraces.size > MOOD_TRACE_SESSION_LIMIT) {
+    const oldest = moodTraces.keys().next().value;
+
+    if (oldest !== undefined) {
+      moodTraces.delete(oldest);
+    }
+  }
+
+  const confidence =
+    assessment.confidence === undefined ? "n/a" : assessment.confidence.toFixed(2);
+  const score = assessment.score === undefined ? "n/a" : assessment.score.toFixed(2);
+  const error = assessment.error ? ` error=${assessment.error.replace(/\s+/g, " ")}` : "";
+
+  console.info(
+    `[session] mood ${sessionId}: ${assessment.previousMood} -> ${assessment.mood} ` +
+      `(${assessment.provider}, choice=${assessment.rawChoice ?? "none"}, confidence=${confidence}, score=${score}, ` +
+      `outcome=${assessment.outcome}, ${assessment.latencyMs}ms, context=${assessment.contextLines})${error}`,
+  );
+}
+
 function nextMoodAssessmentSequence(sessionId: string): number {
   const next = (moodAssessmentSequence.get(sessionId) ?? 0) + 1;
   moodAssessmentSequence.set(sessionId, next);
+
+  if (moodAssessmentSequence.size > MOOD_TRACE_SESSION_LIMIT) {
+    const oldest = moodAssessmentSequence.keys().next().value;
+
+    if (oldest !== undefined && oldest !== sessionId) {
+      moodAssessmentSequence.delete(oldest);
+    }
+  }
+
   return next;
 }
 
@@ -775,21 +851,23 @@ function startMoodAssessment(
   const previousMood =
     session.mood ?? (persona ? demeanourFromEmotion(persona.baselineEmotion) : "neutral");
 
-  return assessMood({ persona, briefing, previousMood, utterances }).then((mood) => {
+  return assessMoodDetailed({ persona, briefing, previousMood, utterances }).then((assessment) => {
+    recordMoodAssessment(session.id, assessment);
+
     if (!isLatestMoodAssessment(session.id, sequence)) {
       console.info(
-        `[session] dropping stale mood "${mood}" for ${session.id} (sequence ${sequence})`,
+        `[session] dropping stale mood "${assessment.mood}" for ${session.id} (sequence ${sequence})`,
       );
       return null;
     }
 
     try {
-      setSessionMood(session.id, mood);
+      setSessionMood(session.id, assessment.mood);
     } catch (error) {
       console.error(`[session] storing the mood for ${session.id} failed`, error);
     }
 
-    return mood;
+    return assessment.mood;
   });
 }
 
@@ -1195,3 +1273,12 @@ function persistStudentTranscript(
 
   return groups.length;
 }
+
+export type { MoodAssessment, MoodContext } from "./mood.js";
+export {
+  simulateConversation,
+  SIMULATED_SDP_OFFER,
+  type SimulateConversationInput,
+  type SimulatedConversation,
+  type SimulatedTurn,
+} from "./simulate.js";

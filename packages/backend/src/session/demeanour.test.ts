@@ -9,6 +9,10 @@ describe("demeanourFromEmotion", () => {
       "nervous",
       "scared of hospitals",
       "fearful",
+      "frightened",
+      "terrified",
+      "panicky",
+      "panicked",
       "concerned",
       "apprehensive",
     ]) {

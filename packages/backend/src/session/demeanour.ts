@@ -8,7 +8,7 @@ const PAIN = /\b(pain|painful|hurting|hurts|agony|agonising|agonizing|distressed
 const ANGRY =
   /\b(angry|anger|irritated|irritable|annoyed|frustrated|hostile|impatient)\b/i;
 const WORRIED =
-  /\b(anxious|anxiety|worried|worry|nervous|scared|afraid|fear|fearful|concerned|uneasy|tense|apprehensive)\b/i;
+  /\b(anxious|anxiety|worried|worry|nervous|scared|afraid|fear|fearful|frightened|terrified|panicky|panicked|concerned|uneasy|tense|apprehensive)\b/i;
 
 /** Maps the persona's free-text baseline emotion to the opening demeanour. */
 export function demeanourFromEmotion(baselineEmotion: string): PatientDemeanour {
