@@ -1,6 +1,6 @@
 import type { ChecklistItem, Complexity, Feedback, SchedulerState, Sex } from "@app/shared";
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const createdAt = integer("created_at")
   .notNull()
@@ -107,3 +107,24 @@ export const studentProfile = sqliteTable("student_profile", {
     .notNull()
     .default(sql`(unixepoch() * 1000)`),
 });
+
+/**
+ * Semantic vectors for records and personas, used by the scheduler's latent
+ * case selection. Rows are keyed by entity kind and id; `textHash` covers the
+ * model name and embedded text, so a changed record or model is re-embedded.
+ * `mapX`/`mapY` hold the 2D case-map projection (records only).
+ */
+export const embeddings = sqliteTable(
+  "embeddings",
+  {
+    kind: text("kind", { enum: ["record", "persona"] }).notNull(),
+    entityId: text("entity_id").notNull(),
+    model: text("model").notNull(),
+    textHash: text("text_hash").notNull(),
+    vector: text("vector", { mode: "json" }).$type<number[]>().notNull(),
+    mapX: real("map_x"),
+    mapY: real("map_y"),
+    createdAt,
+  },
+  (table) => [primaryKey({ columns: [table.kind, table.entityId] })],
+);

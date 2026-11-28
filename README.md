@@ -37,7 +37,13 @@ pnpm dev
 - Web app: http://localhost:5173
 - API: http://localhost:3000
 
-On a fresh database the backend seeds 30 medical records and 15 personas
+Case selection uses local sentence embeddings (transformers.js). On first start
+the backend downloads the model (about 35 MB) into `packages/backend/data/models`;
+set `EMBEDDINGS=hash` to stay fully offline. The dashboard shows the resulting
+case map. After pulling new seed cases into an existing database, run
+`pnpm --filter @app/backend seed`.
+
+On a fresh database the backend seeds 102 medical records and 30 personas
 automatically. The SQLite file defaults to `packages/backend/data/app.db`;
 `DATABASE_URL` overrides it, and `:memory:` is supported for tests.
 

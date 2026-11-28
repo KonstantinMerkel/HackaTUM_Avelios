@@ -8,8 +8,7 @@ import type {
 } from "@app/shared";
 import { evaluateSession } from "../evaluation/index.js";
 import {
-  getStudentProfile,
-  selectPair,
+  selectNextPair,
   updateProfileAfterFeedback,
   type SelectedPair,
 } from "../scheduler/index.js";
@@ -51,8 +50,8 @@ function noPairError(): SessionError {
  * Asks the scheduler for an unused record/persona pair. The scheduler never
  * repeats a pair, because the conversation would repeat.
  */
-function resolvePair(): SelectedPair {
-  return selectPair(getStudentProfile());
+function resolvePair(): Promise<SelectedPair> {
+  return selectNextPair();
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -106,7 +105,7 @@ async function createSession(
  */
 export async function startSession(input: StartSessionInput = { mode: "text" }): Promise<Session> {
   const sessionId = crypto.randomUUID();
-  const pair = resolvePair();
+  const pair = await resolvePair();
 
   try {
     return await createSession(sessionId, pair, input.mode);
@@ -116,7 +115,7 @@ export async function startSession(input: StartSessionInput = { mode: "text" }):
     }
   }
 
-  const retryPair = resolvePair();
+  const retryPair = await resolvePair();
 
   return createSession(sessionId, retryPair, input.mode);
 }

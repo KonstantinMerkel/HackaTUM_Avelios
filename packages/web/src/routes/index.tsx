@@ -27,7 +27,7 @@ function HomePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
+      <Card className="welcome-card">
         <CardHeader>
           <CardTitle className="text-2xl">Colloquium Medicum</CardTitle>
           <CardDescription className="text-base">
@@ -98,7 +98,7 @@ interface StepCardProps {
 
 function StepCard({ icon, title, text }: StepCardProps) {
   return (
-    <Card size="sm" className="h-full">
+    <Card size="sm" className="step-card h-full">
       <CardHeader>
         <div className="flex items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground">

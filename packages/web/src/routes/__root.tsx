@@ -6,18 +6,21 @@ export const Route = createRootRoute({
 
 function RootLayout() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b">
-        <nav className="mx-auto flex max-w-4xl gap-4 p-4 text-sm">
-          <Link to="/" activeProps={{ className: "font-semibold underline" }}>
-            Train
-          </Link>
-          <Link to="/dashboard" activeProps={{ className: "font-semibold underline" }}>
-            Dashboard
-          </Link>
-        </nav>
+    <div className="app-shell min-h-screen bg-background text-foreground">
+      <header className="app-header">
+        <div className="app-header-inner mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 p-4">
+          <span className="app-name">Colloquium Medicum</span>
+          <nav className="app-navigation flex gap-1 text-sm">
+            <Link to="/" activeProps={{ className: "font-semibold underline" }}>
+              Train
+            </Link>
+            <Link to="/dashboard" activeProps={{ className: "font-semibold underline" }}>
+              Dashboard
+            </Link>
+          </nav>
+        </div>
       </header>
-      <main className="mx-auto max-w-4xl p-4">
+      <main className="app-content mx-auto max-w-4xl p-4">
         <Outlet />
       </main>
     </div>

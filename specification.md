@@ -106,6 +106,8 @@ At session start the backend builds the session patient:
 - After each session the student gets a score per skill (see Feedback).
 - Spaced repetition works on underlying patterns, not on concrete records or personas: weak skills, often-missed checklist categories, and topics the student struggled with come back sooner.
 - For the next session a record is picked from the database that covers these weak patterns disproportionately often, combined with a persona the student has not seen with that record. Concrete conversations are never repeated, so cases cannot be memorised.
+- Selection is latent: records and personas are embedded locally, weak topics and categories become points in the record embedding space, and the draw favours a weighted cluster while staying unlike the recently played records. A share of draws explores instead, and records played in the last few sessions are strongly discouraged. Without stored embeddings the selection falls back to the plain pattern-weighted draw.
+- The dashboard case map shows every record placed by clinical similarity, marks played cases and outlines the focus areas the next draw can come from. It never reveals diagnoses or checklists.
 
 ### 4. Timer and time effectiveness
 - A timer is visible to the student during the conversation. It shows the elapsed time and the time remaining until the hard limit, and warns the student as the limit approaches.
@@ -150,6 +152,7 @@ At session start the backend builds the session patient:
 - A radar chart of the skill scores (conversation balance, empathy, goal-directedness, lay comprehensibility, time effectiveness). Conversation balance only includes voice sessions.
 - The radar uses recent-window averages for the conversation skills, while the time effectiveness axis covers all evaluated sessions. Its tooltip shows the average score, the share finished within the expected duration, and the counts per verdict.
 - A trend line per metric across sessions, including fulfillment.
+- A case map of every record, placed by embedding similarity, with played cases marked and the scheduler's focus areas outlined.
 - Checklist categories the student misses most often (e.g. "medication asked about in only 40% of sessions").
 - A session list: selecting a session opens its direct feedback, including its fulfillment graph.
 - The weak areas found here feed the spaced-repetition scheduling (Feature 3).

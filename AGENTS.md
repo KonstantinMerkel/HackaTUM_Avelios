@@ -25,6 +25,7 @@ colloquium-medicum/
       src/session.ts    Session, Utterance, SessionView, SSE events
       src/feedback.ts   metrics, markers, fulfillment, Feedback
       src/dashboard.ts  Dashboard aggregates
+      src/case-map.ts   CaseMap (2D case embedding map with focus areas)
       src/profile.ts    StudentProfile and scheduler state
       src/index.ts      re-exports everything
       dist/             tsc output (gitignored)
@@ -39,7 +40,8 @@ colloquium-medicum/
       src/session/      startSession, sendStudentMessage, endSession, reads/views
       src/runner/       patient prompt and token stream
       src/evaluation/   standard checklist and session scoring
-      src/scheduler/    profile state, pair selection, spaced repetition
+      src/embedding/    record/persona embeddings (transformers.js or hash), sync, 2D projection
+      src/scheduler/    profile state, latent pair selection, spaced repetition, case map
       src/dashboard/    long-term aggregates
       src/routes/       thin Hono sub-apps for import, session, feedback, dashboard
       src/app.test.ts   smoke test
@@ -63,7 +65,7 @@ colloquium-medicum/
       src/routes/session.$sessionId.feedback.tsx  direct feedback page
       src/components/session/     briefing, conversation, timer, end dialog, queries
       src/components/feedback/    direct feedback views (metrics, fulfillment, transcript)
-      src/components/dashboard/   radar, trends, weakest metric, session list
+      src/components/dashboard/   radar, trends, weakest metric, session list, case map
       src/components/ui/    shadcn components
       src/lib/api.ts    typed hc client
       src/lib/sse.ts    POST SSE consumer for patient replies
@@ -108,7 +110,7 @@ pnpm dlx shadcn@latest add <component>
 
 ## End-to-end check
 
-`pnpm e2e` runs `scripts/e2e.mjs`. It rebuilds shared, picks free ports, starts the API and Vite against a temporary SQLite database with `LLM_MOCK=1` and `DECISION_MOCK=1`, verifies seeding (30 records, 15 personas), imports `case-acute-chest-pain.pdf`, then runs three sessions through the UI with `agent-browser`: briefing, eight questions, end with a suspected diagnosis, feedback, dashboard, session list, transcript deep link, and a mobile viewport. It also verifies the timer and its hard-limit countdown, the time-limit auto-end, the all-sessions time-effectiveness radar axis and its aggregate tooltip, that no record/persona pair repeats, and that `SessionView` exposes neither the diagnosis nor the checklist nor the expected duration. Every scored session must report `feedback.evaluator === "jev"`. A second short-lived API process, started without `DECISION_MOCK` and against its own temporary database, scores one session through the text LLM mock and must report `feedback.evaluator === "llm"`, so both evaluation paths are exercised. The browser flow also checks, when the evaluator gates a signal, the uncertain transcript marker on the feedback page. Screenshots land in `.e2e/` (gitignored); server logs from the last failure go to `.e2e/last-failure.log`.
+`pnpm e2e` runs `scripts/e2e.mjs`. It rebuilds shared, picks free ports, starts the API and Vite against a temporary SQLite database with `LLM_MOCK=1`, `DECISION_MOCK=1` and `EMBEDDINGS=hash` (override by exporting `EMBEDDINGS`), verifies seeding (102 records, 30 personas), imports `case-acute-chest-pain.pdf`, then runs three sessions through the UI with `agent-browser`: briefing, eight questions, end with a suspected diagnosis, feedback, dashboard, session list, transcript deep link, and a mobile viewport. It also verifies the timer and its hard-limit countdown, the time-limit auto-end, the all-sessions time-effectiveness radar axis and its aggregate tooltip, that no record/persona pair repeats, and that `SessionView` exposes neither the diagnosis nor the checklist nor the expected duration. It checks that the case map shows every record, marks played sessions and leaks no diagnosis. Every scored session must report `feedback.evaluator === "jev"`. A second short-lived API process, started without `DECISION_MOCK` and against its own temporary database, scores one session through the text LLM mock and must report `feedback.evaluator === "llm"`, so both evaluation paths are exercised. The browser flow also checks, when the evaluator gates a signal, the uncertain transcript marker on the feedback page. Screenshots land in `.e2e/` (gitignored); server logs from the last failure go to `.e2e/last-failure.log`.
 
 The script uses the HTTP flow when agent-browser cannot launch a browser, and says why. Switches: `E2E_MODE=api` (force HTTP), `E2E_KEEP=1` (keep the temporary database and logs), `E2E_HEADFUL=1` (show the browser). On machines where Chromium is missing shared libraries, point `LD_LIBRARY_PATH`/`FONTCONFIG_FILE` at a user-space library prefix or use `E2E_MODE=api`; do not install system packages as part of the test. The Vite proxy target is `VITE_API_PROXY_TARGET` (default `http://localhost:3000`), which is how the E2E app reaches its random backend port.
 
@@ -131,6 +133,7 @@ All routes are mounted in `packages/backend/src/app.ts` and typed through `AppTy
 - `POST /api/sessions/:id/end` `{ suspectedDiagnosis? }`
 - `GET /api/sessions/:id/feedback`
 - `GET /api/dashboard`
+- `GET /api/dashboard/case-map` (CaseMap; syncs embeddings first)
 
 There is no `/api/patients` endpoint; records and personas replace the old patient model.
 
@@ -152,7 +155,8 @@ Each backend module is owned by one feature agent. Keep changes inside your modu
 - `src/session`: session lifecycle, transcript persistence, time-limit auto-end, student-visible views, post-session evaluation/scheduler hooks.
 - `src/runner`: patient system prompt, structured case-data block, deterministic runner mock and patient token stream.
 - `src/evaluation`: standard checklist, session scoring, diagnosis comparison, persisted feedback. Provider-neutral `SessionSignals` (`signals.ts`) come from `fromDecider` (typed questions, one request per student turn, per patient turn and one diagnosis request) or `fromLlm`; metrics consume only signals. Signals below the noul (0.7/0.3) or choice (0.6) confidence thresholds are gated to the conservative reading and marked `uncertain` on transcript markers. A throwing decider falls back to the text LLM.
-- `src/scheduler`: single local `student_profile`, pair selection and pattern-based spaced repetition. Patterns are skills (`skill:<metric>`), checklist categories and record topics, each with strength, ease, interval, due session and review count. `selectPair` never repeats a record/persona pair, `updateProfileAfterFeedback` is idempotent per session id, and `getSchedulerSummary` exposes a debug view.
+- `src/scheduler`: single local `student_profile`, pair selection and pattern-based spaced repetition. Patterns are skills (`skill:<metric>`), checklist categories and record topics, each with strength, ease, interval, due session and review count. Time effectiveness is the `skill:timeEffectiveness` pattern; legacy `timeManagement` state is ignored and pruned by `normaliseState`. `selectPair` never repeats a record/persona pair, `updateProfileAfterFeedback` is idempotent per session id, and `getSchedulerSummary` exposes a debug view. Latent selection (`latent.ts`): weak topics and categories become points in the centred record embedding space, are clustered with weighted k-medoids (k from 1 to 4 chosen by silhouette, minimum 0.25; singletons use a baseline spread of 0.5), one cluster is drawn by weight and candidates are ranked by MMR (close to the cluster, far from the last five records). 20% of draws explore instead (`SCHEDULER_EXPLORATION_RATE`). Personas are penalised by similarity to the last three. The latent factor multiplies the scalar weight; without stored vectors the draw is the plain scalar draw. `selectNextPair` syncs embeddings first; `getCaseMap` builds the dashboard map and never exposes diagnoses or checklists. The scalar record weight trains goal-directedness through checklist categories and topics, not complexity or time management.
+- `src/embedding`: `syncEmbeddings` embeds new or changed records and personas (keyed by model plus text hash), removes orphans and recomputes the UMAP case-map projection when records change or on server start. Falls back to the hash embedder for ten minutes when the model cannot load. `loadVectors` returns centred unit vectors of the dominant model.
 - `src/dashboard`: long-term aggregates. The radar's time-effectiveness axis uses the global aggregate over all evaluated sessions while the other axes use the recent window; the aggregate is also exposed as `Dashboard.timeEffectiveness` for the radar tooltip.
 - `src/routes`: thin HTTP adapters; validate with shared schemas and call module functions.
 - `src/llm`: provider seam and mock registry; owned by the foundation.
@@ -163,10 +167,12 @@ Each backend module is owned by one feature agent. Keep changes inside your modu
 ## Database
 
 - SQLite through `better-sqlite3`; `DATABASE_URL` selects the file path and `:memory:` is supported for tests.
-- `src/db/client.ts` runs Drizzle migrations when imported. `pnpm --filter @app/backend db:migrate` remains available for explicit runs.
+- `src/db/client.ts` runs Drizzle migrations when imported. `pnpm --filter @app/backend db:migrate` remains available for explicit runs, but it skips the legacy repair below; open an old local database through the app/client once.
 - JSON columns use Drizzle text mode `json`; list and object fields are stored as JSON, not as joined tables.
+- `embeddings` holds one row per record or persona (`kind`, `entity_id`) with model, text hash, JSON vector and record map coordinates.
 - `records.content_hash` and `personas.content_hash` are unique. `sessions` has a unique `(record_id, persona_id)` index.
-- Schema changes: edit `src/db/schema.ts`, run `pnpm --filter @app/backend db:generate`, commit the generated SQL and meta files. SQLite cannot add a NOT NULL column to a populated table without a default, so the `hard_limit_minutes` migration adds it with a temporary default and backfills `ceil(expected_duration_minutes * 1.5)`.
+- Schema changes: edit `src/db/schema.ts`, run `pnpm --filter @app/backend db:generate`, commit the generated SQL and meta files. SQLite cannot add a NOT NULL column to a populated table without a default, so migration `0002_supreme_swordsman` adds `hard_limit_minutes` with a temporary default and backfills `ceil(expected_duration_minutes * 1.5)`. The upstream embeddings migration stays `0001_robust_saracen` because teammates may already have applied it.
+- Databases that applied the pre-merge `0001_slow_barracuda` hard-limit migration carry its newer timestamp, so Drizzle would skip the embeddings migration and fail on the duplicate column. `repairLegacyHardLimitMigration` in `src/db/client.ts` repairs that shape on startup: it creates the embeddings table when missing, backfills the hard limit and records the pending migrations. Fresh databases are untouched. A database that applied both old migrations still works.
 
 ## LLM and environment
 
@@ -200,6 +206,10 @@ Environment variables (see `packages/backend/.env.example`):
 | `TYPESAFE_BASE_URL` | TypeSafe API base URL | `https://api.typesafe.ai` |
 | `JEV_MODEL` | Jev model ID or alias | `jev-1.14.0` |
 | `DECISION_MOCK` | Force the deterministic decision mock with `1` | unset |
+| `EMBEDDINGS` | `hash` for the offline hash embedder (tests, E2E), otherwise the local model | unset (local model) |
+| `EMBEDDING_MODEL` | transformers.js model id | `Xenova/bge-small-en-v1.5` |
+| `EMBEDDING_CACHE_DIR` | Model download cache | `packages/backend/data/models` |
+| `SCHEDULER_EXPLORATION_RATE` | Share of draws that ignore focus clusters | `0.2` |
 
 Evaluator requests to gpt-oss models are sent with `reasoning_effort: "low"` and `include_reasoning: false`, so a long reasoning pass does not consume the JSON answer. The evaluator prompt carries a rubric and must cite transcript utterance ids; invalid output fails conservatively in the evaluation module.
 
@@ -228,7 +238,14 @@ const unregister = registerDecisionMockHandler((state, questions) => ({
 - `@app/shared` is compiled to `dist` with tsc and consumed through its package exports. Build it before typechecking dependents: root `dev`, `typecheck` and `test` scripts handle this, and `pnpm -r build` is topological. Relative imports inside shared use `.js` extensions.
 - `src/routeTree.gen.ts` is generated by TanStack Router and committed. Never edit it by hand; regenerate with the Vite plugin or `tsr generate`.
 - shadcn/ui components under `src/components/ui/` are generated source. Keep them as-is unless a change is explicitly needed.
-- Keep the `data-testid` hooks in the UI stable; `scripts/e2e.mjs` relies on `start-case`, `briefing`, `begin-conversation`, `chat-input`, `send-message`, `student-message`, `patient-message`, `timer`, `end-conversation`, `suspected-diagnosis`, `submit-end`, `feedback-page`, `metric-score`, `forgotten-items`, `diagnosis-comparison`, `fulfillment-chart`, `transcript`, `next-case`, `dashboard-page`, `radar-chart`, `trend-chart`, `missed-categories`, `weakest-metric`, `session-list`, and `session-list-item`.
+- Keep the `data-testid` hooks in the UI stable; `scripts/e2e.mjs` relies on `start-case`, `briefing`, `begin-conversation`, `chat-input`, `send-message`, `student-message`, `patient-message`, `timer`, `end-conversation`, `suspected-diagnosis`, `submit-end`, `feedback-page`, `metric-score`, `forgotten-items`, `diagnosis-comparison`, `fulfillment-chart`, `transcript`, `next-case`, `dashboard-page`, `radar-chart`, `trend-chart`, `missed-categories`, `weakest-metric`, `session-list`, `session-list-item`, `case-map`, and `case-map-focus`.
 - Run `pnpm e2e` after changes to the session, evaluation, dashboard or web flow. It uses a temporary database and does not touch `packages/backend/data/app.db`. `.e2e/` is gitignored; do not commit screenshots.
 - No emojis, no em dashes.
-- Dependencies with install scripts must be approved via `allowBuilds` in `pnpm-workspace.yaml` (`pnpm approve-builds`), otherwise `pnpm install` fails.
+- Dependencies with install scripts must be approved via `allowBuilds` in `pnpm-workspace.yaml` (`pnpm approve-builds`), otherwise `pnpm install` fails. `onnxruntime-node` and `protobufjs` are deliberately denied: the CPU binary ships in the package and the scripts are optional.
+
+## Frontend visual theme
+
+- The clinical UI theme lives in `packages/web/src/index.css`: shared CSS variables, Tailwind `@theme inline` aliases, and presentation rules targeting shadcn `data-slot` attributes and semantic view classes. Keep generated UI components unchanged when the central theme can express the styling.
+- The light theme uses white panels, navy text, blue actions, fine borders, 6–8px controls and 16–20px panels. Existing content widths and Tailwind breakpoints remain in place; motion respects `prefers-reduced-motion`.
+- Inter is self-hosted at `packages/web/public/fonts/InterVariable.woff2`, obtained from the official `rsms/inter` project (`docs/font-files/InterVariable.woff2`); its SIL Open Font License is included as `OFL.txt`. Do not copy Avelios logos, proprietary fonts, screenshots or other brand assets into the product.
+- `app-*`, `welcome-card`, `step-card`, `conversation-*`, `transcript-turn`, and `summary-stat` classes are presentation hooks. Preserve all existing props, event handlers, state, API calls and test IDs when adjusting them.

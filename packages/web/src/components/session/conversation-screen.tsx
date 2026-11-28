@@ -62,8 +62,8 @@ export function ConversationScreen({
   }
 
   return (
-    <div className="flex h-[calc(100dvh-9rem)] min-h-[32rem] flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="conversation-panel flex h-[calc(100dvh-9rem)] min-h-[32rem] flex-col gap-3">
+      <div className="conversation-header flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-heading text-lg leading-tight font-medium">{session.patientName}</h1>
           <p className="text-xs text-muted-foreground">
@@ -116,7 +116,7 @@ export function ConversationScreen({
         </Alert>
       ) : null}
 
-      <div className="flex-1 overflow-y-auto rounded-xl bg-muted/30 p-3" aria-live="polite">
+      <div className="conversation-transcript min-h-0 flex-1 overflow-y-auto p-3" aria-live="polite">
         {utterances.length === 0 && !pendingStudent && streamedReply === null ? (
           <div className="flex h-full items-center justify-center p-6 text-center">
             <p className="max-w-sm text-sm text-muted-foreground">
@@ -160,7 +160,7 @@ export function ConversationScreen({
         </div>
       </div>
 
-      <form onSubmit={submit} className="flex items-center gap-2">
+      <form onSubmit={submit} className="conversation-composer flex items-center gap-2">
         <Input
           data-testid="chat-input"
           className="h-10"
@@ -215,7 +215,7 @@ function MessageBubble({
     <div
       data-testid={isStudent ? "student-message" : "patient-message"}
       data-pending={pending ? "true" : undefined}
-      className={cn("flex flex-col gap-1", isStudent ? "items-end" : "items-start")}
+      className={cn("transcript-turn flex flex-col gap-2 items-start", isStudent ? "student-turn" : "patient-turn")}
     >
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span className="font-medium">{isStudent ? "You" : patientName}</span>
@@ -227,10 +227,10 @@ function MessageBubble({
       </div>
       <div
         className={cn(
-          "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap",
+          "max-w-full text-sm leading-relaxed break-words whitespace-pre-wrap",
           isStudent
-            ? "rounded-br-md bg-primary text-primary-foreground"
-            : "rounded-bl-md bg-background text-foreground ring-1 ring-foreground/10",
+            ? "student-text text-foreground"
+            : "patient-text text-foreground",
           pending && "opacity-60",
         )}
       >

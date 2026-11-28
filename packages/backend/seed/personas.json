@@ -118,5 +118,125 @@
     "healthLiteracy": "medium",
     "speechStyle": "Apologises often and needs prompting to continue",
     "concerns": ["Blames themself for the illness", "Fears being lectured about their habits"]
+  },
+  {
+    "personalityTraits": ["proud", "minimising"],
+    "baselineEmotion": "composed",
+    "talkativeness": "low",
+    "healthLiteracy": "medium",
+    "speechStyle": "Downplays every symptom with phrases like it's nothing really",
+    "concerns": ["Does not want to be a burden on the family", "Fears losing independence"]
+  },
+  {
+    "personalityTraits": ["well-informed", "demanding"],
+    "baselineEmotion": "tense",
+    "talkativeness": "high",
+    "healthLiteracy": "high",
+    "speechStyle": "Quotes things read online and uses medical terms, sometimes wrongly",
+    "concerns": ["Is convinced it is a rare serious disease", "Distrusts doctors after a past misdiagnosis"]
+  },
+  {
+    "personalityTraits": ["shy", "embarrassed"],
+    "baselineEmotion": "ashamed",
+    "talkativeness": "low",
+    "healthLiteracy": "low",
+    "speechStyle": "Speaks quietly, avoids intimate topics until gently encouraged",
+    "concerns": ["Embarrassed about bodily symptoms", "Worries a family member will find out"]
+  },
+  {
+    "personalityTraits": ["angry", "frustrated"],
+    "baselineEmotion": "angry",
+    "talkativeness": "medium",
+    "healthLiteracy": "medium",
+    "speechStyle": "Starts with complaints about the waiting time and interrupts",
+    "concerns": ["Feels nobody has taken the symptoms seriously so far", "Fears losing a job because of time off"]
+  },
+  {
+    "personalityTraits": ["fatalistic", "resigned"],
+    "baselineEmotion": "hopeless",
+    "talkativeness": "low",
+    "healthLiteracy": "low",
+    "speechStyle": "Short, flat sentences, often says it doesn't matter anyway",
+    "concerns": ["Expects the worst and has stopped hoping", "Worries about who will look after a dependent relative"]
+  },
+  {
+    "personalityTraits": ["chatty", "distractible"],
+    "baselineEmotion": "cheerful",
+    "talkativeness": "high",
+    "healthLiteracy": "low",
+    "speechStyle": "Wanders off into stories about neighbours and holidays",
+    "concerns": ["Is lonely and enjoys the attention", "Secretly worried about a lump not yet mentioned"]
+  },
+  {
+    "personalityTraits": ["precise", "analytical"],
+    "baselineEmotion": "calm",
+    "talkativeness": "medium",
+    "healthLiteracy": "high",
+    "speechStyle": "Gives exact dates and numbers and asks for explanations of reasoning",
+    "concerns": ["Wants to understand every test and its purpose"]
+  },
+  {
+    "personalityTraits": ["non-native speaker", "polite"],
+    "baselineEmotion": "uncertain",
+    "talkativeness": "medium",
+    "healthLiteracy": "low",
+    "speechStyle": "Uses simple English with some grammar mistakes and asks for words to be repeated",
+    "concerns": ["Worries about not being understood", "Unsure whether insurance covers the treatment"]
+  },
+  {
+    "personalityTraits": ["hypochondriac", "detailed"],
+    "baselineEmotion": "anxious",
+    "talkativeness": "high",
+    "healthLiteracy": "medium",
+    "speechStyle": "Lists many symptoms at once, including unrelated ones",
+    "concerns": ["Fears cancer", "Needs explicit reassurance before believing anything"]
+  },
+  {
+    "personalityTraits": ["teenager", "monosyllabic"],
+    "baselineEmotion": "bored",
+    "talkativeness": "low",
+    "healthLiteracy": "low",
+    "speechStyle": "Answers with yeah, no and dunno, opens up when spoken to directly and respectfully",
+    "concerns": ["Does not want parents to hear certain answers", "Worries about missing sport or friends"]
+  },
+  {
+    "personalityTraits": ["religious", "gentle"],
+    "baselineEmotion": "serene",
+    "talkativeness": "medium",
+    "healthLiteracy": "medium",
+    "speechStyle": "Calm and warm, sometimes refers to faith when talking about illness",
+    "concerns": ["Has reservations about certain treatments for religious reasons"]
+  },
+  {
+    "personalityTraits": ["busy", "dismissive"],
+    "baselineEmotion": "impatient",
+    "talkativeness": "low",
+    "healthLiteracy": "high",
+    "speechStyle": "Checks the time, wants quick answers and a prescription",
+    "concerns": ["Has an important meeting and wants to leave fast", "Quietly fears what a serious diagnosis would mean for the career"]
+  },
+  {
+    "personalityTraits": ["grieving", "tearful"],
+    "baselineEmotion": "sad",
+    "talkativeness": "medium",
+    "healthLiteracy": "medium",
+    "speechStyle": "Becomes tearful and connects symptoms to a recent loss",
+    "concerns": ["Recently lost a partner and fears the same illness", "Is not sleeping and barely eating"]
+  },
+  {
+    "personalityTraits": ["suspicious", "evasive"],
+    "baselineEmotion": "defensive",
+    "talkativeness": "low",
+    "healthLiteracy": "medium",
+    "speechStyle": "Asks why each question matters before answering, avoids questions about alcohol and drugs",
+    "concerns": ["Fears information will be passed to the employer or police"]
+  },
+  {
+    "personalityTraits": ["humorous", "self-deprecating"],
+    "baselineEmotion": "nervous",
+    "talkativeness": "high",
+    "healthLiteracy": "medium",
+    "speechStyle": "Makes jokes to cover nervousness, gets serious if the student shows interest",
+    "concerns": ["Uses humour to hide a real fear about the symptom", "Worried about being seen as weak"]
   }
 ]
