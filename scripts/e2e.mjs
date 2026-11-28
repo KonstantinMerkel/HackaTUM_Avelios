@@ -1255,6 +1255,9 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
 
   log(`briefings differ: ${new Set(briefings).size === 3 ? "yes" : "no (pairs checked in DB)"}`);
 
+  // The desktop dashboard is designed for a 1280x900 window; the browser
+  // window here can be shorter, which would clip the session list.
+  ab(["set", "viewport", "1280", "900"]);
   ab(["open", `${webBase}/dashboard`]);
   await waitFor(exists("[data-testid=dashboard-page]"), "the dashboard");
 
@@ -1346,7 +1349,11 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     "session list has three sessions",
   );
 
-  // Open a past session from the dashboard session list.
+  // Open a past session from the dashboard session list. Only that list
+  // scrolls inside its panel, so bring the item into view first.
+  await evaluate(
+    "document.querySelector('[data-testid=session-list-item]')?.scrollIntoView({ block: 'center' })",
+  );
   ab(["click", "[data-testid=session-list-item]"]);
   await waitFor(exists("[data-testid=feedback-page]"), "feedback from the session list");
   await waitFor(exists("[data-testid=transcript]"), "the transcript from the session list");
@@ -1370,6 +1377,9 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
   } else {
     log("weakest metric has no transcript markers; using a feedback moment link instead");
     await waitFor(exists("[data-testid=session-list-item]"), "the dashboard session list");
+    await evaluate(
+      "document.querySelector('[data-testid=session-list-item]')?.scrollIntoView({ block: 'center' })",
+    );
     ab(["click", "[data-testid=session-list-item]"]);
     await waitFor(exists("[data-testid=feedback-page]"), "feedback for the moment link");
     await waitFor(
@@ -1378,6 +1388,16 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     );
     // Moments sit in a collapsed section; open it so the link can be clicked.
     ab(["click", "[data-testid=feedback-moments] > summary"]);
+    // The expanded section can end below the fold; bring the link into view first.
+    await waitFor(
+      `(() => {
+        const link = document.querySelector("[data-testid=feedback-moments] a[href*='u=']");
+        if (!link) return false;
+        link.scrollIntoView({ block: "center" });
+        return true;
+      })()`,
+      "the moment link scrolled into view",
+    );
     ab(["click", "[data-testid=feedback-moments] a[href*='u=']"]);
   }
 

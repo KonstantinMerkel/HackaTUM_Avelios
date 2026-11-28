@@ -201,10 +201,67 @@ function repairDraftBranchMigration(): void {
   recordMigration(draftsEntry);
 }
 
+/**
+ * Databases on the avatar/mood branch applied `0006_natural_bishop`, which
+ * added `sessions.mood`. Its timestamp is older than the upstream
+ * `0006_adorable_ironclad` (`session_investigations`, `records.investigations`)
+ * and `0007_talented_wither` (`sessions.share_token`), and the mood column now
+ * lives after both as `0008_small_slayback`. Drizzle compares only the newest
+ * applied timestamp, so on such a database it would apply the two upstream
+ * migrations (fine, their effects are missing) and then fail on 0008 with a
+ * duplicate column. Bring the database onto the merged chain: apply the
+ * upstream migrations whose effects are structurally missing and record the
+ * mood migration as applied, since its column already exists. The stale
+ * `natural_bishop` row stays behind; it is older than everything else and
+ * Drizzle ignores it. A database on upstream's chain gets 0008 normally.
+ */
+function repairMoodColumnMigration(): void {
+  if (!tableExists("sessions") || !tableHasColumn("sessions", "mood")) {
+    return;
+  }
+
+  const entries = readJournal();
+  const moodEntry = entries.find((entry) => readMigration(entry).sql.includes("ADD `mood`"));
+
+  if (!moodEntry) {
+    return;
+  }
+
+  const latest = lastMigrationWhen();
+
+  if (latest !== null && latest >= moodEntry.when) {
+    return;
+  }
+
+  const investigationsEntry = entries.find(
+    (entry) => entry.tag === "0006_adorable_ironclad",
+  );
+  const shareEntry = entries.find((entry) => entry.tag === "0007_talented_wither");
+
+  if (investigationsEntry && !tableExists("session_investigations")) {
+    applyMigrationEntry(investigationsEntry);
+  } else if (
+    investigationsEntry &&
+    tableExists("records") &&
+    !tableHasColumn("records", "investigations")
+  ) {
+    // The table exists but the column does not: run only its ALTER.
+    sqlite.exec("ALTER TABLE `records` ADD `investigations` text DEFAULT '[]' NOT NULL");
+    recordMigration(investigationsEntry);
+  }
+
+  if (shareEntry && !tableHasColumn("sessions", "share_token")) {
+    applyMigrationEntry(shareEntry);
+  }
+
+  recordMigration(moodEntry);
+}
+
 /** Applied on import so the API and tests always start against a current schema. */
 export function runMigrations(): void {
   repairLegacyHardLimitMigration();
   repairDraftBranchMigration();
+  repairMoodColumnMigration();
   migrate(db, { migrationsFolder });
 }
 

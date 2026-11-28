@@ -5,7 +5,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PatientAvatar } from "@/components/session/patient-avatar";
+import { PatientAvatar, patientAvatarSeed } from "@/components/session/patient-avatar";
 import type { Mood } from "@/components/session/patient-figure";
 import { sessionRevealQuery } from "@/components/session/queries";
 import { sexLabel } from "@/components/session/time";
@@ -19,11 +19,11 @@ function moodFor(emotion: string): Mood {
   }
 
   if (/sad|low|depress|tearful|worr|anxious|scared|afraid|fear/.test(value)) {
-    return "sad";
+    return "worried";
   }
 
   if (/cheer|happy|upbeat|optimis/.test(value)) {
-    return "happy";
+    return "relieved";
   }
 
   return "neutral";
@@ -53,6 +53,7 @@ export function PatientRevealCard({ session, open, onOpenChange }: PatientReveal
       <PatientAvatar
         age={session.age}
         sex={session.sex}
+        seed={patientAvatarSeed(session.patientName, session.age, session.sex)}
         mood={reveal.data ? moodFor(reveal.data.persona.baselineEmotion) : "neutral"}
         speaking={false}
         className="h-12 w-9"
