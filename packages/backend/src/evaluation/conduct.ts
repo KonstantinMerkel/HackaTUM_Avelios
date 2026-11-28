@@ -54,7 +54,12 @@ const RUDE_PATTERNS: { pattern: RegExp; label: string }[] = [
   { pattern: /\bidiot\b/i, label: "rude" },
   { pattern: /\b(that'?s|this\s+is)\s+(nonsense|rubbish|pointless)\b/i, label: "rude" },
   { pattern: /\bdoesn'?t\s+matter\b/i, label: "dismissive" },
-  { pattern: /\bjust\s+tell\s+me\b/i, label: "rushed" },
+  // "Just tell me." rushes; "just tell me so I can help" or "... if anything
+  // worries you" invites the patient to speak and is not flagged.
+  {
+    pattern: /\bjust\s+tell\s+me\b(?![\s,]+(so|if|whenever|when|anything|what(ever)?|how)\b)/i,
+    label: "rushed",
+  },
   { pattern: /\bcome\s+on\b/i, label: "dismissive" },
   { pattern: /\b(yeah|yea|sure)\s+right\b/i, label: "mocking" },
   { pattern: /\b(lol|haha)\b/i, label: "mocking" },

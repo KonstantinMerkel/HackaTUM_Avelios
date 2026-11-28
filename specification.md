@@ -149,7 +149,7 @@ At session start the backend builds the session patient:
 | **Fulfillment** | When the student found what | Cumulative percentage of checklist items uncovered, plotted over session time (message timestamps in text mode) | Step-line chart (x: time, y: % of checklist), each step labelled with the finding; missed items listed below |
 
 ### Long-term dashboard
-- A radar chart of the skill scores (conversation balance, empathy, goal-directedness, lay comprehensibility, time effectiveness). Conversation balance only includes voice sessions.
+- A radar chart of the skill scores (conversation balance, empathy, goal-directedness, lay comprehensibility, time effectiveness). Conversation balance only includes voice sessions; empathy only includes sessions where the patient showed emotion or a turn was flagged as rude, dismissive or unrelated.
 - The radar uses recent-window averages for the conversation skills, while the time effectiveness axis covers all evaluated sessions. Its tooltip shows the average score, the share finished within the expected duration, and the counts per verdict.
 - A trend line per metric across sessions, including fulfillment.
 - A case map of every record, placed by embedding similarity, with played cases marked and the scheduler's focus areas outlined.
