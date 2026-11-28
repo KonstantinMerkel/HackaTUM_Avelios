@@ -192,7 +192,7 @@ List prices span roughly $0.015/min (Nova Sonic, estimated) to $0.235/min (OpenA
 
 ### Inferences
 - At training volumes (say 20 sessions/day of 10 minutes), the absolute monthly spend is small for every option: 6,000 minutes/month costs $90 on Nova, $180 on Gemini, $300 on Ultravox, $450 on Deepgram and $480 on ElevenLabs before LLM. Cost should not decide the architecture; expressiveness and compliance should.
-- Gemini's history re-billing makes long sessions disproportionately expensive. A 15-minute training session is the worst case for Gemini's pricing model, and our sessions are 8 to 23 minutes by hard limit.
+- Gemini's history re-billing makes long sessions disproportionately expensive. A 15-minute training session is the worst case for Gemini's pricing model, and our hard limits run from 12 to 23 minutes (8 to 15 minutes expected).
 - Azure's token pricing is hard to compare with per-minute rates without a workload model; budget a pilot and measure.
 - "Free tier" often excludes production use or has concurrency 1 to 4, which is fine for a single-student local app but not for a class.
 

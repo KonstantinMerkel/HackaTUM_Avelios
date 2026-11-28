@@ -41,7 +41,7 @@ Checklist:
 | `CASE FILE` | no | Header line, ignored |
 | `Source` | no | Text; the uploaded file name wins |
 | `Age` | yes | Integer 0-130 |
-| `Sex` | yes | `male`, `female`, `diverse` (`m`, `f`, `man`, `woman` are accepted) |
+| `Sex` | yes | `male`, `female`, `diverse` (`m`, `f`, `man`, `woman`, `non-binary`, `nonbinary`, `other` are accepted) |
 | `Complexity` | yes | `low`, `medium`, `high` (`moderate` maps to medium) |
 | `Briefing` | yes | Text shown before the session |
 | `Chief complaint` | yes | Text in the patient's words |
@@ -57,8 +57,13 @@ Checklist:
 
 Scalar sections may continue over several lines; the lines are joined with a
 space. List sections take one item per bullet; semicolons also separate items.
-`None`, `none known`, `no known allergies`, `nil` and `n/a` produce an empty
-list.
+`None`, `none known`, `no known allergies`, `nil`, `n/a` and `no` produce an
+empty list.
+
+Labels are case-insensitive. Besides the labels above, the parser accepts
+`Presenting complaint` and `Reason for visit` for chief complaint,
+`Preexisting conditions` for pre-existing conditions, `Medications` for
+medication, `Allergy` for allergies, and `Tags` for topics.
 
 `expectedDurationMinutes` (low 8, medium 12, high 15) and `hardLimitMinutes`
 (low 12, medium 18, high 23) are derived from complexity and never read from
@@ -80,6 +85,19 @@ Categories must be one of the canonical history categories:
 
 Each parsed item gets a generated id of the form `<category>-<n>`, for example
 `current-complaint-1`.
+
+The parser also accepts `gynaecological/reproductive`, `gyn/reproductive` and
+`reproductive history` for `gynecological/reproductive`, and `ros` or
+`review of systems (ros)` for `review of systems`.
+
+## Investigations
+
+The case file has no investigation section. After parsing or extraction, the
+importer asks the extractor model for the significant investigations of the
+case and validates them against the fixed catalogue. Unknown ids and duplicates
+are dropped. A generation failure is logged and the record imports without
+investigations. `scripts/backfill-investigations.ts` writes the bundled
+investigations into `seed/records.json`.
 
 ## Validation and fallback
 
