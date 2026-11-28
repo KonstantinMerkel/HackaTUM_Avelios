@@ -147,8 +147,8 @@ At session start the backend builds the session patient:
 | **Fulfillment** | When the student found what | Cumulative percentage of checklist items uncovered, plotted over session time (message timestamps in text mode) | Step-line chart (x: time, y: % of checklist), each step labelled with the finding; missed items listed below |
 
 ### Long-term dashboard
-- A radar chart of the skill scores (conversation balance, empathy, goal-directedness, lay comprehensibility, time effectiveness), averaged over recent sessions. Conversation balance only includes voice sessions.
-- A time effectiveness card over all evaluated sessions: average score, share finished within the expected duration, and counts per verdict.
+- A radar chart of the skill scores (conversation balance, empathy, goal-directedness, lay comprehensibility, time effectiveness). Conversation balance only includes voice sessions.
+- The radar uses recent-window averages for the conversation skills, while the time effectiveness axis covers all evaluated sessions. Its tooltip shows the average score, the share finished within the expected duration, and the counts per verdict.
 - A trend line per metric across sessions, including fulfillment.
 - Checklist categories the student misses most often (e.g. "medication asked about in only 40% of sessions").
 - A session list: selecting a session opens its direct feedback, including its fulfillment graph.
