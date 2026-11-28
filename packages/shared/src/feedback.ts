@@ -149,6 +149,23 @@ export const DiagnosisComparisonSchema = z.object({
 });
 export type DiagnosisComparison = z.infer<typeof DiagnosisComparisonSchema>;
 
+/** Are the named next steps appropriate, without unnecessary or harmful ones? */
+export const NextStepsCorrectnessSchema = z.enum(["correct", "partial", "incorrect"]);
+export type NextStepsCorrectness = z.infer<typeof NextStepsCorrectnessSchema>;
+
+/** Do the named next steps cover the key steps for the case? */
+export const NextStepsCompletenessSchema = z.enum(["complete", "partial", "incomplete"]);
+export type NextStepsCompleteness = z.infer<typeof NextStepsCompletenessSchema>;
+
+export const NextStepsAssessmentSchema = z.object({
+  /** What the student entered. */
+  entered: z.string(),
+  correctness: NextStepsCorrectnessSchema,
+  completeness: NextStepsCompletenessSchema,
+  explanation: z.string(),
+});
+export type NextStepsAssessment = z.infer<typeof NextStepsAssessmentSchema>;
+
 const FeedbackObjectSchema = z.object({
   sessionId: z.string(),
   metrics: z.array(MetricResultSchema),
@@ -156,6 +173,8 @@ const FeedbackObjectSchema = z.object({
   lacking: z.array(z.string()),
   forgotten: z.array(z.string()),
   diagnosis: DiagnosisComparisonSchema.nullable(),
+  /** Assessment of the entered next steps; null or absent when none were entered. */
+  nextSteps: NextStepsAssessmentSchema.nullable().optional(),
   fulfillment: z.array(FulfillmentPointSchema),
   markers: z.array(TranscriptMarkerSchema),
   checklist: z.array(ChecklistResultSchema),
@@ -182,6 +201,12 @@ function withoutLegacyFeedbackFields(value: unknown): unknown {
 
   const next: Record<string, unknown> = { ...value };
   delete next.expectedDurationMs;
+
+  // Scores stored before next steps existed lack the decision part; drop them
+  // so readers recompute with empty next steps.
+  if (isRecord(next.score) && !("decision" in next.score)) {
+    delete next.score;
+  }
 
   if (Array.isArray(next.metrics)) {
     next.metrics = next.metrics.filter(

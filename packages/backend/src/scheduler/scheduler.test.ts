@@ -433,10 +433,10 @@ describe("updateProfileAfterFeedback", () => {
     expect(state.patterns["skill:timeEffectiveness"]?.lastScore).toBe(70);
     expect(state.patterns["category:medication"]?.lastScore).toBe(0);
     expect(state.patterns["category:allergies"]?.lastScore).toBe(100);
-    // Topics take the clinical score: coverage 1/2 = 50 and partial diagnosis = 50,
-    // weighted 30/30 -> 50.
-    expect(state.patterns["topic:cardiology"]?.lastScore).toBe(50);
-    expect(state.patterns["topic:acute chest pain"]?.lastScore).toBe(50);
+    // Topics take the clinical score: coverage 1/2 = 50 (30%), partial diagnosis
+    // = 50 (15%), no next steps = 0 (15%) -> (15 + 7.5 + 0) / 0.6 = 37.5.
+    expect(state.patterns["topic:cardiology"]?.lastScore).toBe(37.5);
+    expect(state.patterns["topic:acute chest pain"]?.lastScore).toBe(37.5);
     expect(state.missedCategoryCounts.medication).toBe(1);
     expect(state.seenPairs).toEqual([{ recordId: "record-1", personaId: "persona-1" }]);
     expect(state.lastFeedbackAt).not.toBeNull();

@@ -7,6 +7,7 @@ import type {
 import { registerDecisionMockHandler } from "../decision/index.js";
 import { classifyNurseElement, classifyTone, type NurseElement, type Tone } from "./conduct.js";
 import {
+  assessNextStepsText,
   compareDiagnosisText,
   countItemMatches,
   isEmotionalText,
@@ -222,6 +223,24 @@ function diagnosisAnswers(
   return answers;
 }
 
+function nextStepsAnswers(
+  record: JsonObject,
+  questions: Record<string, DecisionQuestion>,
+): Record<string, DecisionMockAnswer> {
+  const hint = assessNextStepsText(asString(record.steps) ?? "");
+  const answers: Record<string, DecisionMockAnswer> = {};
+
+  if ("correctness" in questions) {
+    answers.correctness = choiceAnswer(["correct", "partial", "incorrect"] as const, hint.correctness, 0.85);
+  }
+
+  if ("completeness" in questions) {
+    answers.completeness = choiceAnswer(["complete", "partial", "incomplete"] as const, hint.completeness, 0.85);
+  }
+
+  return answers;
+}
+
 function evaluationDecisionMock(
   state: unknown,
   questions: Record<string, DecisionQuestion>,
@@ -236,6 +255,8 @@ function evaluationDecisionMock(
       return patientTurnAnswers(record ?? {}, questions);
     case "diagnosis":
       return diagnosisAnswers(record ?? {}, questions);
+    case "next-steps":
+      return nextStepsAnswers(record ?? {}, questions);
     default:
       return undefined;
   }

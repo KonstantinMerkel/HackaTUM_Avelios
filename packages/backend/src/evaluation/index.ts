@@ -156,6 +156,7 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
   const hardLimitMs = session.hardLimitMinutes * 60000;
 
   const suspectedDiagnosis = session.suspectedDiagnosis?.trim() ?? null;
+  const enteredNextSteps = session.nextSteps?.trim() ?? null;
   const context: SignalContext = {
     transcript,
     checklist,
@@ -171,6 +172,7 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
     diagnosis: record.diagnosis,
     suspectedDiagnosis:
       suspectedDiagnosis && suspectedDiagnosis.length > 0 ? suspectedDiagnosis : null,
+    nextSteps: enteredNextSteps && enteredNextSteps.length > 0 ? enteredNextSteps : null,
   };
   const signals = await buildSignals(context);
   const coverage = coverageFromSignals(checklist, signals);
@@ -198,6 +200,16 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
         }
       : null;
 
+  const nextSteps =
+    context.nextSteps && signals.nextSteps
+      ? {
+          entered: context.nextSteps,
+          correctness: signals.nextSteps.correctness,
+          completeness: signals.nextSteps.completeness,
+          explanation: signals.nextSteps.explanation,
+        }
+      : null;
+
   const forgotten = checklist
     .filter((entry) => (coverage.get(entry.itemId) ?? null) === null)
     .map(forgottenLabel);
@@ -209,6 +221,7 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
     lacking: lacking(metrics, markers),
     forgotten,
     diagnosis,
+    nextSteps,
     fulfillment,
     markers,
     checklist: checklist.map((entry) => ({

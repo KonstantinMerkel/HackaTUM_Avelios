@@ -433,7 +433,10 @@ async function runApiFlow({ apiBase, db }) {
     const endResponse = await fetch(`${apiBase}/api/sessions/${view.id}/end`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ suspectedDiagnosis: "Acute exacerbation of COPD" }),
+      body: JSON.stringify({
+        suspectedDiagnosis: "Acute exacerbation of COPD",
+        nextSteps: "Pulse oximetry, blood gas and chest X-ray",
+      }),
     });
     const ended = await readJson(endResponse, "end session");
     assert.equal(ended.status, "ended", "session ended");
@@ -552,6 +555,14 @@ async function verifyFeedback(
 
   if (expectDiagnosis) {
     assert.ok(feedback.diagnosis, "diagnosis comparison");
+    assert.ok(feedback.nextSteps, "next steps assessment");
+    assert.ok(
+      ["correct", "partial", "incorrect"].includes(feedback.nextSteps.correctness) &&
+        ["complete", "partial", "incomplete"].includes(feedback.nextSteps.completeness),
+      "next steps judged as correct and complete",
+    );
+    assert.ok(feedback.score && feedback.score.nextSteps > 0, "next steps scored");
+    assert.ok(["good", "mixed", "poor"].includes(feedback.score.decisionLevel), "decision level");
   }
 
   if (expectedEvaluator) {
@@ -617,7 +628,10 @@ async function verifyLlmFallback({ env, dataDir }) {
       await fetch(`${apiBase}/api/sessions/${view.id}/end`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ suspectedDiagnosis: "Acute exacerbation of COPD" }),
+        body: JSON.stringify({
+        suspectedDiagnosis: "Acute exacerbation of COPD",
+        nextSteps: "Pulse oximetry, blood gas and chest X-ray",
+      }),
       }),
       "LLM-fallback end",
     );
@@ -911,6 +925,7 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     ab(["click", "[data-testid=end-conversation]"]);
     await waitFor(exists("[data-testid=submit-end]"), "the end-of-session dialog");
     ab(["fill", "[data-testid=suspected-diagnosis]", "Acute exacerbation of COPD"]);
+    ab(["fill", "[data-testid=next-steps]", "Pulse oximetry, blood gas and chest X-ray"]);
     ab(["click", "[data-testid=submit-end]"]);
     await waitFor(exists("[data-testid=feedback-page]"), "the feedback page");
 

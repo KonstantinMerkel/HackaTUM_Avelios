@@ -64,6 +64,8 @@ export const sessions = sqliteTable(
     endedAt: integer("ended_at"),
     hardLimitMinutes: integer("hard_limit_minutes").notNull(),
     suspectedDiagnosis: text("suspected_diagnosis"),
+    /** Free-text investigations or management the student would do next. */
+    nextSteps: text("next_steps"),
     endReason: text("end_reason", { enum: ["student", "time_limit"] }),
     createdAt,
   },

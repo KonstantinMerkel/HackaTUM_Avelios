@@ -33,6 +33,8 @@ export const SessionSchema = z.object({
   endedAt: z.number().int().nullable(),
   hardLimitMinutes: z.number().int().positive(),
   suspectedDiagnosis: z.string().nullable(),
+  /** Investigations or management the student would do next, free text. */
+  nextSteps: z.string().nullable(),
   endReason: EndReasonSchema.nullable(),
 });
 export type Session = z.infer<typeof SessionSchema>;
@@ -87,6 +89,7 @@ export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
 
 export const EndSessionRequestSchema = z.object({
   suspectedDiagnosis: z.string().min(1).optional(),
+  nextSteps: z.string().min(1).optional(),
 });
 export type EndSessionRequest = z.infer<typeof EndSessionRequestSchema>;
 

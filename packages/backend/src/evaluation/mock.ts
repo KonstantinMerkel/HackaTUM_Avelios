@@ -2,6 +2,7 @@ import type { LlmMessage } from "../llm/index.js";
 import { registerMockHandler } from "../llm/index.js";
 import { matchesNurseResponse } from "./conduct.js";
 import {
+  assessNextStepsText,
   compareDiagnosisText,
   countItemMatches,
   isEmotionalText,
@@ -207,6 +208,8 @@ function evaluatorMock(messages: LlmMessage[]): unknown {
       return analyseEmpathyMock(payload);
     case "diagnosis":
       return compareDiagnosisMock(payload);
+    case "next-steps":
+      return assessNextStepsText(typeof payload.steps === "string" ? payload.steps : "");
     default:
       return {};
   }

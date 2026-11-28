@@ -101,6 +101,7 @@ interface SessionSeed {
   startedAt?: number;
   endedAt?: number | null;
   suspectedDiagnosis?: string | null;
+  nextSteps?: string | null;
   endReason?: "student" | "time_limit";
 }
 
@@ -119,6 +120,7 @@ function insertSession(seed: SessionSeed): void {
       endedAt: seed.endedAt ?? 1_600_000,
       hardLimitMinutes: 18,
       suspectedDiagnosis: seed.suspectedDiagnosis ?? null,
+      nextSteps: seed.nextSteps ?? null,
       endReason:
         seed.endReason ?? ((seed.status ?? "ended") === "ended" ? "student" : null),
     })
@@ -750,6 +752,7 @@ describe("decision-model evaluation", () => {
     endedAt?: number;
     record?: Partial<MedicalRecord>;
     suspectedDiagnosis?: string;
+    nextSteps?: string;
   }
 
   function useLlmEvaluator(): void {
@@ -792,6 +795,7 @@ describe("decision-model evaluation", () => {
       startedAt: scenario.startedAt ?? 1_000_000,
       endedAt: scenario.endedAt ?? 1_020_000,
       suspectedDiagnosis: scenario.suspectedDiagnosis ?? null,
+      nextSteps: scenario.nextSteps ?? null,
     });
     insertUtterances(
       id,
@@ -911,6 +915,37 @@ describe("decision-model evaluation", () => {
       expect(empathy?.score).toBeGreaterThanOrEqual(70);
       expect(goal?.score).toBeGreaterThanOrEqual(60);
       expect(lay?.score).toBeGreaterThanOrEqual(80);
+    }
+  });
+
+  it("judges next steps on both paths and scores empty ones as 0", async () => {
+    const utterances = exchange(["What brings you in today?", "Since when do you have the pain?"]);
+
+    for (const value of await both("steps-targeted", {
+      utterances,
+      suspectedDiagnosis: "myocardial infarction",
+      nextSteps: "ECG, troponin and chest X-ray",
+    })) {
+      expect(value.nextSteps).toMatchObject({
+        entered: "ECG, troponin and chest X-ray",
+        correctness: "correct",
+        completeness: "complete",
+      });
+      expect(value.score?.nextSteps).toBe(100);
+    }
+
+    for (const value of await both("steps-shotgun", {
+      utterances,
+      nextSteps: "ECG, troponin, X-ray, CT, MRI, ultrasound, full blood count, urine test",
+    })) {
+      // A shotgun list is complete but not correct: half the next-steps value.
+      expect(value.nextSteps?.correctness).toBe("incorrect");
+      expect(value.score?.nextSteps).toBe(50);
+    }
+
+    for (const value of await both("steps-empty", { utterances })) {
+      expect(value.nextSteps).toBeNull();
+      expect(value.score?.nextSteps).toBe(0);
     }
   });
 

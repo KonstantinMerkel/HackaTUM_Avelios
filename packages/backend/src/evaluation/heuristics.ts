@@ -321,3 +321,33 @@ export function compareDiagnosisText(suspected: string, actual: string): Diagnos
     explanation: `"${suspected}" does not match the case diagnosis "${actual}".`,
   };
 }
+
+export interface NextStepsHint {
+  correctness: "correct" | "partial" | "incorrect";
+  completeness: "complete" | "partial" | "incomplete";
+  explanation: string;
+}
+
+/** Splits a free-text list of next steps into items ("X-ray, ECG and troponin"). */
+export function splitNextSteps(text: string): string[] {
+  return text
+    .split(/[,;\n]|\band\b|\bthen\b|\+/i)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 1);
+}
+
+/**
+ * Deterministic stand-in for the next-steps judgement in mocks: a few targeted
+ * steps are correct and complete, one step is incomplete, and a long shotgun
+ * list is complete but not correct.
+ */
+export function assessNextStepsText(text: string): NextStepsHint {
+  const count = splitNextSteps(text).length;
+  const correctness = count <= 4 ? "correct" : count <= 6 ? "partial" : "incorrect";
+  const completeness = count >= 3 ? "complete" : count >= 1 ? "partial" : "incomplete";
+  return {
+    correctness,
+    completeness,
+    explanation: `${count} step(s) named; ${correctness === "correct" ? "all targeted" : "includes unneeded steps"}, ${completeness === "complete" ? "key steps covered" : "key steps missing"}.`,
+  };
+}
