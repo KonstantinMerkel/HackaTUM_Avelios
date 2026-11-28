@@ -11,6 +11,7 @@ export const DASHBOARD_WINDOW_SESSIONS = 10;
 
 export const DashboardRadarPointSchema = z.object({
   key: MetricKeySchema,
+  /** Recent-window average, except timeEffectiveness, which is all sessions. */
   average: MetricScoreSchema,
 });
 export type DashboardRadarPoint = z.infer<typeof DashboardRadarPointSchema>;

@@ -219,13 +219,19 @@ export function buildDashboard(): Dashboard {
   );
   const window = evaluated.slice(0, DASHBOARD_WINDOW_SESSIONS);
 
+  const timeEffectiveness = timeEffectivenessSummary(evaluated);
   const radar: DashboardRadarPoint[] = METRIC_KEYS.map((key) => ({
     key,
-    average: average(
-      window
-        .map((session) => scoresForSession(session)[key])
-        .filter((score): score is number => score !== null),
-    ),
+    // Time effectiveness is global so the radar does not misrepresent it as
+    // a recent-window skill; the other axes stay windowed.
+    average:
+      key === "timeEffectiveness"
+        ? timeEffectiveness.averageScore
+        : average(
+            window
+              .map((session) => scoresForSession(session)[key])
+              .filter((score): score is number => score !== null),
+          ),
   }));
 
   const trend: DashboardSessionPoint[] = [...window].reverse().map((session) => ({
@@ -255,6 +261,6 @@ export function buildDashboard(): Dashboard {
     mostMissedCategories: missedCategories(evaluated),
     sessions: summaries,
     weakestMetric: weakestMetric(radar, window),
-    timeEffectiveness: timeEffectivenessSummary(evaluated),
+    timeEffectiveness,
   };
 }

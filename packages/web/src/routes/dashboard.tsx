@@ -15,7 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MissedCategories } from "@/components/dashboard/missed-categories";
 import { SkillRadarChart } from "@/components/dashboard/radar-chart";
 import { SessionList } from "@/components/dashboard/session-list";
-import { TimeEffectivenessCard } from "@/components/dashboard/time-effectiveness";
 import { SkillTrendChart } from "@/components/dashboard/trend-chart";
 import { WeakestMetricCard } from "@/components/dashboard/weakest-metric";
 import { api } from "@/lib/api";
@@ -147,11 +146,14 @@ function DashboardPage() {
           <CardHeader>
             <CardTitle>Skills</CardTitle>
             <CardDescription>
-              Average over the last {dashboard.windowSize} evaluated sessions.
+              Recent-window averages, with time effectiveness across all sessions.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <SkillRadarChart points={dashboard.radar} />
+            <SkillRadarChart
+              points={dashboard.radar}
+              timeEffectiveness={dashboard.timeEffectiveness}
+            />
           </CardContent>
         </Card>
         <WeakestMetricCard
@@ -159,8 +161,6 @@ function DashboardPage() {
           sessions={dashboard.sessions}
         />
       </div>
-
-      <TimeEffectivenessCard summary={dashboard.timeEffectiveness} />
 
       <Card>
         <CardHeader>

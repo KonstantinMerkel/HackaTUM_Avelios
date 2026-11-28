@@ -402,6 +402,12 @@ describe("buildDashboard", () => {
         time_limit: 4,
       },
     });
+
+    const radarByKey = Object.fromEntries(
+      dashboard.radar.map((point) => [point.key, point.average]),
+    );
+    // The window average is 30; the radar must use the all-sessions aggregate.
+    expect(radarByKey.timeEffectiveness).toBe(42);
     expect(dashboard.trend).toHaveLength(DASHBOARD_WINDOW_SESSIONS);
   });
 

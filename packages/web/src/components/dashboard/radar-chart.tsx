@@ -1,4 +1,8 @@
-import type { DashboardRadarPoint } from "@app/shared";
+import type {
+  DashboardRadarPoint,
+  DashboardTimeEffectiveness,
+  MetricKey,
+} from "@app/shared";
 import {
   PolarAngleAxis,
   PolarGrid,
@@ -7,10 +11,10 @@ import {
   RadarChart,
   type BaseTickContentProps,
 } from "recharts";
+import { cn } from "cn";
 import {
   ChartContainer,
   ChartTooltip,
-  ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
 import { METRIC_LABELS } from "./metrics";
@@ -19,29 +23,54 @@ const scoreConfig = {
   score: { label: "Average score", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
-/** Wraps long axis labels so they stay inside the chart on narrow cards. */
-function wrapLabel(value: string): string[] {
-  if (value.length <= 12) {
+function radarLabel(key: MetricKey): string {
+  return key === "timeEffectiveness"
+    ? `${METRIC_LABELS[key]} (all sessions)`
+    : METRIC_LABELS[key];
+}
+
+/** Greedy wrap so long axis labels, including the all-sessions note, stay inside. */
+function wrapLabel(value: string, maxLength = 14): string[] {
+  if (value.length <= maxLength) {
     return [value];
   }
 
-  const hyphen = value.indexOf("-");
+  const words = value.split(" ");
 
-  if (hyphen > 0 && hyphen < value.length - 1) {
-    return [value.slice(0, hyphen + 1), value.slice(hyphen + 1)];
+  if (words.length === 1) {
+    const hyphen = value.indexOf("-");
+
+    if (hyphen > 0 && hyphen < value.length - 1) {
+      return [value.slice(0, hyphen + 1), value.slice(hyphen + 1)];
+    }
+
+    return [value];
   }
 
-  const space = value.indexOf(" ");
+  const lines: string[] = [];
+  let current = "";
 
-  if (space > 0) {
-    return [value.slice(0, space), value.slice(space + 1)];
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+
+    if (current && candidate.length > maxLength) {
+      lines.push(current);
+      current = word;
+      continue;
+    }
+
+    current = candidate;
   }
 
-  return [value];
+  if (current) {
+    lines.push(current);
+  }
+
+  return lines;
 }
 
 function RadarTick({ x, y, textAnchor, payload }: BaseTickContentProps) {
-  const [first, second] = wrapLabel(String(payload.value));
+  const lines = wrapLabel(String(payload.value));
   const xPosition = Number(x);
   const yPosition = Number(y);
 
@@ -53,23 +82,95 @@ function RadarTick({ x, y, textAnchor, payload }: BaseTickContentProps) {
       fontSize={11}
       className="fill-muted-foreground"
     >
-      <tspan x={xPosition} dy={second ? "-0.1em" : "0.35em"}>
-        {first}
-      </tspan>
-      {second ? (
-        <tspan x={xPosition} dy="1.1em">
-          {second}
+      {lines.map((line, index) => (
+        <tspan
+          key={`${line}-${index}`}
+          x={xPosition}
+          dy={index === 0 ? (lines.length > 1 ? "-0.1em" : "0.35em") : "1.1em"}
+        >
+          {line}
         </tspan>
-      ) : null}
+      ))}
     </text>
   );
 }
 
-export function SkillRadarChart({ points }: { points: DashboardRadarPoint[] }) {
-  const data = points.flatMap((point) =>
+interface RadarDatum {
+  key: MetricKey;
+  metric: string;
+  score: number;
+}
+
+interface RadarTooltipProps {
+  active?: boolean;
+  payload?: { payload?: RadarDatum }[];
+  timeEffectiveness: DashboardTimeEffectiveness;
+}
+
+const VERDICT_ROWS = [
+  { key: "within_expected", label: "Finished in good time" },
+  { key: "over_expected", label: "Took longer than expected" },
+  { key: "time_limit", label: "Reached the time limit" },
+] as const;
+
+function RadarTooltip({ active, payload, timeEffectiveness }: RadarTooltipProps) {
+  const datum = payload?.[0]?.payload;
+
+  if (!active || !datum) {
+    return null;
+  }
+
+  return (
+    <div
+      data-testid="radar-tooltip"
+      className="grid min-w-44 gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl"
+    >
+      <p className="font-medium">{datum.metric}</p>
+      <p className="flex items-center justify-between gap-3">
+        <span className="text-muted-foreground">Average score</span>
+        <span className="font-mono font-medium tabular-nums">{Math.round(datum.score)}</span>
+      </p>
+      {datum.key === "timeEffectiveness" ? (
+        <div data-testid="radar-time-details" className="grid gap-1 border-t pt-1.5">
+          <p className="flex items-center justify-between gap-3">
+            <span className="text-muted-foreground">Finished within expected time</span>
+            <span className="font-mono font-medium tabular-nums">
+              {timeEffectiveness.withinExpectedPercent === null
+                ? "n/a"
+                : `${Math.round(timeEffectiveness.withinExpectedPercent)}%`}
+            </span>
+          </p>
+          {VERDICT_ROWS.map(({ key, label }) => (
+            <p key={key} className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">{label}</span>
+              <span className="font-mono font-medium tabular-nums">
+                {timeEffectiveness.verdictCounts[key]}
+              </span>
+            </p>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function SkillRadarChart({
+  points,
+  timeEffectiveness,
+}: {
+  points: DashboardRadarPoint[];
+  timeEffectiveness: DashboardTimeEffectiveness;
+}) {
+  const data: RadarDatum[] = points.flatMap((point) =>
     point.average === null
       ? []
-      : [{ metric: METRIC_LABELS[point.key], score: point.average }],
+      : [
+          {
+            key: point.key,
+            metric: radarLabel(point.key),
+            score: point.average,
+          },
+        ],
   );
 
   const balanceMissing =
@@ -84,10 +185,13 @@ export function SkillRadarChart({ points }: { points: DashboardRadarPoint[] }) {
       ) : (
         <ChartContainer
           config={scoreConfig}
-          className="mx-auto aspect-square max-h-[320px] w-full"
+          className="mx-auto aspect-square max-h-[340px] w-full"
         >
-          <RadarChart data={data} outerRadius="62%">
-            <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+          <RadarChart data={data} outerRadius="50%">
+            <ChartTooltip
+              cursor={false}
+              content={<RadarTooltip timeEffectiveness={timeEffectiveness} />}
+            />
             <PolarGrid />
             <PolarAngleAxis dataKey="metric" tick={(props) => <RadarTick {...props} />} />
             <PolarRadiusAxis angle={90} domain={[0, 100]} tick={false} axisLine={false} />
@@ -107,6 +211,13 @@ export function SkillRadarChart({ points }: { points: DashboardRadarPoint[] }) {
           Conversation balance only counts voice sessions.
         </p>
       ) : null}
+      <p
+        data-testid="radar-scope-note"
+        className={cn("text-center text-xs text-muted-foreground")}
+      >
+        Time effectiveness covers all evaluated sessions; the other skills cover the recent
+        window.
+      </p>
     </div>
   );
 }
