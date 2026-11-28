@@ -34,6 +34,8 @@ export function patientAvatarSeed(patientName: string, age: number, sex: Sex): s
 interface MouthShape {
   d: string;
   fill: string;
+  /** Shows the figure's bared-teeth group; absent for talking shapes. */
+  teeth?: boolean;
 }
 
 const LOOK_RANGE_X = 2.1;
@@ -47,13 +49,18 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-/** Sets the mouth and its clip path inside the rendered figure. */
+/** Sets the mouth, its clip path and the in-pain teeth inside the figure. */
 function applyMouth(root: HTMLElement, shape: MouthShape) {
   const mouth = root.querySelector("#patient-mouth");
   const clip = root.querySelector("#patient-clip-mouth-shape");
+  const teeth = root.querySelector<SVGGElement>("#patient-teeth");
   mouth?.setAttribute("d", shape.d);
   mouth?.setAttribute("fill", shape.fill);
   clip?.setAttribute("d", shape.d);
+
+  if (teeth) {
+    teeth.style.display = shape.teeth ? "" : "none";
+  }
 }
 
 /** Level thresholds for the three speaking mouth shapes. */
@@ -136,7 +143,7 @@ export function PatientAvatar({
       level = next > level ? next : level * 0.8 + next * 0.2;
       const shape = mouthForLevel(level, mood);
 
-      if (!current || current.d !== shape.d) {
+      if (!current || current.d !== shape.d || current.teeth !== shape.teeth) {
         current = shape;
         applyMouth(root, shape);
       }
