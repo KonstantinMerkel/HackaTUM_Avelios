@@ -182,6 +182,7 @@ async function main() {
     DATABASE_URL: databasePath,
     LLM_MOCK: "1",
     DECISION_MOCK: "1",
+    EMBEDDINGS: process.env.EMBEDDINGS ?? "hash",
     GROQ_API_KEY: "",
     TYPESAFE_API_KEY: "",
     VITE_API_PROXY_TARGET: apiBase,
@@ -268,8 +269,8 @@ async function main() {
     log("web app is serving");
 
     const stats = await readJson(await fetch(`${apiBase}/api/import/stats`), "import stats");
-    assert.equal(stats.records, 30, "seeded record count");
-    assert.equal(stats.personas, 15, "seeded persona count");
+    assert.equal(stats.records, 102, "seeded record count");
+    assert.equal(stats.personas, 30, "seeded persona count");
     log(`seed verified: ${stats.records} records, ${stats.personas} personas`);
 
     const fixture = path.join(root, "packages/backend/fixtures/case-acute-chest-pain.pdf");
@@ -279,10 +280,10 @@ async function main() {
     const importResult = await readJson(importResponse, "PDF import");
     assert.ok(["created", "duplicate"].includes(importResult.status), "PDF import status");
     const afterImport = await readJson(await fetch(`${apiBase}/api/import/stats`), "import stats");
-    assert.equal(afterImport.records, 31, "record count after PDF import");
+    assert.equal(afterImport.records, 103, "record count after PDF import");
     log(`fixture PDF imported: ${importResult.status}`);
 
-    db = new DatabaseSync(databasePath, { readOnly: true });
+    db = new DatabaseSync(databasePath, { readOnly: true, timeout: 5000 });
 
     const useBrowserNow = useBrowser && Boolean(findChrome()) && Boolean(process.env.PATH);
 
@@ -313,6 +314,20 @@ async function main() {
     log(
       `dashboard verified: ${dashboard.sessionCount} sessions, weakest ${dashboard.weakestMetric.key}`,
     );
+
+    const caseMap = await readJson(await fetch(`${apiBase}/api/dashboard/case-map`), "case map");
+    const recordCount = db.prepare("SELECT count(*) AS n FROM records").get().n;
+    assert.equal(caseMap.points.length, recordCount, "case map shows every record");
+    // A record can be replayed with another persona, so count sessions, not records.
+    assert.ok(
+      caseMap.points.reduce((sum, point) => sum + point.sessions.length, 0) >= 3,
+      "case map marks played sessions",
+    );
+    const caseMapJson = JSON.stringify(caseMap);
+    for (const row of db.prepare("SELECT diagnosis FROM records").all()) {
+      assert.ok(!caseMapJson.includes(row.diagnosis), `case map leaks diagnosis: ${row.diagnosis}`);
+    }
+    log(`case map verified: ${caseMap.points.length} records, mode ${caseMap.mode}, ${caseMap.focus.length} focus areas`);
 
     await verifyLlmFallback({ env, dataDir });
 
@@ -468,7 +483,7 @@ async function verifyTimeLimit({ apiBase, databasePath }) {
     "time-limit session",
   );
 
-  const writer = new DatabaseSync(databasePath);
+  const writer = new DatabaseSync(databasePath, { timeout: 5000 });
   writer
     .prepare("update sessions set started_at = started_at - ? where id = ?")
     .run((view.hardLimitMinutes + 1) * 60_000, view.id);
@@ -480,7 +495,7 @@ async function verifyTimeLimit({ apiBase, databasePath }) {
   );
   assert.equal(detail.session.status, "ended", "expired session ends on read");
 
-  const reader = new DatabaseSync(databasePath, { readOnly: true });
+  const reader = new DatabaseSync(databasePath, { readOnly: true, timeout: 5000 });
   const row = reader
     .prepare("select status, end_reason from sessions where id = ?")
     .get(view.id);

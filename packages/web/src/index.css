@@ -79,6 +79,9 @@
     --chart-3: #009367;
     --chart-4: #ff9900;
     --chart-5: #f23f81;
+    --map-played: #257de0;
+    --map-focus: #f47230;
+    --map-unplayed: oklch(0.72 0 0);
     --radius: 0.5rem;
     --radius-panel: 1rem;
     --radius-shell: 1.25rem;
@@ -123,6 +126,9 @@
     --chart-3: #5ddab4;
     --chart-4: #ffc36b;
     --chart-5: #ff8ab4;
+    --map-played: #338ced;
+    --map-focus: #e76624;
+    --map-unplayed: oklch(0.6 0 0);
     --sidebar: #0a2042;
     --sidebar-foreground: #a6b4ca;
     --sidebar-primary: #91bdff;

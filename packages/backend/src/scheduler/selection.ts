@@ -1,9 +1,18 @@
 import type { Complexity, Persona, StudentProfile } from "@app/shared";
+import { desc } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { personas, records, sessions } from "../db/schema.js";
+import { loadVectors } from "../embedding/index.js";
 import { SessionError } from "../session/errors.js";
 import { FALLBACK_PATTERN_URGENCY, patternUrgency } from "./patterns.js";
-import type { SelectedPair } from "./types.js";
+import {
+  RECENT_PERSONA_COUNT,
+  RECENT_RECORD_COUNT,
+  buildFocusModel,
+  latentRecordFactors,
+  personaNoveltyFactor,
+} from "./latent.js";
+import type { SelectedPair, SelectionTrace } from "./types.js";
 
 interface RecordCandidate {
   id: string;
@@ -32,6 +41,13 @@ const START_COMPLEXITY_BIAS: Record<Complexity, number> = {
 
 const CHECKLIST_DEPTH_REFERENCE = 8;
 
+/**
+ * Records from the last few sessions are strongly discouraged in every mode:
+ * the pair is new, but the student would already know the diagnosis.
+ */
+const RECENT_REPEAT_SESSIONS = 3;
+const RECENT_REPEAT_FACTOR = 0.02;
+
 function pairKey(recordId: string, personaId: string): string {
   return `${recordId}::${personaId}`;
 }
@@ -49,6 +65,16 @@ function listUsedPairKeys(): Set<string> {
   }
 
   return used;
+}
+
+/** Record and persona ids of the most recent sessions, newest first. */
+function listRecentSessions(limit: number): { recordId: string; personaId: string }[] {
+  return db
+    .select({ recordId: sessions.recordId, personaId: sessions.personaId })
+    .from(sessions)
+    .orderBy(desc(sessions.startedAt))
+    .limit(limit)
+    .all();
 }
 
 function skillUrgency(profile: StudentProfile, key: string): number {
@@ -166,10 +192,15 @@ function noPairError(): SessionError {
 }
 
 /**
- * Picks the next case. Candidate records are scored by how strongly they cover
- * due and weak topics and checklist categories, then combined with the unused
- * persona that best trains the student's weak skills. Pairs already played are
- * never repeated, and a weighted draw keeps the selection varied.
+ * Picks the next case. Each candidate record keeps its scalar weight from the
+ * patterns it trains (topics, checklist categories, complexity) and is
+ * multiplied by a latent factor: weak patterns are clustered in the record
+ * embedding space, one cluster is drawn, and records close to it but unlike
+ * the recently played ones are preferred (MMR). The persona is drawn from the
+ * unused personas for that record, weighted by the skills it trains and by how
+ * different it is from recent personas. Pairs already played are never
+ * repeated, and the weighted draw keeps the selection varied. Without stored
+ * embeddings the latent factor is 1, which is the plain scalar draw.
  */
 export function selectPair(
   profile: StudentProfile,
@@ -218,18 +249,57 @@ export function selectPair(
     throw noPairError();
   }
 
-  const group = pickWeighted(
-    groups,
-    (candidate) => recordWeight(profile, candidate.record, rng),
-    rng,
+  const recordVectors = loadVectors("record").vectors;
+  const personaVectors = loadVectors("persona").vectors;
+  const recent = listRecentSessions(
+    Math.max(RECENT_RECORD_COUNT, RECENT_PERSONA_COUNT, RECENT_REPEAT_SESSIONS),
   );
-  const persona = pickWeighted(
-    group.personas,
-    (candidate) => personaWeight(profile, candidate, rng),
+  const focus = buildFocusModel(profile, recordRows, recordVectors);
+  const { factors, chosenCluster } = latentRecordFactors(
+    focus,
+    groups.map((group) => group.record.id),
+    recordVectors,
+    recent.slice(0, RECENT_RECORD_COUNT).map((row) => row.recordId),
     rng,
   );
 
-  return { recordId: group.record.id, personaId: persona.id };
+  const justPlayed = new Set(recent.slice(0, RECENT_REPEAT_SESSIONS).map((row) => row.recordId));
+  const weights = groups.map(
+    (group) =>
+      Math.max(0.0001, recordWeight(profile, group.record, rng)) *
+      (factors.get(group.record.id) ?? 1) *
+      (justPlayed.has(group.record.id) ? RECENT_REPEAT_FACTOR : 1),
+  );
+  const group = pickWeighted(groups, (candidate) => weights[groups.indexOf(candidate)] ?? 0, rng);
+  const recentPersonaIds = recent.slice(0, RECENT_PERSONA_COUNT).map((row) => row.personaId);
+  const persona = pickWeighted(
+    group.personas,
+    (candidate) =>
+      personaWeight(profile, candidate, rng) *
+      personaNoveltyFactor(candidate.id, personaVectors, recentPersonaIds),
+    rng,
+  );
+
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const clusterTotal = focus.clusters.reduce((sum, cluster) => sum + cluster.weight, 0);
+  const trace: SelectionTrace = {
+    mode: focus.mode,
+    clusters: focus.clusters.map((cluster) => ({
+      patterns: cluster.points.map((point) => point.key),
+      share: clusterTotal === 0 ? 0 : Math.round((cluster.weight / clusterTotal) * 1000) / 1000,
+    })),
+    silhouette: focus.silhouette === null ? null : Math.round(focus.silhouette * 1000) / 1000,
+    chosenCluster,
+    topRecords: groups
+      .map((candidate, index) => ({
+        recordId: candidate.record.id,
+        probability: total === 0 ? 0 : Math.round(((weights[index] ?? 0) / total) * 1000) / 1000,
+      }))
+      .sort((left, right) => right.probability - left.probability)
+      .slice(0, 5),
+  };
+
+  return { recordId: group.record.id, personaId: persona.id, trace };
 }
 
 /** Number of record/persona combinations the student has not played yet. */
