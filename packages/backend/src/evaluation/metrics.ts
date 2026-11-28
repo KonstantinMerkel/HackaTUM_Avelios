@@ -7,7 +7,7 @@ import {
   type SessionMode,
   type TranscriptMarker,
 } from "@app/shared";
-import type { EmpathyAnalysis, TranscriptLine } from "./analysis.js";
+import type { TranscriptLine } from "./analysis.js";
 import type { ChecklistEntry } from "./checklist.js";
 import {
   detectConduct,
@@ -15,14 +15,14 @@ import {
   meaningfulStudentTurns,
   MIN_EVIDENCE_TURNS,
 } from "./conduct.js";
-import { detectJargon, type JargonFlag } from "./jargon.js";
+import type { JargonFlag } from "./jargon.js";
+import { coverageFromSignals, empathyFromSignals, type SessionSignals } from "./signals.js";
 
 export interface MetricInput {
   mode: SessionMode;
   transcript: TranscriptLine[];
   checklist: ChecklistEntry[];
-  coverage: Map<string, string | null>;
-  empathy: EmpathyAnalysis;
+  signals: SessionSignals;
   durationMs: number;
   expectedDurationMs: number;
 }
@@ -199,23 +199,21 @@ function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: Tran
   const rudeFlags = conduct.filter((flag) => flag.kind === "rude");
 
   // A rude, dismissive or unrelated reply cannot count as empathy, even when
-  // the model was generous about it.
-  const opportunities = input.empathy.opportunities.map((opportunity) => {
-    const flag =
-      opportunity.studentUtteranceId === null
-        ? undefined
-        : conductById.get(opportunity.studentUtteranceId);
+  // the evaluator was generous about it.
+  const opportunities = empathyFromSignals(input.transcript, input.signals).map(
+    (opportunity) => {
+      const flag =
+        opportunity.studentUtteranceId === null
+          ? undefined
+          : conductById.get(opportunity.studentUtteranceId);
 
-    if (!opportunity.addressed || !flag) {
-      return opportunity;
-    }
+      if (!opportunity.addressed || !flag) {
+        return opportunity;
+      }
 
-    return {
-      ...opportunity,
-      addressed: false,
-      rationale: `${opportunity.rationale} The reply was ${flag.kind === "rude" ? "rude or dismissive" : "not a response to the emotion"}.`,
-    };
-  });
+      return { ...opportunity, addressed: false };
+    },
+  );
 
   const addressed = opportunities.filter((opportunity) => opportunity.addressed).length;
   const enoughEvidence = studentTurns.length >= MIN_EVIDENCE_TURNS;
@@ -224,7 +222,7 @@ function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: Tran
   let score: number;
   let summary: string;
 
-  if (input.empathy.failed) {
+  if (input.signals.empathyFailed) {
     score = 0;
     summary = "Empathy could not be evaluated reliably, so it is scored conservatively.";
   } else if (opportunities.length === 0) {
@@ -250,7 +248,7 @@ function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: Tran
     summary += ` ${unrelatedFlags.length} unrelated or unintelligible turn(s) were penalised.`;
   }
 
-  if (!enoughEvidence && !input.empathy.failed) {
+  if (!enoughEvidence && !input.signals.empathyFailed) {
     score = Math.min(score, 30);
   }
 
@@ -263,7 +261,7 @@ function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: Tran
         kind: "positive",
         note: studentLine
           ? `Responded to the patient's emotion: "${excerpt(studentLine.text)}"`
-          : opportunity.rationale,
+          : "Responded to the patient's emotion.",
       });
       continue;
     }
@@ -275,7 +273,8 @@ function buildEmpathy(input: MetricInput): { metric: MetricResult; markers: Tran
       kind: "negative",
       note: patientLine
         ? `Missed chance to respond to the patient's emotion: "${excerpt(patientLine.text)}"`
-        : opportunity.rationale,
+        : "Missed chance to respond to the patient's emotion.",
+      uncertain: opportunity.uncertain ? true : undefined,
     });
   }
 
@@ -399,8 +398,9 @@ function buildGoalDirectedness(input: MetricInput): {
   const conduct = detectConduct(input.transcript);
   const conductById = new Map(conduct.map((flag) => [flag.utteranceId, flag]));
   const questions = studentLines.filter((line) => isQuestion(line.text));
+  const coverage = coverageFromSignals(input.checklist, input.signals);
   const coveredStudentIds = new Set(
-    [...input.coverage.values()].filter((id): id is string => id !== null),
+    [...coverage.values()].filter((id): id is string => id !== null),
   );
 
   const irrelevantIds = new Set(
@@ -432,7 +432,7 @@ function buildGoalDirectedness(input: MetricInput): {
 
   const coveredCategories = input.checklist
     .flatMap((entry) => {
-      const utteranceId = input.coverage.get(entry.itemId);
+      const utteranceId = coverage.get(entry.itemId);
       const index = utteranceId ? indexById.get(utteranceId) : undefined;
 
       if (index === undefined) {
@@ -522,6 +522,29 @@ function buildGoalDirectedness(input: MetricInput): {
     }
   }
 
+  // Gated coverage stays uncovered. Surface the uncertainty instead of silently
+  // dropping the item, but only while no other turn covered it.
+  for (const signal of input.signals.uncertain) {
+    if (signal.kind !== "coverage" || signal.itemId === undefined) {
+      continue;
+    }
+
+    if ((coverage.get(signal.itemId) ?? null) !== null) {
+      continue;
+    }
+
+    const entry = input.checklist.find((item) => item.itemId === signal.itemId);
+    markers.push({
+      utteranceId: signal.utteranceId,
+      metric: "goalDirectedness",
+      kind: "negative",
+      uncertain: true,
+      note: entry
+        ? `Could not confirm whether this turn uncovered "${entry.finding}".`
+        : `Could not confirm whether this turn uncovered ${signal.itemId}.`,
+    });
+  }
+
   return {
     metric: {
       key: "goalDirectedness",
@@ -562,7 +585,7 @@ function buildLayComprehensibility(input: MetricInput): {
   metric: MetricResult;
   markers: TranscriptMarker[];
 } {
-  const flags = detectJargon(input.transcript);
+  const flags = input.signals.jargon;
   const uniqueTerms: { term: string; plainAlternative: string }[] = [];
   const firstFlagByTerm = new Map<string, JargonFlag>();
 
@@ -632,6 +655,20 @@ function buildLayComprehensibility(input: MetricInput): {
     });
   }
 
+  for (const signal of input.signals.uncertain) {
+    if (signal.kind !== "jargon") {
+      continue;
+    }
+
+    markers.push({
+      utteranceId: signal.utteranceId,
+      metric: "layComprehensibility",
+      kind: "negative",
+      uncertain: true,
+      note: "Could not confirm whether this turn used unexplained medical jargon.",
+    });
+  }
+
   const baseSummary =
     uniqueTerms.length === 0
       ? `No unexplained jargon. Average sentence length was ${averageSentenceWords} word(s).`
@@ -661,8 +698,9 @@ function coveragePercent(input: MetricInput): number {
     return 0;
   }
 
+  const coverage = coverageFromSignals(input.checklist, input.signals);
   const covered = input.checklist.filter(
-    (entry) => (input.coverage.get(entry.itemId) ?? null) !== null,
+    (entry) => (coverage.get(entry.itemId) ?? null) !== null,
   ).length;
   return Math.round((covered / input.checklist.length) * 100);
 }

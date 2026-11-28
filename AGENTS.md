@@ -34,6 +34,7 @@ colloquium-medicum/
       src/db/schema.ts  records, personas, sessions, utterances, feedback, student_profile
       src/db/client.ts  opens DB, honours DATABASE_URL, runs migrations on import
       src/llm/          LlmClient interface, Groq adapter, deterministic mock
+      src/decision/     DecisionClient seam, Jev adapter, deterministic mock
       src/import/       importPdf, importRecord, importPersona, pseudonymise, seed
       src/session/      startSession, sendStudentMessage, endSession, reads/views
       src/runner/       patient prompt and token stream
@@ -74,7 +75,7 @@ colloquium-medicum/
 - Shared: Zod schemas and inferred types in `@app/shared`.
 - Frontend: React, Vite, TanStack Router (file-based), TanStack Query, Tailwind CSS v4, shadcn/ui, Recharts.
 - Tests: Vitest (backend smoke test, per-package `test` scripts).
-- LLM: Groq through the OpenAI-compatible chat completions API, or the deterministic mock.
+- LLM: Groq through the OpenAI-compatible chat completions API, or the deterministic mock. Typed decision questions go to TypeSafe Jev, or a deterministic decision mock.
 
 ## Commands
 
@@ -134,7 +135,7 @@ There is no `/api/patients` endpoint; records and personas replace the old patie
 - A medical record holds all medical facts, the diagnosis and the case checklist. A persona holds only how the patient talks. A session combines one record with one persona; the pair is unique for the single local student.
 - `SessionView` is the only session shape the student may see. It omits diagnosis, checklist and raw record fields; the chief complaint is only revealed through `briefing`.
 - Skill scores require positive evidence. Empathy is neutral (50), never 100, when the patient showed no emotion; it drops to 0 without substantive student turns or when the evaluator fails. Rude, dismissive, mocking, off-topic and gibberish turns are penalised in empathy and goal-directedness. Lay comprehensibility and time management are capped for near-empty or very short conversations. Do not restore a perfect score as a fallback anywhere in evaluation.
-- Expectation: the patient runner and evaluator only use `getLlm()`, never Groq directly.
+- Expectation: the patient runner and evaluator only use `getLlm()`, never Groq directly. Evaluation prefers `getDecider()` when configured and only writes `Feedback.evaluator` for the provider that actually produced the signals.
 
 ## Module ownership
 
@@ -143,11 +144,12 @@ Each backend module is owned by one feature agent. Keep changes inside your modu
 - `src/import`: PDF and dataset import, pseudonymisation, deduplication by `contentHash`, `getImportStats`. Case-file format in `src/import/FORMAT.md`, sample PDFs in `fixtures/`, synthetic dataset in `seed/`, adapters and `seedIfEmpty` exported from the module.
 - `src/session`: session lifecycle, transcript persistence, time-limit auto-end, student-visible views, post-session evaluation/scheduler hooks.
 - `src/runner`: patient system prompt, structured case-data block, deterministic runner mock and patient token stream.
-- `src/evaluation`: standard checklist, metric scoring, diagnosis comparison, persisted feedback.
+- `src/evaluation`: standard checklist, session scoring, diagnosis comparison, persisted feedback. Provider-neutral `SessionSignals` (`signals.ts`) come from `fromDecider` (typed questions, one request per student turn, per patient turn and one diagnosis request) or `fromLlm`; metrics consume only signals. Signals below the noul (0.7/0.3) or choice (0.6) confidence thresholds are gated to the conservative reading and marked `uncertain` on transcript markers. A throwing decider falls back to the text LLM.
 - `src/scheduler`: single local `student_profile`, pair selection and pattern-based spaced repetition. Patterns are skills (`skill:<metric>`), checklist categories and record topics, each with strength, ease, interval, due session and review count. `selectPair` never repeats a record/persona pair, `updateProfileAfterFeedback` is idempotent per session id, and `getSchedulerSummary` exposes a debug view.
 - `src/dashboard`: long-term aggregates.
 - `src/routes`: thin HTTP adapters; validate with shared schemas and call module functions.
 - `src/llm`: provider seam and mock registry; owned by the foundation.
+- `src/decision`: typed decision-question seam (`getDecider`), TypeSafe Jev adapter and decision mock registry; owned by the foundation.
 - `src/db`: schema and client; owned by the foundation. Generate migrations, never hand-edit `drizzle/`.
 - `packages/shared`: contracts; owned by the foundation. Add, do not fork, domain shapes.
 
@@ -187,8 +189,28 @@ Environment variables (see `packages/backend/.env.example`):
 | `GROQ_MODEL_EVALUATOR` | Model for evaluation | `openai/gpt-oss-120b` |
 | `GROQ_MODEL_EXTRACTOR` | Model for PDF/data extraction | `openai/gpt-oss-20b` |
 | `LLM_MOCK` | Force the deterministic mock with `1` | unset |
+| `TYPESAFE_API_KEY` | Enables the TypeSafe Jev decision client | unset (no decider) |
+| `TYPESAFE_BASE_URL` | TypeSafe API base URL | `https://api.typesafe.ai` |
+| `JEV_MODEL` | Jev model ID or alias | `jev-1.14.0` |
+| `DECISION_MOCK` | Force the deterministic decision mock with `1` | unset |
 
 Evaluator requests to gpt-oss models are sent with `reasoning_effort: "low"` and `include_reasoning: false`, so a long reasoning pass does not consume the JSON answer. The evaluator prompt carries a rubric and must cite transcript utterance ids; invalid output fails conservatively in the evaluation module.
+
+### Decision models
+
+Typed decision questions (noul, choice, score) go through `getDecider()` in `src/decision/index.ts`, not through `getLlm()`. It returns the deterministic decision mock when `DECISION_MOCK=1`, the Jev client when `TYPESAFE_API_KEY` is set, and `null` otherwise so callers can fall back to Groq. The Jev adapter posts to `/v1/systemone` with fetch, validates every answer against the requested question, retries once on 429, 529 or 5xx, and throws `DecisionError` on HTTP errors, timeouts and invalid responses. Requests over roughly 24k characters opt into the long-context header.
+
+Decision mock handlers are registered in memory and tried newest first; the first defined answer per question id wins, and unanswered ids get a deterministic fallback:
+
+```ts
+import { registerDecisionMockHandler } from "../decision/index.js";
+
+const unregister = registerDecisionMockHandler((state, questions) => ({
+  /* answer-shaped values keyed by question id */
+}));
+```
+
+`resetDecisionMockHandlers()` clears registrations; `resetDecider()` drops the cached client after an environment change.
 
 ## Conventions
 

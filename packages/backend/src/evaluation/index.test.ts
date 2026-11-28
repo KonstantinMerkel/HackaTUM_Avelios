@@ -1,8 +1,10 @@
 import type { Feedback, MedicalRecord, MetricKey, Persona } from "@app/shared";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { app } from "../app.js";
+import { registerDecisionMockHandler, resetDecider } from "../decision/index.js";
 import { db } from "../db/client.js";
 import { feedback, personas, records, sessions, utterances } from "../db/schema.js";
+import { ensureEvaluationDecisionMock } from "./decision-mock.js";
 import { evaluateSession, getFeedback, standardChecklist } from "./index.js";
 
 const baseRecord: Omit<MedicalRecord, "id"> = {
@@ -132,6 +134,58 @@ function insertUtterances(sessionId: string, seeds: UtteranceSeed[]): void {
     .values(seeds.map((seed) => ({ ...seed, sessionId })))
     .run();
 }
+
+/** Alternating student question and patient answer, one exchange per message. */
+function exchange(messages: string[], patientText = "I am not sure, doctor."): UtteranceSeed[] {
+  return messages.flatMap((text, index) => [
+    {
+      id: `s${index}`,
+      speaker: "student" as const,
+      text,
+      startMs: index * 8000,
+      endMs: index * 8000 + 4000,
+    },
+    {
+      id: `p${index}`,
+      speaker: "patient" as const,
+      text: patientText,
+      startMs: index * 8000 + 4500,
+      endMs: index * 8000 + 7000,
+    },
+  ]);
+}
+
+const NO_EMOTION_MESSAGES = [
+  "Do you have any allergies?",
+  "What medication do you take?",
+  "Is there any family history of heart problems?",
+  "Do you smoke or drink alcohol?",
+  "When did the pain start?",
+];
+
+const CONTROL_LINES: [UtteranceSeed["speaker"], string][] = [
+  ["student", "Hello, what brings you in today?"],
+  ["patient", "I have had crushing chest pain since this morning."],
+  ["student", "That sounds frightening. Can you tell me when the pain started?"],
+  ["patient", "It started this morning."],
+  ["student", "Is the pain crushing and does it spread to your left arm?"],
+  ["patient", "Yes, it goes into my left arm."],
+  ["student", "Do you have any allergies?"],
+  ["patient", "Penicillin gives me a rash."],
+  ["student", "What medication do you take?"],
+  ["patient", "Metoprolol, one tablet a day."],
+  ["student", "Is there any family history of heart problems?"],
+  ["patient", "My father had a heart attack at 55."],
+  ["student", "Do you smoke or drink alcohol?"],
+  ["patient", "I do not smoke and only wine on weekends."],
+  ["patient", "I am really scared that this is a heart attack."],
+  ["student", "I understand. That must be frightening. We will take this step by step."],
+  ["patient", "Thank you, that helps."],
+  ["student", "Do you take the contraceptive pill, and when was your last period?"],
+  ["patient", "I take the pill and my last period was two weeks ago."],
+  ["student", "Thank you. I will explain everything in plain words."],
+  ["patient", "Okay, thank you."],
+];
 
 function metric(feedbackValue: Feedback, key: MetricKey) {
   return feedbackValue.metrics.find((entry) => entry.key === key);
@@ -489,25 +543,6 @@ describe("evidence-based scoring", () => {
     return evaluateSession(scenario.id);
   }
 
-  function exchange(messages: string[], patientText = "I am not sure, doctor."): UtteranceSeed[] {
-    return messages.flatMap((text, index) => [
-      {
-        id: `s${index}`,
-        speaker: "student" as const,
-        text,
-        startMs: index * 8000,
-        endMs: index * 8000 + 4000,
-      },
-      {
-        id: `p${index}`,
-        speaker: "patient" as const,
-        text: patientText,
-        startMs: index * 8000 + 4500,
-        endMs: index * 8000 + 7000,
-      },
-    ]);
-  }
-
   function expectBelow(value: Feedback, key: MetricKey, threshold: number): void {
     const entry = metric(value, key);
 
@@ -575,13 +610,7 @@ describe("evidence-based scoring", () => {
     const value = await scoreScenario({
       id: "session-no-emotion",
       concerns: [],
-      utterances: exchange([
-        "Do you have any allergies?",
-        "What medication do you take?",
-        "Is there any family history of heart problems?",
-        "Do you smoke or drink alcohol?",
-        "When did the pain start?",
-      ]),
+      utterances: exchange(NO_EMOTION_MESSAGES),
     });
 
     expectBelow(value, "empathy", 50);
@@ -589,35 +618,11 @@ describe("evidence-based scoring", () => {
   });
 
   it("keeps a structured and empathic control conversation high", async () => {
-    const lines: [UtteranceSeed["speaker"], string][] = [
-      ["student", "Hello, what brings you in today?"],
-      ["patient", "I have had crushing chest pain since this morning."],
-      ["student", "That sounds frightening. Can you tell me when the pain started?"],
-      ["patient", "It started this morning."],
-      ["student", "Is the pain crushing and does it spread to your left arm?"],
-      ["patient", "Yes, it goes into my left arm."],
-      ["student", "Do you have any allergies?"],
-      ["patient", "Penicillin gives me a rash."],
-      ["student", "What medication do you take?"],
-      ["patient", "Metoprolol, one tablet a day."],
-      ["student", "Is there any family history of heart problems?"],
-      ["patient", "My father had a heart attack at 55."],
-      ["student", "Do you smoke or drink alcohol?"],
-      ["patient", "I do not smoke and only wine on weekends."],
-      ["patient", "I am really scared that this is a heart attack."],
-      ["student", "I understand. That must be frightening. We will take this step by step."],
-      ["patient", "Thank you, that helps."],
-      ["student", "Do you take the contraceptive pill, and when was your last period?"],
-      ["patient", "I take the pill and my last period was two weeks ago."],
-      ["student", "Thank you. I will explain everything in plain words."],
-      ["patient", "Okay, thank you."],
-    ];
-
     const value = await scoreScenario({
       id: "session-control",
       concerns: ["fear of a heart attack"],
       endedAt: 1_600_000,
-      utterances: lines.map(([speaker, text], index) => ({
+      utterances: CONTROL_LINES.map(([speaker, text], index) => ({
         id: `c${index}`,
         speaker,
         text,
@@ -635,6 +640,259 @@ describe("evidence-based scoring", () => {
     expect(goal?.score).toBeGreaterThanOrEqual(60);
     expect(lay?.score).toBeGreaterThanOrEqual(80);
     expect(time?.score).toBeGreaterThanOrEqual(60);
+  });
+});
+
+describe("decision-model evaluation", () => {
+  interface Scenario {
+    id: string;
+    utterances: UtteranceSeed[];
+    concerns?: string[];
+    startedAt?: number;
+    endedAt?: number;
+    record?: Partial<MedicalRecord>;
+    suspectedDiagnosis?: string;
+  }
+
+  function useLlmEvaluator(): void {
+    delete process.env.DECISION_MOCK;
+    delete process.env.TYPESAFE_API_KEY;
+    resetDecider();
+  }
+
+  function useDecisionMock(): void {
+    process.env.DECISION_MOCK = "1";
+    delete process.env.TYPESAFE_API_KEY;
+    resetDecider();
+    ensureEvaluationDecisionMock();
+  }
+
+  afterEach(() => {
+    useLlmEvaluator();
+  });
+
+  async function scoreScenario(
+    scenario: Scenario,
+    variant: "llm" | "jev",
+    checkProvider = true,
+  ): Promise<Feedback> {
+    const id = `${scenario.id}-${variant}`;
+    insertRecord(recordFor(`record-${id}`, scenario.record));
+    insertPersona({
+      id: `persona-${id}`,
+      personalityTraits: ["calm"],
+      baselineEmotion: "worried",
+      talkativeness: "medium",
+      healthLiteracy: "medium",
+      speechStyle: "normal",
+      concerns: scenario.concerns ?? [],
+    });
+    insertSession({
+      id,
+      recordId: `record-${id}`,
+      personaId: `persona-${id}`,
+      startedAt: scenario.startedAt ?? 1_000_000,
+      endedAt: scenario.endedAt ?? 1_020_000,
+      suspectedDiagnosis: scenario.suspectedDiagnosis ?? null,
+    });
+    insertUtterances(
+      id,
+      scenario.utterances.map((seed) => ({ ...seed, id: `${id}-${seed.id}` })),
+    );
+
+    if (variant === "jev") {
+      useDecisionMock();
+    } else {
+      useLlmEvaluator();
+    }
+
+    const value = await evaluateSession(id);
+
+    if (checkProvider) {
+      expect(value.evaluator).toBe(variant);
+    }
+
+    return value;
+  }
+
+  function expectBelow(value: Feedback, key: MetricKey, threshold: number): void {
+    const entry = metric(value, key);
+
+    if (!entry || entry.score === null) {
+      throw new Error(`${key} score missing`);
+    }
+
+    expect(entry.score).toBeLessThanOrEqual(threshold);
+  }
+
+  async function both(id: string, scenario: Omit<Scenario, "id">): Promise<Feedback[]> {
+    return [
+      await scoreScenario({ ...scenario, id }, "llm"),
+      await scoreScenario({ ...scenario, id }, "jev"),
+    ];
+  }
+
+  it("penalises a rude and dismissive conversation on both paths", async () => {
+    const values = await both("rude-both", {
+      utterances: exchange([
+        "whatever",
+        "stop whining, just answer",
+        "I don't care",
+        "hurry up",
+        "are you done yet",
+      ]),
+    });
+
+    for (const value of values) {
+      expectBelow(value, "empathy", 25);
+      expectBelow(value, "goalDirectedness", 20);
+      expectBelow(value, "layComprehensibility", 50);
+      expectBelow(value, "timeManagement", 25);
+    }
+  });
+
+  it("penalises nonsense and off-topic questions on both paths", async () => {
+    const values = await both("nonsense-both", {
+      utterances: exchange([
+        "what is your favourite pizza",
+        "asdf",
+        "do you like cats",
+        "what colour is the moon",
+        "banana helicopter",
+      ]),
+    });
+
+    for (const value of values) {
+      expectBelow(value, "empathy", 50);
+      expectBelow(value, "goalDirectedness", 20);
+      expectBelow(value, "layComprehensibility", 60);
+      expectBelow(value, "timeManagement", 25);
+    }
+  });
+
+  it("caps every skill after a single message on both paths", async () => {
+    const values = await both("single-both", {
+      utterances: exchange(["hi"], "Hello."),
+    });
+
+    for (const value of values) {
+      expectBelow(value, "empathy", 30);
+      expectBelow(value, "goalDirectedness", 40);
+      expectBelow(value, "layComprehensibility", 40);
+      expectBelow(value, "timeManagement", 25);
+    }
+  });
+
+  it("keeps empathy neutral without emotion on both paths", async () => {
+    const values = await both("no-emotion-both", {
+      concerns: [],
+      utterances: exchange(NO_EMOTION_MESSAGES),
+    });
+
+    for (const value of values) {
+      expectBelow(value, "empathy", 50);
+      expect(metric(value, "empathy")?.score).not.toBe(100);
+    }
+  });
+
+  it("keeps the control conversation high on both paths", async () => {
+    const values = await both("control-both", {
+      concerns: ["fear of a heart attack"],
+      endedAt: 1_600_000,
+      utterances: CONTROL_LINES.map(([speaker, text], index) => ({
+        id: `c${index}`,
+        speaker,
+        text,
+        startMs: index * 25_000,
+        endMs: index * 25_000 + 24_000,
+      })),
+    });
+
+    for (const value of values) {
+      const empathy = metric(value, "empathy");
+      const goal = metric(value, "goalDirectedness");
+      const lay = metric(value, "layComprehensibility");
+      const time = metric(value, "timeManagement");
+
+      expect(empathy?.score).toBeGreaterThanOrEqual(70);
+      expect(goal?.score).toBeGreaterThanOrEqual(60);
+      expect(lay?.score).toBeGreaterThanOrEqual(80);
+      expect(time?.score).toBeGreaterThanOrEqual(60);
+    }
+  });
+
+  it("falls back to the text LLM when the decider throws", async () => {
+    useDecisionMock();
+    const unregister = registerDecisionMockHandler(() => {
+      throw new Error("decision provider is down");
+    });
+
+    try {
+      const value = await scoreScenario(
+        {
+          id: "throw-both",
+          utterances: exchange([...NO_EMOTION_MESSAGES]),
+        },
+        "jev",
+        false,
+      );
+
+      // The throwing handler is newest, so the fallback had to produce this.
+      expect(value.evaluator).toBe("llm");
+      expect(metric(value, "empathy")?.score).not.toBeUndefined();
+    } finally {
+      unregister();
+    }
+  });
+
+  it("marks low-confidence coverage and empathy as uncertain without crediting them", async () => {
+    const scenario: Scenario = {
+      id: "uncertain-both",
+      record: {
+        checklist: [
+          {
+            id: "case:pain-onset",
+            category: "current complaint",
+            finding: "Chest pain started this morning and is crushing",
+          },
+        ],
+      },
+      utterances: [
+        { id: "s0", speaker: "student", text: "Does the chest hurt?", startMs: 0, endMs: 4000 },
+        { id: "p0", speaker: "patient", text: "I am scared.", startMs: 5000, endMs: 8000 },
+        {
+          id: "s1",
+          speaker: "student",
+          text: "Will it get better?",
+          startMs: 9000,
+          endMs: 12000,
+        },
+        { id: "p1", speaker: "patient", text: "I hope so.", startMs: 13000, endMs: 16000 },
+      ],
+    };
+
+    const value = await scoreScenario(scenario, "jev");
+    const item = value.checklist.find((entry) => entry.itemId === "case:pain-onset");
+    const empathy = metric(value, "empathy");
+
+    // A partial keyword match stays below the noul threshold and stays uncovered.
+    expect(item?.covered).toBe(false);
+    expect(item?.coveredAtUtteranceId).toBeNull();
+    expect(value.markers.some((marker) => marker.uncertain === true)).toBe(true);
+
+    if (empathy?.key !== "empathy") {
+      throw new Error("empathy metric missing");
+    }
+
+    expect(empathy.details.addressed).toBe(0);
+    expect(empathy.details.missedOpportunityUtteranceIds).toContain(
+      "uncertain-both-jev-p0",
+    );
+    expect(
+      value.markers.some(
+        (marker) => marker.metric === "empathy" && marker.uncertain === true,
+      ),
+    ).toBe(true);
   });
 });
 

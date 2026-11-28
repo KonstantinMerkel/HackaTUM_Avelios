@@ -1,18 +1,20 @@
 import type { Feedback, MedicalRecord, MetricResult, TranscriptMarker } from "@app/shared";
 import { FeedbackSchema } from "@app/shared";
 import { asc, eq, sql } from "drizzle-orm";
+import { getDecider } from "../decision/index.js";
 import { db } from "../db/client.js";
 import { feedback, personas, records, sessions, utterances } from "../db/schema.js";
-import {
-  analyseChecklistCoverage,
-  analyseEmpathy,
-  compareDiagnosis,
-  type EmpathyAnalysis,
-  type TranscriptLine,
-} from "./analysis.js";
+import type { TranscriptLine } from "./analysis.js";
 import { buildChecklist, forgottenLabel, standardChecklist } from "./checklist.js";
 import { buildFulfillment, computeMetrics, formatScore, metricLabel } from "./metrics.js";
 import "./mock.js";
+import {
+  coverageFromSignals,
+  fromDecider,
+  fromLlm,
+  type SessionSignals,
+  type SignalContext,
+} from "./signals.js";
 
 export { standardChecklist } from "./checklist.js";
 
@@ -89,8 +91,24 @@ function loadTranscript(sessionId: string): TranscriptLine[] {
     }));
 }
 
-function emptyEmpathy(): EmpathyAnalysis {
-  return { opportunities: [] };
+/**
+ * Uses the decision model when one is configured and falls back to the text
+ * LLM on any decision error, so a provider outage cannot break scoring.
+ */
+async function buildSignals(ctx: SignalContext): Promise<SessionSignals> {
+  const decider = getDecider();
+
+  if (decider) {
+    try {
+      return await fromDecider(decider, ctx);
+    } catch (error) {
+      console.warn(
+        `Decision evaluation failed, falling back to the text LLM: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  return fromLlm(ctx);
 }
 
 /**
@@ -136,33 +154,45 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
   const durationMs = Math.max(0, Math.round(endedAt - session.startedAt));
   const expectedDurationMs = record.expectedDurationMinutes * 60000;
 
-  const coverage = await analyseChecklistCoverage(checklist, transcript);
-  const empathy = persona
-    ? await analyseEmpathy(
-        {
+  const suspectedDiagnosis = session.suspectedDiagnosis?.trim() ?? null;
+  const context: SignalContext = {
+    transcript,
+    checklist,
+    persona: persona
+      ? {
           baselineEmotion: persona.baselineEmotion,
           concerns: persona.concerns,
-        },
-        transcript,
-      )
-    : emptyEmpathy();
+          healthLiteracy: persona.healthLiteracy,
+        }
+      : null,
+    briefing: record.briefing,
+    chiefComplaint: record.chiefComplaint,
+    diagnosis: record.diagnosis,
+    suspectedDiagnosis:
+      suspectedDiagnosis && suspectedDiagnosis.length > 0 ? suspectedDiagnosis : null,
+  };
+  const signals = await buildSignals(context);
+  const coverage = coverageFromSignals(checklist, signals);
 
   const { metrics, markers } = computeMetrics({
     mode: session.mode,
     transcript,
     checklist,
-    coverage,
-    empathy,
+    signals,
     durationMs,
     expectedDurationMs,
   });
 
   const fulfillment = buildFulfillment(checklist, coverage, transcript);
 
-  const suspectedDiagnosis = session.suspectedDiagnosis?.trim();
   const diagnosis =
-    suspectedDiagnosis && suspectedDiagnosis.length > 0
-      ? await compareDiagnosis(suspectedDiagnosis, record.diagnosis)
+    context.suspectedDiagnosis && signals.diagnosis
+      ? {
+          suspected: context.suspectedDiagnosis,
+          actual: record.diagnosis,
+          match: signals.diagnosis.match,
+          explanation: signals.diagnosis.explanation,
+        }
       : null;
 
   const forgotten = checklist
@@ -188,6 +218,7 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
     })),
     durationMs,
     expectedDurationMs,
+    evaluator: signals.provider,
   });
 
   db.insert(feedback)

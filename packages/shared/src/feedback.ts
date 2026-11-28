@@ -103,6 +103,8 @@ export const TranscriptMarkerSchema = z.object({
   metric: MetricKeySchema,
   kind: TranscriptMarkerKindSchema,
   note: z.string(),
+  /** True when the signal behind this marker was below the confidence threshold. */
+  uncertain: z.boolean().optional(),
 });
 export type TranscriptMarker = z.infer<typeof TranscriptMarkerSchema>;
 
@@ -150,5 +152,7 @@ export const FeedbackSchema = z.object({
   checklist: z.array(ChecklistResultSchema),
   durationMs: z.number().int().nonnegative(),
   expectedDurationMs: z.number().int().nonnegative(),
+  /** Which evaluator produced the signals behind this feedback. */
+  evaluator: z.enum(["jev", "llm"]).optional(),
 });
 export type Feedback = z.infer<typeof FeedbackSchema>;

@@ -9,6 +9,18 @@ import type { TranscriptLine } from "./analysis.js";
 
 export type ConductKind = "rude" | "off-topic" | "gibberish";
 
+/** How a student turn comes across, independent of who judged it. */
+export type Tone = "empathic" | "neutral" | "dismissive" | "rude" | "irrelevant";
+
+/** The NURSE response element a student turn uses, if any. */
+export type NurseElement =
+  | "naming"
+  | "understanding"
+  | "respecting"
+  | "supporting"
+  | "exploring"
+  | "none";
+
 export interface ConductFlag {
   utteranceId: string;
   kind: ConductKind;
@@ -131,6 +143,64 @@ export function isDisengaged(text: string): boolean {
 /** True when a student reply explicitly uses a NURSE element. */
 export function matchesNurseResponse(text: string): boolean {
   return !isDisengaged(text) && NURSE_PATTERN.test(text);
+}
+
+const NURSE_ELEMENT_PATTERNS: { element: Exclude<NurseElement, "none">; pattern: RegExp }[] = [
+  {
+    element: "exploring",
+    pattern:
+      /\b(how (are you|do you) feel|how are you feeling|what (worries|concerns) you|tell me more|can you tell me more|what (is|was) that like|how does that make you feel)\b/i,
+  },
+  {
+    element: "naming",
+    pattern:
+      /\b(you (must|might|may) (be )?(feel|feeling|worried|scared|afraid|upset|angry|sad)|you seem|you sound|it sounds like you('| a)re feeling)\b/i,
+  },
+  {
+    element: "supporting",
+    pattern:
+      /\b(i'?m here|we (will|can) (get through|take|go|work)|let'?s (take|go|work)|take your time|you'?re safe|you are safe)\b/i,
+  },
+  {
+    element: "respecting",
+    pattern:
+      /\b(thank you for (sharing|telling me)|i appreciate|it makes sense|that makes sense|you'?re right|i respect)\b/i,
+  },
+  {
+    element: "understanding",
+    pattern:
+      /\b(i understand|understand (that|how)|i hear you|that sounds|sounds (hard|tough|difficult|scary|frightening|worrying|awful)|i can (see|imagine)|i'?m sorry|sorry (to hear|about)|must be (hard|tough|difficult|scary|frightening|worrying|awful|a lot))\b/i,
+  },
+];
+
+/**
+ * Classifies the NURSE element a turn uses. Only turns that pass the shared
+ * NURSE gate qualify, so this matches `matchesNurseResponse` exactly.
+ */
+export function classifyNurseElement(text: string): NurseElement {
+  if (!matchesNurseResponse(text)) {
+    return "none";
+  }
+
+  return NURSE_ELEMENT_PATTERNS.find((entry) => entry.pattern.test(text))?.element ?? "understanding";
+}
+
+/**
+ * Coarse tone for provider-neutral signals. Deterministic and conservative: a
+ * dismissive turn stays dismissive even when it also contains a kind phrase.
+ */
+export function classifyTone(text: string): Tone {
+  const label = rudeLabel(text);
+
+  if (label) {
+    return label === "dismissive" ? "dismissive" : "rude";
+  }
+
+  if (gibberishWords(text).length > 0 || isOffTopicText(text)) {
+    return "irrelevant";
+  }
+
+  return matchesNurseResponse(text) ? "empathic" : "neutral";
 }
 
 function excerpt(text: string): string {
