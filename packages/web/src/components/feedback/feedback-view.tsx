@@ -38,20 +38,17 @@ export function FeedbackView({
   const positiveMarkers = feedback.markers.filter((marker) => marker.kind === "positive");
   const negativeMarkers = feedback.markers.filter((marker) => marker.kind === "negative");
   const covered = feedback.checklist.filter((item) => item.covered).length;
-  const finalPercent = feedback.fulfillment[feedback.fulfillment.length - 1]?.percent ?? 0;
 
   return (
     <div className={cn("flex flex-col gap-8", className)}>
       <div className="grid gap-3 sm:grid-cols-3">
         <SummaryStat
-          label="Duration"
+          label="Duration spent in the conversation"
           value={formatClock(feedback.durationMs)}
-          hint="time spent in the conversation"
         />
         <SummaryStat
-          label="Checklist"
+          label="Checklist findings covered"
           value={`${covered}/${feedback.checklist.length}`}
-          hint={`${Math.round(finalPercent)}% of findings covered`}
         />
         <SummaryStat
           label="Session"
@@ -59,14 +56,6 @@ export function FeedbackView({
           hint={session.mode === "text" ? "Text mode" : "Voice mode"}
         />
       </div>
-
-      {feedback.evaluator ? (
-        <p data-testid="evaluator-note" className="text-xs text-muted-foreground">
-          {feedback.evaluator === "jev"
-            ? "Scored with Jev decision model"
-            : "Scored with LLM evaluator"}
-        </p>
-      ) : null}
 
       <MetricScores metrics={feedback.metrics} />
 
@@ -125,7 +114,7 @@ export function FeedbackView({
 interface SummaryStatProps {
   label: string;
   value: string;
-  hint: string;
+  hint?: string;
 }
 
 function SummaryStat({ label, value, hint }: SummaryStatProps) {
@@ -133,7 +122,7 @@ function SummaryStat({ label, value, hint }: SummaryStatProps) {
     <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="font-heading text-xl font-semibold">{value}</p>
-      <p className="text-xs text-muted-foreground">{hint}</p>
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

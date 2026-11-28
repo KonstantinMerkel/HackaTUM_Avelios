@@ -1,6 +1,5 @@
 import type { MetricKey, MetricResult } from "@app/shared";
 import { cn } from "cn";
-import { formatClock } from "@/components/session/time";
 
 export const METRIC_LABELS: Record<MetricKey, string> = {
   conversationBalance: "Conversation balance",
@@ -9,12 +8,6 @@ export const METRIC_LABELS: Record<MetricKey, string> = {
   layComprehensibility: "Lay comprehensibility",
   timeEffectiveness: "Time effectiveness",
 };
-
-const TIME_VERDICT_LABELS = {
-  within_expected: "Finished in good time",
-  over_expected: "Took longer than expected for this case",
-  time_limit: "Reached the time limit",
-} as const;
 
 function scoreTone(score: number | null): string {
   if (score === null) {
@@ -98,63 +91,6 @@ function MetricCard({ metric }: { metric: MetricResult }) {
         />
       </div>
       <p className="text-sm text-muted-foreground">{metric.summary}</p>
-      <MetricDetails metric={metric} />
     </div>
   );
-}
-
-function MetricDetails({ metric }: { metric: MetricResult }) {
-  switch (metric.key) {
-    case "conversationBalance": {
-      const { studentSharePercent, interruptionCount, longestStudentMonologueMs } = metric.details;
-      return (
-        <p className="text-xs text-muted-foreground">
-          You spoke {Math.round(studentSharePercent)}% of the time / {interruptionCount} interruptions
-          / longest turn {formatClock(longestStudentMonologueMs)}
-        </p>
-      );
-    }
-    case "empathy": {
-      const { opportunities, addressed } = metric.details;
-      return (
-        <p className="text-xs text-muted-foreground">
-          {addressed} of {opportunities} emotional moments addressed
-        </p>
-      );
-    }
-    case "goalDirectedness": {
-      const { questionsAsked, relevantQuestions, redundantQuestionUtteranceIds, structureScore } =
-        metric.details;
-      return (
-        <p className="text-xs text-muted-foreground">
-          {relevantQuestions} of {questionsAsked} questions relevant / {redundantQuestionUtteranceIds.length}{" "}
-          redundant / structure {structureScore === null ? "N/A" : Math.round(structureScore)}
-        </p>
-      );
-    }
-    case "layComprehensibility": {
-      const { jargonTerms, averageSentenceWords } = metric.details;
-      return (
-        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-          <p>{averageSentenceWords.toFixed(1)} words per sentence on average</p>
-          {jargonTerms.length > 0 ? (
-            <p>
-              Jargon:{" "}
-              {jargonTerms
-                .map((term) => `${term.term} (${term.plainAlternative})`)
-                .join(", ")}
-            </p>
-          ) : null}
-        </div>
-      );
-    }
-    case "timeEffectiveness": {
-      const { actualDurationMs, verdict } = metric.details;
-      return (
-        <p className="text-xs text-muted-foreground">
-          {TIME_VERDICT_LABELS[verdict]} / {formatClock(actualDurationMs)}
-        </p>
-      );
-    }
-  }
 }

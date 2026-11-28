@@ -919,12 +919,6 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     await waitFor(exists("[data-testid=forgotten-items]"), "forgotten items");
     await waitFor(exists("[data-testid=fulfillment-chart]"), "fulfillment chart");
     await waitFor(exists("[data-testid=diagnosis-comparison]"), "diagnosis comparison");
-    await waitFor(exists("[data-testid=evaluator-note]"), "the evaluator note");
-    assert.match(
-      String(await evaluate("document.querySelector('[data-testid=evaluator-note]').innerText")),
-      /Jev decision model/,
-      "the feedback names the Jev evaluator",
-    );
     if (round === 1) {
       if (await present("[data-testid=marker-uncertain]")) {
         log("uncertain transcript marker is visible");
