@@ -130,7 +130,7 @@ interface SummaryStatProps {
 
 function SummaryStat({ label, value, hint }: SummaryStatProps) {
   return (
-    <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
+    <div className="summary-stat rounded-xl bg-card p-4 ring-1 ring-foreground/10">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="font-heading text-xl font-semibold">{value}</p>
       <p className="text-xs text-muted-foreground">{hint}</p>

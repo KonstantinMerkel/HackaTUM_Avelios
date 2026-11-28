@@ -231,3 +231,10 @@ const unregister = registerDecisionMockHandler((state, questions) => ({
 - Run `pnpm e2e` after changes to the session, evaluation, dashboard or web flow. It uses a temporary database and does not touch `packages/backend/data/app.db`. `.e2e/` is gitignored; do not commit screenshots.
 - No emojis, no em dashes.
 - Dependencies with install scripts must be approved via `allowBuilds` in `pnpm-workspace.yaml` (`pnpm approve-builds`), otherwise `pnpm install` fails.
+
+## Frontend visual theme
+
+- The clinical UI theme lives in `packages/web/src/index.css`: shared CSS variables, Tailwind `@theme inline` aliases, and presentation rules targeting shadcn `data-slot` attributes and semantic view classes. Keep generated UI components unchanged when the central theme can express the styling.
+- The light theme uses white panels, navy text, blue actions, fine borders, 6–8px controls and 16–20px panels. Existing content widths and Tailwind breakpoints remain in place; motion respects `prefers-reduced-motion`.
+- Inter is self-hosted at `packages/web/public/fonts/InterVariable.woff2`, obtained from the official `rsms/inter` project (`docs/font-files/InterVariable.woff2`); its SIL Open Font License is included as `OFL.txt`. Do not copy Avelios logos, proprietary fonts, screenshots or other brand assets into the product.
+- `app-*`, `welcome-card`, `step-card`, `conversation-*`, `transcript-turn`, and `summary-stat` classes are presentation hooks. Preserve all existing props, event handlers, state, API calls and test IDs when adjusting them.
