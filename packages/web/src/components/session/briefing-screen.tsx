@@ -1,4 +1,4 @@
-import type { SessionView } from "@app/shared";
+import type { SessionDevInfo, SessionView } from "@app/shared";
 import { ArrowRightIcon, TimerIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,14 +10,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DevPanel } from "./dev-panel";
 import { sexLabel } from "./time";
 
 export interface BriefingScreenProps {
   session: SessionView;
+  dev?: SessionDevInfo;
   onBegin: () => void;
 }
 
-export function BriefingScreen({ session, onBegin }: BriefingScreenProps) {
+export function BriefingScreen({ session, dev, onBegin }: BriefingScreenProps) {
   return (
     <Card data-testid="briefing" className="mx-auto w-full max-w-2xl">
       <CardHeader>
@@ -42,6 +44,7 @@ export function BriefingScreen({ session, onBegin }: BriefingScreenProps) {
             </div>
           </div>
         </dl>
+        {dev ? <DevPanel dev={dev} /> : null}
       </CardContent>
       <CardFooter className="justify-end">
         <Button data-testid="begin-conversation" onClick={onBegin}>

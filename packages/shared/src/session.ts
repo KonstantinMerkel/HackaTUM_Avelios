@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { SexSchema } from "./record.js";
+import { PersonaSchema } from "./persona.js";
+import { MedicalRecordSchema, SexSchema } from "./record.js";
 
 export const SessionModeSchema = z.enum(["text", "voice"]);
 export type SessionMode = z.infer<typeof SessionModeSchema>;
@@ -71,9 +72,23 @@ export const SessionViewSchema = z.object({
 });
 export type SessionView = z.infer<typeof SessionViewSchema>;
 
+/**
+ * Hidden case data for developers tuning the AI. Only sent when the backend
+ * runs with `DEV_MODE=1`; it spoils the case, so students never see it.
+ */
+export const SessionDevInfoSchema = z.object({
+  persona: PersonaSchema,
+  voice: z.string(),
+  concernsAttachment: z.string(),
+  record: MedicalRecordSchema,
+});
+export type SessionDevInfo = z.infer<typeof SessionDevInfoSchema>;
+
 export const SessionDetailSchema = z.object({
   session: SessionViewSchema,
   utterances: z.array(UtteranceSchema),
+  /** Present only in dev mode (`DEV_MODE=1`). */
+  dev: SessionDevInfoSchema.optional(),
 });
 export type SessionDetail = z.infer<typeof SessionDetailSchema>;
 

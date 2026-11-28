@@ -216,6 +216,27 @@ describe("getSessionDetail", () => {
     expect(detail?.session.endedAt).not.toBeNull();
     expect(ended?.endReason).toBe("time_limit");
   });
+
+  it("omits dev info unless DEV_MODE=1", async () => {
+    seed();
+    const session = await startSession({ mode: "text" });
+
+    expect(getSessionDetail(session.id)).not.toHaveProperty("dev");
+
+    process.env.DEV_MODE = "1";
+    try {
+      const detail = getSessionDetail(session.id);
+      const stored = getSession(session.id);
+
+      expect(detail?.dev?.persona.id).toBe(stored?.personaId);
+      expect(detail?.dev?.record.id).toBe(stored?.recordId);
+      expect(detail?.dev?.record.diagnosis).toBeTruthy();
+      expect(detail?.dev?.concernsAttachment).toBe(stored?.concernsAttachment);
+      expect(detail?.session).not.toHaveProperty("diagnosis");
+    } finally {
+      delete process.env.DEV_MODE;
+    }
+  });
 });
 
 describe("endSession", () => {

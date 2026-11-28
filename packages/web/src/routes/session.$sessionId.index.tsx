@@ -102,13 +102,14 @@ function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
   }, [elapsedMs, endNow, hardLimitMs, navigate, queryClient, sessionId]);
 
   if (phase === "briefing" && !chat.ended) {
-    return <BriefingScreen session={session} onBegin={() => setPhase("conversation")} />;
+    return <BriefingScreen session={session} dev={detail.dev} onBegin={() => setPhase("conversation")} />;
   }
 
   return (
     <>
       <ConversationScreen
         session={session}
+        dev={detail.dev}
         utterances={detail.utterances}
         pendingStudent={chat.pendingStudent}
         streamedReply={chat.streamedReply}
