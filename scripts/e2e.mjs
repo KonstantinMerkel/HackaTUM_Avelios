@@ -977,7 +977,18 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
 
     if (round === 1) {
       shot("e2e-02-briefing.png");
+      const pressed = evaluate(
+        `document.querySelector('[data-testid=start-mode-voice]')?.getAttribute('aria-pressed')`,
+      );
+      assert.equal(String(pressed), "true", "voice mode is preselected on the briefing");
     }
+
+    // The browser flow runs text sessions, so switch away from the default.
+    ab(["click", "[data-testid=start-mode-text]"]);
+    await waitFor(
+      `document.querySelector('[data-testid=start-mode-text]')?.getAttribute('aria-pressed') === 'true'`,
+      "text mode to be selected",
+    );
 
     ab(["click", "[data-testid=begin-conversation]"]);
     await waitFor(exists("[data-testid=chat-input]"), "the conversation view");

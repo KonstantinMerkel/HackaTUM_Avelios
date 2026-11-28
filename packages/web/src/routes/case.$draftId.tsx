@@ -28,7 +28,8 @@ function CaseDraftPage() {
   const { draftId } = Route.useParams();
   const navigate = useNavigate();
   const draft = useQuery(draftQuery(draftId));
-  const [mode, setMode] = useState<SessionMode>("text");
+  // Voice is preselected; text stays one click away.
+  const [mode, setMode] = useState<SessionMode>("voice");
 
   const start = useMutation({
     mutationFn: () => startSession({ draftId, mode }),
