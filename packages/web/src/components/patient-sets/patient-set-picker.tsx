@@ -28,7 +28,10 @@ export function PatientSetPicker({ value, onChange, disabled }: PatientSetPicker
 
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger data-testid="patient-set-select" className="w-[260px]">
+      <SelectTrigger
+        data-testid="patient-set-select"
+        className="w-[260px] data-[size=default]:h-9"
+      >
         <SelectValue placeholder="All patients" />
       </SelectTrigger>
       <SelectContent>
