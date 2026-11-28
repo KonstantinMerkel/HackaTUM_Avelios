@@ -6,15 +6,17 @@
 
 Colloquium Medicum is a web app where medical students train conversations with simulated patients. The backend hosts the HTTP API, the patient runner, evaluation, import pipelines and spaced-repetition scheduling; the frontend is a browser app. See [specification.md](./specification.md); everything in the app is in English.
 
-Phase 0 (current) implements the foundations: domain schemas, database, LLM client, module contracts and route shells. Text mode only; utterance timestamps are already relative to the session so voice can be added later.
+The text-mode product is complete: seeded and importable cases, session lifecycle with a timer and time-limit auto-end, the patient runner, post-session evaluation, the long-term dashboard, spaced repetition, and the browser flow from briefing to feedback. Real-time voice mode is not implemented; utterance timestamps are relative to the session so voice can be added later.
 
 ## Repo layout
 
 ```
 colloquium-medicum/
-  package.json          workspace root scripts (dev, build, typecheck, test)
+  package.json          workspace root scripts (dev, build, typecheck, test, e2e)
   pnpm-workspace.yaml
   tsconfig.base.json    shared strict TS config
+  scripts/e2e.mjs       end-to-end check (fresh temp DB, browser or HTTP flow)
+  .e2e/                 E2E screenshots and last-failure.log (gitignored)
   packages/
     shared/             Zod schemas and domain types, compiled to dist
       src/record.ts     MedicalRecord and checklist
@@ -32,7 +34,7 @@ colloquium-medicum/
       src/db/schema.ts  records, personas, sessions, utterances, feedback, student_profile
       src/db/client.ts  opens DB, honours DATABASE_URL, runs migrations on import
       src/llm/          LlmClient interface, Groq adapter, deterministic mock
-      src/import/       importPdf, importRecord, importPersona, pseudonymise
+      src/import/       importPdf, importRecord, importPersona, pseudonymise, seed
       src/session/      startSession, sendStudentMessage, endSession, reads/views
       src/runner/       patient prompt and token stream
       src/evaluation/   standard checklist and session scoring
@@ -43,6 +45,8 @@ colloquium-medicum/
       vitest.config.ts  node env, in-memory DB, LLM_MOCK=1
       drizzle.config.ts
       drizzle/          generated migrations, committed
+      fixtures/         sample case PDFs and their generator
+      seed/             synthetic records and personas
       .env.example      backend env template
     web/                React browser app
       index.html
@@ -51,10 +55,13 @@ colloquium-medicum/
       src/main.tsx      QueryClient + router
       src/routeTree.gen.ts  generated, committed
       src/routes/       file-based routes
+      src/routes/index.tsx                        home and start case
+      src/routes/dashboard.tsx                    long-term dashboard
       src/routes/session.$sessionId.index.tsx     briefing and text conversation
       src/routes/session.$sessionId.feedback.tsx  direct feedback page
       src/components/session/     briefing, conversation, timer, end dialog, queries
       src/components/feedback/    direct feedback views (metrics, fulfillment, transcript)
+      src/components/dashboard/   radar, trends, weakest metric, session list
       src/components/ui/    shadcn components
       src/lib/api.ts    typed hc client
       src/lib/sse.ts    POST SSE consumer for patient replies
@@ -77,6 +84,7 @@ pnpm dev              # all packages in parallel
 pnpm build
 pnpm typecheck
 pnpm test             # builds shared, then runs tests in every package
+pnpm e2e              # end-to-end check on a fresh temporary database
 pnpm --filter @app/backend dev
 pnpm --filter @app/backend test
 pnpm --filter @app/backend db:generate
@@ -94,6 +102,12 @@ Add shadcn components from `packages/web`:
 ```sh
 pnpm dlx shadcn@latest add <component>
 ```
+
+## End-to-end check
+
+`pnpm e2e` runs `scripts/e2e.mjs`. It rebuilds shared, picks free ports, starts the API and Vite against a temporary SQLite database with `LLM_MOCK=1`, verifies seeding (30 records, 15 personas), imports `case-acute-chest-pain.pdf`, then runs three sessions through the UI with `agent-browser`: briefing, eight questions, end with a suspected diagnosis, feedback, dashboard, session list, transcript deep link, and a mobile viewport. It also verifies the timer, the time-limit auto-end, that no record/persona pair repeats, and that `SessionView` exposes no diagnosis or checklist. Screenshots land in `.e2e/` (gitignored); server logs from the last failure go to `.e2e/last-failure.log`.
+
+The script uses the HTTP flow when agent-browser cannot launch a browser, and says why. Switches: `E2E_MODE=api` (force HTTP), `E2E_KEEP=1` (keep the temporary database and logs), `E2E_HEADFUL=1` (show the browser). On machines where Chromium is missing shared libraries, point `LD_LIBRARY_PATH`/`FONTCONFIG_FILE` at a user-space library prefix or use `E2E_MODE=api`; do not install system packages as part of the test. The Vite proxy target is `VITE_API_PROXY_TARGET` (default `http://localhost:3000`), which is how the E2E app reaches its random backend port.
 
 ## API
 
@@ -182,5 +196,7 @@ Environment variables (see `packages/backend/.env.example`):
 - `@app/shared` is compiled to `dist` with tsc and consumed through its package exports. Build it before typechecking dependents: root `dev`, `typecheck` and `test` scripts handle this, and `pnpm -r build` is topological. Relative imports inside shared use `.js` extensions.
 - `src/routeTree.gen.ts` is generated by TanStack Router and committed. Never edit it by hand; regenerate with the Vite plugin or `tsr generate`.
 - shadcn/ui components under `src/components/ui/` are generated source. Keep them as-is unless a change is explicitly needed.
+- Keep the `data-testid` hooks in the UI stable; `scripts/e2e.mjs` relies on `start-case`, `briefing`, `begin-conversation`, `chat-input`, `send-message`, `student-message`, `patient-message`, `timer`, `end-conversation`, `suspected-diagnosis`, `submit-end`, `feedback-page`, `metric-score`, `forgotten-items`, `diagnosis-comparison`, `fulfillment-chart`, `transcript`, `next-case`, `dashboard-page`, `radar-chart`, `trend-chart`, `missed-categories`, `weakest-metric`, `session-list`, and `session-list-item`.
+- Run `pnpm e2e` after changes to the session, evaluation, dashboard or web flow. It uses a temporary database and does not touch `packages/backend/data/app.db`. `.e2e/` is gitignored; do not commit screenshots.
 - No emojis, no em dashes.
 - Dependencies with install scripts must be approved via `allowBuilds` in `pnpm-workspace.yaml` (`pnpm approve-builds`), otherwise `pnpm install` fails.
