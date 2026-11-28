@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SessionScoreSchema } from "./score.js";
 
 export const MetricKeySchema = z.enum([
   "conversationBalance",
@@ -161,6 +162,8 @@ const FeedbackObjectSchema = z.object({
   durationMs: z.number().int().nonnegative(),
   /** Which evaluator produced the signals behind this feedback. */
   evaluator: z.enum(["jev", "llm"]).optional(),
+  /** Weighted session score; absent on feedback stored before it existed (use sessionScoreOf). */
+  score: SessionScoreSchema.optional(),
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {

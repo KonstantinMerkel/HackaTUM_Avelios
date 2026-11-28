@@ -1,5 +1,6 @@
 import {
   SchedulerStateSchema,
+  sessionScoreOf,
   createDefaultSchedulerState,
   type Feedback,
   type PatternKind,
@@ -12,11 +13,6 @@ import { reviewPatterns } from "./patterns.js";
 
 const LOCAL_PROFILE_ID = "local";
 
-const DIAGNOSIS_SCORES = {
-  correct: 100,
-  partial: 55,
-  incorrect: 10,
-} as const;
 
 /**
  * Merges a persisted state with the current defaults, so old rows still load.
@@ -81,14 +77,6 @@ export function getStudentProfile(): StudentProfile {
   };
 }
 
-function average(values: number[]): number | null {
-  if (values.length === 0) {
-    return null;
-  }
-
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
-}
-
 interface CategoryCoverage {
   category: string;
   score: number;
@@ -116,28 +104,18 @@ function categoryCoverage(feedback: Feedback): CategoryCoverage[] {
   }));
 }
 
-function overallCoverage(feedback: Feedback, metricAverage: number | null): number {
-  if (feedback.checklist.length === 0) {
-    return metricAverage === null ? 50 : Math.round(metricAverage);
-  }
-
-  const covered = feedback.checklist.filter((item) => item.covered).length;
-  return Math.round((covered / feedback.checklist.length) * 100);
-}
-
-function topicScore(feedback: Feedback, coverage: number): number {
-  if (!feedback.diagnosis) {
-    return coverage;
-  }
-
-  const diagnosis = DIAGNOSIS_SCORES[feedback.diagnosis.match];
-  return Math.round(0.65 * coverage + 0.35 * diagnosis);
+/**
+ * Record topics take the clinical part of the session score (checklist
+ * coverage and diagnosis, a missing diagnosis counting as incorrect). Skills
+ * are reviewed separately, so communication does not steer the clinical area.
+ */
+function topicScore(feedback: Feedback): number {
+  return sessionScoreOf(feedback).clinical;
 }
 
 function patternReviews(
   feedback: Feedback,
   topics: string[],
-  coverage: number,
 ): { kind: PatternKind; name: string; score: number }[] {
   const reviews: { kind: PatternKind; name: string; score: number }[] = [];
 
@@ -151,7 +129,7 @@ function patternReviews(
     reviews.push({ kind: "category", name: category.category, score: category.score });
   }
 
-  const score = topicScore(feedback, coverage);
+  const score = topicScore(feedback);
 
   for (const topic of new Set(topics)) {
     reviews.push({ kind: "topic", name: topic, score });
@@ -230,11 +208,6 @@ export function updateProfileAfterFeedback(feedback: Feedback): StudentProfile {
     throw new Error(`Cannot update the scheduler: record ${session.recordId} is missing`);
   }
 
-  const scoredMetrics = feedback.metrics.flatMap((metric) =>
-    metric.score === null ? [] : [metric.score],
-  );
-  const metricAverage = average(scoredMetrics);
-  const coverage = overallCoverage(feedback, metricAverage);
   const sessionCount = state.sessionCount + 1;
   const categories = categoryCoverage(feedback);
   const pairExists = state.seenPairs.some(
@@ -246,7 +219,7 @@ export function updateProfileAfterFeedback(feedback: Feedback): StudentProfile {
     sessionCount,
     patterns: reviewPatterns(
       state.patterns,
-      patternReviews(feedback, record.topics, coverage),
+      patternReviews(feedback, record.topics),
       sessionCount,
     ),
     processedSessionIds: [...state.processedSessionIds, feedback.sessionId],

@@ -113,13 +113,14 @@ function DashboardPage() {
     );
   }
 
-  const radarScores = dashboard.radar.flatMap((point) =>
-    point.average === null ? [] : [point.average],
-  );
+  // Average session score (skills, checklist and diagnosis) over the window.
+  const sessionScores = dashboard.sessions
+    .slice(0, dashboard.windowSize)
+    .flatMap((session) => (session.overallScore === null ? [] : [session.overallScore]));
   const overallAverage =
-    radarScores.length === 0
+    sessionScores.length === 0
       ? null
-      : Math.round(radarScores.reduce((sum, score) => sum + score, 0) / radarScores.length);
+      : Math.round(sessionScores.reduce((sum, score) => sum + score, 0) / sessionScores.length);
 
   return (
     <div data-testid="dashboard-page" className="space-y-6">

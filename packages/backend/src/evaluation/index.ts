@@ -1,5 +1,5 @@
 import type { Feedback, MedicalRecord, MetricResult, TranscriptMarker } from "@app/shared";
-import { FeedbackSchema } from "@app/shared";
+import { FeedbackSchema, computeSessionScore } from "@app/shared";
 import { asc, eq, sql } from "drizzle-orm";
 import { getDecider } from "../decision/index.js";
 import { db } from "../db/client.js";
@@ -202,7 +202,7 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
     .filter((entry) => (coverage.get(entry.itemId) ?? null) === null)
     .map(forgottenLabel);
 
-  const value: Feedback = FeedbackSchema.parse({
+  const unscored: Feedback = FeedbackSchema.parse({
     sessionId,
     metrics,
     wentWell: wentWell(metrics, markers),
@@ -222,6 +222,7 @@ export async function evaluateSession(sessionId: string): Promise<Feedback> {
     durationMs,
     evaluator: signals.provider,
   });
+  const value: Feedback = { ...unscored, score: computeSessionScore(unscored) };
 
   db.insert(feedback)
     .values({ sessionId, payload: value })

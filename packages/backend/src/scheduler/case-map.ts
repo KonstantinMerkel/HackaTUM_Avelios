@@ -1,7 +1,15 @@
-import type { CaseMap, CaseMapFocus, CaseMapGroupLabel, CaseMapPoint } from "@app/shared";
+import {
+  FeedbackSchema,
+  sessionScoreOf,
+  type CaseMap,
+  type CaseMapFocus,
+  type CaseMapGroupLabel,
+  type CaseMapPoint,
+  type SessionOutcome,
+} from "@app/shared";
 import { desc } from "drizzle-orm";
 import { db } from "../db/client.js";
-import { records, sessions } from "../db/schema.js";
+import { feedback, records, sessions } from "../db/schema.js";
 import { cosine, loadMapCoordinates, loadVectors } from "../embedding/index.js";
 import { buildFocusModel } from "./latent.js";
 import { getStudentProfile } from "./state.js";
@@ -51,6 +59,14 @@ export function getCaseMap(): CaseMap {
     .orderBy(desc(sessions.startedAt))
     .all();
 
+  const outcomes = new Map<string, SessionOutcome>();
+  for (const row of db.select({ sessionId: feedback.sessionId, payload: feedback.payload }).from(feedback).all()) {
+    const parsed = FeedbackSchema.safeParse(row.payload);
+    if (parsed.success) {
+      outcomes.set(row.sessionId, sessionScoreOf(parsed.data).outcome);
+    }
+  }
+
   if (coordinates.size === 0) {
     return { model: null, points: [], focus: [], groups: [], mode: "unavailable", silhouette: null };
   }
@@ -70,7 +86,12 @@ export function getCaseMap(): CaseMap {
         complexity: record.complexity,
         sessions: sessionRows
           .filter((row) => row.recordId === record.id)
-          .map((row) => ({ sessionId: row.id, startedAt: row.startedAt, status: row.status })),
+          .map((row) => ({
+            sessionId: row.id,
+            startedAt: row.startedAt,
+            status: row.status,
+            outcome: outcomes.get(row.id) ?? null,
+          })),
       },
     ];
   });

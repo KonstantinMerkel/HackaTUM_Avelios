@@ -1,7 +1,7 @@
-import type { Feedback, SessionView, Utterance } from "@app/shared";
+import { sessionScoreOf, type Feedback, type SessionScore, type SessionView, type Utterance } from "@app/shared";
 import { cn } from "cn";
 import { Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { UncertainBadge } from "@/components/uncertain-badge";
 import {
@@ -11,6 +11,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatClock } from "@/components/session/time";
+import { OUTCOME_COLOR, OUTCOME_LABEL, OUTCOME_SHORT_LABEL } from "../outcome";
+import { ScoreBreakdown } from "../score-breakdown";
+import { SlideReveal } from "../slide-reveal";
 import { DiagnosisCard } from "./diagnosis-card";
 import { FulfillmentChart } from "./fulfillment-chart";
 import { MetricScores } from "./metric-scores";
@@ -38,6 +41,7 @@ export function FeedbackView({
   const positiveMarkers = feedback.markers.filter((marker) => marker.kind === "positive");
   const negativeMarkers = feedback.markers.filter((marker) => marker.kind === "negative");
   const covered = feedback.checklist.filter((item) => item.covered).length;
+  const score = sessionScoreOf(feedback);
 
   return (
     <div className={cn("flex flex-col gap-8", className)}>
@@ -50,10 +54,7 @@ export function FeedbackView({
           label="Checklist findings covered"
           value={`${covered}/${feedback.checklist.length}`}
         />
-        <SummaryStat
-          label="Session"
-          value="Completed"
-        />
+        <SessionScoreTile score={score} />
       </div>
 
       <MetricScores metrics={feedback.metrics} />
@@ -96,7 +97,21 @@ export function FeedbackView({
         </CardContent>
       </Card>
 
-      {feedback.diagnosis ? <DiagnosisCard comparison={feedback.diagnosis} /> : null}
+      {feedback.diagnosis ? (
+        <DiagnosisCard comparison={feedback.diagnosis} />
+      ) : (
+        <Card data-testid="diagnosis-missing">
+          <CardHeader>
+            <CardTitle>Diagnosis</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              No suspected diagnosis was entered, so it counts as incorrect in the session score.
+              The case diagnosis stays hidden because the case can come back with another patient.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       <FulfillmentChart feedback={feedback} />
 
@@ -105,6 +120,66 @@ export function FeedbackView({
         markers={feedback.markers}
         patientName={session.patientName}
         highlightUtteranceId={highlightUtteranceId}
+      />
+    </div>
+  );
+}
+
+const TILE_LABEL = "mb-2 block text-[0.6875rem] tracking-[0.04em] text-muted-foreground uppercase";
+
+/** The session score; its parts slide in over it, in the same tile. */
+function SessionScoreTile({ score }: { score: SessionScore }) {
+  const [open, setOpen] = useState(false);
+  const toggle = (label: string, glyph: string) => (
+    <button
+      type="button"
+      aria-label={label}
+      aria-expanded={open}
+      onClick={() => setOpen(!open)}
+      className="-mt-1 -mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      <span aria-hidden>{glyph}</span>
+    </button>
+  );
+
+  return (
+    <div
+      data-testid="session-score"
+      data-open={open}
+      className="rounded-xl bg-card ring-1 ring-foreground/10"
+      style={{
+        borderRadius: "var(--radius-panel)",
+        boxShadow: `inset 4px 0 0 ${OUTCOME_COLOR[score.outcome]}, var(--shadow-panel)`,
+      }}
+    >
+      <SlideReveal
+        open={open}
+        onOpenChange={setOpen}
+        className="rounded-[inherit]"
+        front={
+          <div className="flex items-start justify-between gap-2 p-4 pl-5">
+            <div className="min-w-0">
+              <span className={TILE_LABEL}>Session score</span>
+              <span className="mt-1 block font-heading text-3xl font-medium tracking-tight">
+                {Math.round(score.total)}/100
+              </span>
+              <span className="mt-1 block truncate text-xs text-muted-foreground" title={OUTCOME_LABEL[score.outcome]}>
+                {OUTCOME_SHORT_LABEL[score.outcome]}
+                <span className="sr-only"> ({OUTCOME_LABEL[score.outcome]})</span>
+              </span>
+            </div>
+            {toggle("Show score parts", "›")}
+          </div>
+        }
+        back={
+          <div className="flex items-start gap-2 p-4 pl-5">
+            <div className="min-w-0 flex-1">
+              <span className={TILE_LABEL}>{Math.round(score.total)}/100 from</span>
+              <ScoreBreakdown score={score} />
+            </div>
+            {toggle("Hide score parts", "‹")}
+          </div>
+        }
       />
     </div>
   );
