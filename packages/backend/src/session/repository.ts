@@ -28,6 +28,7 @@ export function rowToSession(row: SessionRow): Session {
     endedAt: row.endedAt,
     hardLimitMinutes: row.hardLimitMinutes,
     suspectedDiagnosis: row.suspectedDiagnosis,
+    nextSteps: row.nextSteps,
     endReason: row.endReason as EndReason | null,
   };
 }
@@ -70,6 +71,7 @@ export function insertSession(session: Session): void {
       endedAt: session.endedAt,
       hardLimitMinutes: session.hardLimitMinutes,
       suspectedDiagnosis: session.suspectedDiagnosis,
+      nextSteps: session.nextSteps,
       endReason: session.endReason,
     })
     .run();
@@ -103,6 +105,7 @@ export function markSessionEnded(
   endedAt: number,
   endReason: EndReason,
   suspectedDiagnosis: string | null,
+  nextSteps: string | null = null,
 ): void {
   db.update(sessions)
     .set({
@@ -110,6 +113,7 @@ export function markSessionEnded(
       endedAt,
       endReason,
       suspectedDiagnosis,
+      nextSteps,
     })
     .where(eq(sessions.id, sessionId))
     .run();
@@ -118,6 +122,13 @@ export function markSessionEnded(
 export function setSuspectedDiagnosis(sessionId: string, suspectedDiagnosis: string): void {
   db.update(sessions)
     .set({ suspectedDiagnosis })
+    .where(eq(sessions.id, sessionId))
+    .run();
+}
+
+export function setNextSteps(sessionId: string, nextSteps: string): void {
+  db.update(sessions)
+    .set({ nextSteps })
     .where(eq(sessions.id, sessionId))
     .run();
 }

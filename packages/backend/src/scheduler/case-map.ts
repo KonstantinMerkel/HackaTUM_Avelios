@@ -5,7 +5,7 @@ import {
   type CaseMapFocus,
   type CaseMapGroupLabel,
   type CaseMapPoint,
-  type SessionOutcome,
+  type SessionScore,
 } from "@app/shared";
 import { desc } from "drizzle-orm";
 import { db } from "../db/client.js";
@@ -59,11 +59,11 @@ export function getCaseMap(): CaseMap {
     .orderBy(desc(sessions.startedAt))
     .all();
 
-  const outcomes = new Map<string, SessionOutcome>();
+  const outcomes = new Map<string, SessionScore>();
   for (const row of db.select({ sessionId: feedback.sessionId, payload: feedback.payload }).from(feedback).all()) {
     const parsed = FeedbackSchema.safeParse(row.payload);
     if (parsed.success) {
-      outcomes.set(row.sessionId, sessionScoreOf(parsed.data).outcome);
+      outcomes.set(row.sessionId, sessionScoreOf(parsed.data));
     }
   }
 
@@ -90,7 +90,8 @@ export function getCaseMap(): CaseMap {
             sessionId: row.id,
             startedAt: row.startedAt,
             status: row.status,
-            outcome: outcomes.get(row.id) ?? null,
+            outcome: outcomes.get(row.id)?.outcome ?? null,
+            decisionLevel: outcomes.get(row.id)?.decisionLevel ?? null,
           })),
       },
     ];

@@ -1,0 +1,1 @@
+ALTER TABLE `sessions` ADD `next_steps` text;

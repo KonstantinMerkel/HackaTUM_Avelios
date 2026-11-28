@@ -36,14 +36,20 @@ export async function startSession(): Promise<SessionView> {
   return SessionViewSchema.parse(await response.json());
 }
 
-export async function endSession(
-  sessionId: string,
-  suspectedDiagnosis?: string,
-): Promise<SessionView> {
-  const diagnosis = suspectedDiagnosis?.trim();
+export interface EndSessionInput {
+  suspectedDiagnosis?: string;
+  nextSteps?: string;
+}
+
+export async function endSession(sessionId: string, input: EndSessionInput = {}): Promise<SessionView> {
+  const diagnosis = input.suspectedDiagnosis?.trim();
+  const nextSteps = input.nextSteps?.trim();
   const response = await api.api.sessions[":id"].end.$post({
     param: { id: sessionId },
-    json: diagnosis ? { suspectedDiagnosis: diagnosis } : {},
+    json: {
+      ...(diagnosis ? { suspectedDiagnosis: diagnosis } : {}),
+      ...(nextSteps ? { nextSteps } : {}),
+    },
   });
 
   if (!response.ok) {

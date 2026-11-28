@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BriefingScreen } from "@/components/session/briefing-screen";
 import { ConversationScreen } from "@/components/session/conversation-screen";
 import { EndSessionDialog } from "@/components/session/end-session-dialog";
-import { endSession, sessionDetailQuery } from "@/components/session/queries";
+import { endSession, sessionDetailQuery, type EndSessionInput } from "@/components/session/queries";
 import { formatClock } from "@/components/session/time";
 import { useElapsed } from "@/components/session/use-elapsed";
 import { useSessionChat } from "@/components/session/use-session-chat";
@@ -71,7 +71,7 @@ function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
   const autoEndedRef = useRef(false);
 
   const endMutation = useMutation({
-    mutationFn: (suspectedDiagnosis?: string) => endSession(sessionId, suspectedDiagnosis),
+    mutationFn: (input: EndSessionInput) => endSession(sessionId, input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["session", sessionId] });
       await navigate({
@@ -89,7 +89,7 @@ function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
     }
 
     autoEndedRef.current = true;
-    endNow(undefined, {
+    endNow({}, {
       // If the server already ended the session, still open the feedback.
       onError: async () => {
         await queryClient.invalidateQueries({ queryKey: ["session", sessionId] });
@@ -135,7 +135,7 @@ function ActiveSession({ detail, sessionId }: ActiveSessionProps) {
 
           setEndOpen(open);
         }}
-        onSubmit={(diagnosis) => endMutation.mutate(diagnosis)}
+        onSubmit={(input) => endMutation.mutate(input)}
         isSubmitting={endMutation.isPending}
         error={endMutation.error}
       />

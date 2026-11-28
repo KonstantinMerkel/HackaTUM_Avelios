@@ -1,4 +1,9 @@
-import type { DiagnosisMatch, HealthLiteracy } from "@app/shared";
+import type {
+  DiagnosisMatch,
+  HealthLiteracy,
+  NextStepsCompleteness,
+  NextStepsCorrectness,
+} from "@app/shared";
 import {
   choice,
   noul,
@@ -11,6 +16,7 @@ import {
 import {
   analyseChecklistCoverage,
   analyseEmpathy,
+  assessNextSteps,
   compareDiagnosis,
   type TranscriptLine,
 } from "./analysis.js";
@@ -62,6 +68,8 @@ export interface SignalContext {
   chiefComplaint: string;
   diagnosis: string;
   suspectedDiagnosis: string | null;
+  /** Free-text next steps the student entered, or null. */
+  nextSteps: string | null;
 }
 
 export interface StudentTurnSignals {
@@ -111,6 +119,13 @@ export interface DiagnosisSignals {
   confidence: number;
 }
 
+export interface NextStepsSignals {
+  correctness: NextStepsCorrectness;
+  completeness: NextStepsCompleteness;
+  explanation: string;
+  confidence: number;
+}
+
 /**
  * Provider-neutral evaluation signals. `metrics.ts` derives coverage, empathy
  * and markers from this shape only, so the decision model and the text LLM can
@@ -121,6 +136,8 @@ export interface SessionSignals {
   student: StudentTurnSignals[];
   patient: PatientTurnSignals[];
   diagnosis: DiagnosisSignals | null;
+  /** Next-steps judgement; null or absent when none were entered. */
+  nextSteps?: NextStepsSignals | null;
   jargon: JargonFlag[];
   uncertain: UncertainSignal[];
   /** True when the empathy pass failed and scoring must stay conservative. */
@@ -362,6 +379,7 @@ export async function fromLlm(ctx: SignalContext): Promise<SessionSignals> {
   const diagnosis = ctx.suspectedDiagnosis
     ? await compareDiagnosis(ctx.suspectedDiagnosis, ctx.diagnosis)
     : null;
+  const nextSteps = ctx.nextSteps ? await assessNextStepsWithLlm(ctx) : null;
 
   return {
     provider: "llm",
@@ -374,6 +392,7 @@ export async function fromLlm(ctx: SignalContext): Promise<SessionSignals> {
           confidence: 1,
         }
       : null,
+    nextSteps,
     jargon,
     uncertain: [],
     empathyFailed: "failed" in empathy && empathy.failed === true,
@@ -401,7 +420,8 @@ function coverageQuestion(item: ChecklistEntry): DecisionQuestion {
 type DecisionJob =
   | { kind: "student"; index: number }
   | { kind: "patient"; index: number }
-  | { kind: "diagnosis" };
+  | { kind: "diagnosis" }
+  | { kind: "next-steps" };
 
 type DecisionOutcome =
   | {
@@ -412,7 +432,8 @@ type DecisionOutcome =
       jargon: JargonFlag[];
     }
   | { kind: "patient"; index: number; signals: PatientTurnSignals; uncertain: UncertainSignal[] }
-  | { kind: "diagnosis"; diagnosis: NonNullable<SessionSignals["diagnosis"]> };
+  | { kind: "diagnosis"; diagnosis: NonNullable<SessionSignals["diagnosis"]> }
+  | { kind: "next-steps"; nextSteps: NextStepsSignals };
 
 async function decideStudentTurn(
   decider: DecisionClient,
@@ -610,6 +631,95 @@ async function decidePatientTurn(
   };
 }
 
+const CORRECTNESS_CHOICES: readonly NextStepsCorrectness[] = ["correct", "partial", "incorrect"];
+
+const NEXT_STEPS_CORRECTNESS_TEXT: Record<NextStepsCorrectness, string> = {
+  correct: "All proposed steps fit this case",
+  partial: "Some proposed steps are not needed for this case",
+  incorrect: "Most proposed steps are not needed or not appropriate for this case",
+};
+
+const NEXT_STEPS_COMPLETENESS_TEXT: Record<NextStepsCompleteness, string> = {
+  complete: "the key steps are covered.",
+  partial: "some key steps are missing.",
+  incomplete: "most key steps are missing.",
+};
+const COMPLETENESS_CHOICES: readonly NextStepsCompleteness[] = ["complete", "partial", "incomplete"];
+
+async function assessNextStepsWithLlm(ctx: SignalContext): Promise<NextStepsSignals> {
+  const result = await assessNextSteps(ctx.nextSteps?.trim() ?? "", {
+    briefing: ctx.briefing,
+    chiefComplaint: ctx.chiefComplaint,
+    diagnosis: ctx.diagnosis,
+  });
+  return { ...result, confidence: 1 };
+}
+
+/**
+ * Two separate decision runs on the student's next steps: one asks whether
+ * they are correct (nothing unnecessary or harmful), one whether they are
+ * complete (key steps covered). If either answer is not confident enough, the
+ * text LLM judges both in one request.
+ */
+async function decideNextSteps(
+  decider: DecisionClient,
+  ctx: SignalContext,
+): Promise<Extract<DecisionOutcome, { kind: "next-steps" }>> {
+  const steps = ctx.nextSteps?.trim() ?? "";
+  const state = (aspect: "correct" | "complete") => ({
+    role: "next-steps",
+    aspect,
+    steps,
+    case: { briefing: ctx.briefing, chiefComplaint: ctx.chiefComplaint, diagnosis: ctx.diagnosis },
+    suspectedDiagnosis: ctx.suspectedDiagnosis,
+  });
+
+  const [correctAnswers, completeAnswers] = await Promise.all([
+    decider.decide(state("correct"), {
+      correctness: choice<NextStepsCorrectness>(
+        "Are the student's proposed next steps appropriate for this case, without unnecessary, low-yield or harmful investigations or treatments?",
+        {
+          correct: "Every step is appropriate for this case; nothing unnecessary or harmful.",
+          partial: "Mostly appropriate, but includes some unnecessary or low-yield steps.",
+          incorrect: "Mostly inappropriate, unnecessary or harmful, or a shotgun list of tests.",
+        },
+      ),
+    }),
+    decider.decide(state("complete"), {
+      completeness: choice<NextStepsCompleteness>(
+        "Do the student's proposed next steps cover the key investigations and immediate management this case needs?",
+        {
+          complete: "Covers the key investigations and immediate management.",
+          partial: "Covers some key steps but misses important ones.",
+          incomplete: "Misses most of the key steps.",
+        },
+      ),
+    }),
+  ]);
+
+  const correctness = readChoice(correctAnswers, "correctness", CORRECTNESS_CHOICES);
+  const completeness = readChoice(completeAnswers, "completeness", COMPLETENESS_CHOICES);
+
+  if (
+    correctness &&
+    completeness &&
+    correctness.confidence >= CHOICE_CONFIDENCE_THRESHOLD &&
+    completeness.confidence >= CHOICE_CONFIDENCE_THRESHOLD
+  ) {
+    return {
+      kind: "next-steps",
+      nextSteps: {
+        correctness: correctness.value,
+        completeness: completeness.value,
+        explanation: `${NEXT_STEPS_CORRECTNESS_TEXT[correctness.value]}; ${NEXT_STEPS_COMPLETENESS_TEXT[completeness.value]}`,
+        confidence: Math.min(correctness.confidence, completeness.confidence),
+      },
+    };
+  }
+
+  return { kind: "next-steps", nextSteps: await assessNextStepsWithLlm(ctx) };
+}
+
 async function decideDiagnosis(
   decider: DecisionClient,
   ctx: SignalContext,
@@ -678,6 +788,10 @@ export async function fromDecider(
     jobs.push({ kind: "diagnosis" });
   }
 
+  if (ctx.nextSteps && ctx.nextSteps.trim().length > 0) {
+    jobs.push({ kind: "next-steps" });
+  }
+
   const outcomes = await mapLimit(jobs, DECISION_CONCURRENCY, async (job) => {
     switch (job.kind) {
       case "student":
@@ -686,6 +800,8 @@ export async function fromDecider(
         return decidePatientTurn(decider, ctx, job.index);
       case "diagnosis":
         return decideDiagnosis(decider, ctx);
+      case "next-steps":
+        return decideNextSteps(decider, ctx);
     }
   });
 
@@ -694,6 +810,7 @@ export async function fromDecider(
   const uncertain: UncertainSignal[] = [];
   const jargon: JargonFlag[] = [];
   let diagnosis: SessionSignals["diagnosis"] = null;
+  let nextSteps: NextStepsSignals | null = null;
 
   for (const outcome of outcomes) {
     switch (outcome.kind) {
@@ -709,10 +826,13 @@ export async function fromDecider(
       case "diagnosis":
         diagnosis = outcome.diagnosis;
         break;
+      case "next-steps":
+        nextSteps = outcome.nextSteps;
+        break;
     }
   }
 
-  return { provider: "jev", student, patient, diagnosis, jargon, uncertain };
+  return { provider: "jev", student, patient, diagnosis, nextSteps, jargon, uncertain };
 }
 
 /** Coverage map derived from signals; the first covering turn wins. */

@@ -3,7 +3,7 @@ import type {
   CaseMapFocus,
   CaseMapGroupLabel,
   CaseMapPoint,
-  SessionOutcome,
+  DecisionLevel,
 } from "@app/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -11,7 +11,7 @@ import { Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis, usePlotArea } from
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { OUTCOME_COLOR, OUTCOME_LABEL } from "../outcome";
+import { DECISION_COLOR, DECISION_LABEL, OUTCOME_LABEL } from "../outcome";
 
 const config = {
   unplayed: { label: "Not played yet", color: "var(--map-unplayed)" },
@@ -65,21 +65,21 @@ interface ShapeProps {
   payload?: Datum;
 }
 
-/** What a point shows: its latest session's outcome, or its play state. */
-type MarkKind = SessionOutcome | "pending" | "unplayed";
+/** What a point shows: its latest session's clinical decision, or its play state. */
+type MarkKind = DecisionLevel | "pending" | "unplayed";
 
 function markKind(point: CaseMapPoint): MarkKind {
   const latest = point.sessions[0];
   if (!latest) {
     return "unplayed";
   }
-  return latest.outcome ?? "pending";
+  return latest.decisionLevel ?? "pending";
 }
 
 /**
- * Colour carries the outcome and the shape repeats it, so the map never relies
- * on colour alone: circle correct, diamond partial, crossed circle incorrect
- * or missing, hollow ring in progress.
+ * Colour carries the clinical decision (diagnosis and next steps) and the
+ * shape repeats it, so the map never relies on colour alone: circle good,
+ * diamond mixed, crossed circle poor or missing, hollow ring in progress.
  */
 function OutcomeMark({ kind, cx, cy }: { kind: MarkKind; cx: number; cy: number }) {
   if (kind === "unplayed") {
@@ -90,9 +90,9 @@ function OutcomeMark({ kind, cx, cy }: { kind: MarkKind; cx: number; cy: number 
     return <circle cx={cx} cy={cy} r={5} fill="var(--card)" stroke="var(--muted-foreground)" strokeWidth={2} />;
   }
 
-  const color = OUTCOME_COLOR[kind];
+  const color = DECISION_COLOR[kind];
 
-  if (kind === "partial") {
+  if (kind === "mixed") {
     return (
       <path
         d={`M ${cx} ${cy - 8} L ${cx + 8} ${cy} L ${cx} ${cy + 8} L ${cx - 8} ${cy} Z`}
@@ -103,7 +103,7 @@ function OutcomeMark({ kind, cx, cy }: { kind: MarkKind; cx: number; cy: number 
     );
   }
 
-  if (kind === "incorrect" || kind === "missing") {
+  if (kind === "poor") {
     return (
       <g>
         <circle cx={cx} cy={cy} r={7} fill={color} stroke="var(--card)" strokeWidth={2} />
@@ -209,7 +209,9 @@ function MapTooltip({ active, payload }: { active?: boolean; payload?: { payload
               {datum.sessions.map((session, index) => (
                 <li key={session.sessionId}>
                   {index === 0 ? "Latest: " : ""}
-                  {session.outcome ? OUTCOME_LABEL[session.outcome] : "In progress or not scored yet"}
+                  {session.decisionLevel && session.outcome
+                    ? `${DECISION_LABEL[session.decisionLevel]} (${OUTCOME_LABEL[session.outcome].toLowerCase()})`
+                    : "In progress or not scored yet"}
                 </li>
               ))}
             </ul>
@@ -339,9 +341,9 @@ export function CaseMapView() {
       </ChartContainer>
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <LegendMark kind="correct" label={`Correct (${countKind("correct")})`} />
-        <LegendMark kind="partial" label={`Partly correct (${countKind("partial")})`} />
-        <LegendMark kind="incorrect" label={`Incorrect or none (${countKind("incorrect") + countKind("missing")})`} />
+        <LegendMark kind="good" label={`Good decision (${countKind("good")})`} />
+        <LegendMark kind="mixed" label={`Partly right (${countKind("mixed")})`} />
+        <LegendMark kind="poor" label={`Poor or none (${countKind("poor")})`} />
         {countKind("pending") > 0 ? (
           <LegendMark kind="pending" label={`In progress (${countKind("pending")})`} />
         ) : null}

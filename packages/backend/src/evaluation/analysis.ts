@@ -1,4 +1,4 @@
-import type { DiagnosisComparison } from "@app/shared";
+import type { DiagnosisComparison, NextStepsCompleteness, NextStepsCorrectness } from "@app/shared";
 import { z } from "zod";
 import { getLlm, type LlmMessage } from "../llm/index.js";
 import type { ChecklistEntry } from "./checklist.js";
@@ -51,6 +51,12 @@ const EmpathyResponseSchema = z.object({
       rationale: z.string().min(1),
     }),
   ),
+});
+
+const NextStepsResponseSchema = z.object({
+  correctness: z.enum(["correct", "partial", "incorrect"]),
+  completeness: z.enum(["complete", "partial", "incomplete"]),
+  explanation: z.string().min(1),
 });
 
 const DiagnosisResponseSchema = z.object({
@@ -335,4 +341,31 @@ export async function compareDiagnosis(
     match: response.match,
     explanation: response.explanation,
   };
+}
+
+export interface NextStepsCase {
+  briefing: string;
+  chiefComplaint: string;
+  diagnosis: string;
+}
+
+/**
+ * Judges the student's proposed next steps in two dimensions: correct (no
+ * unnecessary, low-yield or harmful steps) and complete (the key steps for
+ * this case are covered).
+ */
+export async function assessNextSteps(
+  steps: string,
+  caseInfo: NextStepsCase,
+): Promise<{ correctness: NextStepsCorrectness; completeness: NextStepsCompleteness; explanation: string }> {
+  return getLlm().json(
+    evaluatorMessages(
+      "next-steps",
+      "You assess the next steps (investigations and management) a medical student proposes after taking a history.",
+      `Judge two things separately. correctness: "correct" when every step is appropriate for this case, "partial" when some are unnecessary or low-yield, "incorrect" when most are inappropriate or harmful or it is a shotgun list. completeness: "complete" when the key investigations and immediate management are covered, "partial" when important ones are missing, "incomplete" when most are missing. Explain briefly. Return {"correctness":"correct"|"partial"|"incorrect","completeness":"complete"|"partial"|"incomplete","explanation":"..."}.`,
+      { task: "next-steps", steps, ...caseInfo },
+    ),
+    NextStepsResponseSchema,
+    { role: "evaluator", temperature: 0 },
+  );
 }

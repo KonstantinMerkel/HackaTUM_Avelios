@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatClock } from "@/components/session/time";
-import { OUTCOME_COLOR, OUTCOME_LABEL, OUTCOME_SHORT_LABEL } from "../outcome";
+import { DECISION_COLOR, DECISION_LABEL, decisionSummary } from "../outcome";
 import { ScoreBreakdown } from "../score-breakdown";
 import { SlideReveal } from "../slide-reveal";
 import { DiagnosisCard } from "./diagnosis-card";
@@ -113,6 +113,8 @@ export function FeedbackView({
         </Card>
       )}
 
+      <NextStepsCard assessment={feedback.nextSteps ?? null} />
+
       <FulfillmentChart feedback={feedback} />
 
       <TranscriptView
@@ -146,10 +148,11 @@ function SessionScoreTile({ score }: { score: SessionScore }) {
     <div
       data-testid="session-score"
       data-open={open}
+      data-decision={score.decisionLevel}
       className="rounded-xl bg-card ring-1 ring-foreground/10"
       style={{
         borderRadius: "var(--radius-panel)",
-        boxShadow: `inset 4px 0 0 ${OUTCOME_COLOR[score.outcome]}, var(--shadow-panel)`,
+        boxShadow: `inset 4px 0 0 ${DECISION_COLOR[score.decisionLevel]}, var(--shadow-panel)`,
       }}
     >
       <SlideReveal
@@ -163,9 +166,9 @@ function SessionScoreTile({ score }: { score: SessionScore }) {
               <span className="mt-1 block font-heading text-3xl font-medium tracking-tight">
                 {Math.round(score.total)}/100
               </span>
-              <span className="mt-1 block truncate text-xs text-muted-foreground" title={OUTCOME_LABEL[score.outcome]}>
-                {OUTCOME_SHORT_LABEL[score.outcome]}
-                <span className="sr-only"> ({OUTCOME_LABEL[score.outcome]})</span>
+              <span className="mt-1 block truncate text-xs text-muted-foreground" title={decisionSummary(score)}>
+                {decisionSummary(score)}
+                <span className="sr-only"> ({DECISION_LABEL[score.decisionLevel]})</span>
               </span>
             </div>
             {toggle("Show score parts", "›")}
@@ -182,6 +185,55 @@ function SessionScoreTile({ score }: { score: SessionScore }) {
         }
       />
     </div>
+  );
+}
+
+const CORRECTNESS_TEXT = {
+  correct: "Appropriate, nothing unneeded",
+  partial: "Partly appropriate, some steps unneeded",
+  incorrect: "Not appropriate, or too many unneeded steps",
+} as const;
+
+const COMPLETENESS_TEXT = {
+  complete: "Key steps covered",
+  partial: "Some key steps missing",
+  incomplete: "Most key steps missing",
+} as const;
+
+/** The student's next steps and the two judgements: correct and complete. */
+function NextStepsCard({ assessment }: { assessment: NonNullable<Feedback["nextSteps"]> | null }) {
+  return (
+    <Card data-testid="next-steps-assessment">
+      <CardHeader>
+        <CardTitle>Next steps</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        {assessment ? (
+          <>
+            <p>
+              <span className="text-muted-foreground">You proposed: </span>
+              <span className="font-medium">{assessment.entered}</span>
+            </p>
+            <dl className="grid gap-2 sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-muted-foreground">Correct</dt>
+                <dd>{CORRECTNESS_TEXT[assessment.correctness]}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Complete</dt>
+                <dd>{COMPLETENESS_TEXT[assessment.completeness]}</dd>
+              </div>
+            </dl>
+            <p className="text-muted-foreground">{assessment.explanation}</p>
+          </>
+        ) : (
+          <p className="text-muted-foreground">
+            No next steps were entered, so this part scores 0 of 15 points. Next time, add the
+            investigations or management you would start, for example an ECG or a chest X-ray.
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

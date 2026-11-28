@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ComplexitySchema } from "./record.js";
-import { SessionOutcomeSchema } from "./score.js";
+import { DecisionLevelSchema, SessionOutcomeSchema } from "./score.js";
 
 /**
  * One medical record on the 2D case map. Coordinates come from a projection
@@ -24,6 +24,8 @@ export const CaseMapPointSchema = z.object({
       status: z.enum(["active", "ended"]),
       /** Diagnostic outcome once scored, null while active or pending. */
       outcome: SessionOutcomeSchema.nullable(),
+      /** Diagnosis plus next steps as a traffic light; drives the colour. */
+      decisionLevel: DecisionLevelSchema.nullable(),
     }),
   ),
 });

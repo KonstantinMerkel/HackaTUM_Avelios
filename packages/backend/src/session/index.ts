@@ -23,6 +23,7 @@ import {
   listUtterances,
   markSessionEnded,
   rowToSession,
+  setNextSteps,
   setSuspectedDiagnosis,
 } from "./repository.js";
 import { runPatientTurn } from "../runner/index.js";
@@ -90,6 +91,7 @@ async function createSession(
     endedAt: null,
     hardLimitMinutes: record.hardLimitMinutes,
     suspectedDiagnosis: null,
+    nextSteps: null,
     endReason: null,
   };
 
@@ -143,6 +145,7 @@ export function endSession(
   sessionId: string,
   reason: EndReason,
   suspectedDiagnosis?: string,
+  nextSteps?: string,
 ): Session {
   const session = getSession(sessionId);
 
@@ -151,12 +154,19 @@ export function endSession(
   }
 
   if (session.status === "ended") {
+    let changed = false;
+
     if (suspectedDiagnosis && !session.suspectedDiagnosis) {
       setSuspectedDiagnosis(sessionId, suspectedDiagnosis);
-      return getSession(sessionId) ?? session;
+      changed = true;
     }
 
-    return session;
+    if (nextSteps && !session.nextSteps) {
+      setNextSteps(sessionId, nextSteps);
+      changed = true;
+    }
+
+    return changed ? (getSession(sessionId) ?? session) : session;
   }
 
   markSessionEnded(
@@ -165,6 +175,7 @@ export function endSession(
     // An explicit end that happens after the hard limit is still a time-limit end.
     Date.now() - session.startedAt >= session.hardLimitMinutes * MINUTE_MS ? "time_limit" : reason,
     suspectedDiagnosis ?? session.suspectedDiagnosis,
+    nextSteps ?? session.nextSteps,
   );
 
   const ended = getSession(sessionId);

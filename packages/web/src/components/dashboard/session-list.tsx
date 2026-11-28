@@ -2,7 +2,7 @@ import type { DashboardSessionSummary } from "@app/shared";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { OUTCOME_COLOR, OUTCOME_LABEL } from "../outcome";
+import { DECISION_COLOR, decisionSummary } from "../outcome";
 import { ScoreBreakdown } from "../score-breakdown";
 import { SlideReveal } from "../slide-reveal";
 import { formatSessionDate } from "./metrics";
@@ -32,12 +32,13 @@ function SessionRow({ session }: { session: DashboardSessionSummary }) {
     );
   }
 
-  const color = OUTCOME_COLOR[score.outcome];
+  const color = DECISION_COLOR[score.decisionLevel];
 
   return (
     <SlideReveal
       open={open}
       onOpenChange={setOpen}
+      fit="front"
       className="py-3"
       front={
         <div className="flex items-center justify-between gap-4">
@@ -46,8 +47,9 @@ function SessionRow({ session }: { session: DashboardSessionSummary }) {
             type="button"
             data-testid="session-score"
             data-outcome={score.outcome}
+            data-decision={score.decisionLevel}
             aria-expanded={open}
-            title={`${OUTCOME_LABEL[score.outcome]}. Show score parts.`}
+            title={`${decisionSummary(score)}. Show score parts.`}
             onClick={() => setOpen(true)}
             className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums text-foreground"
             style={{
@@ -57,7 +59,7 @@ function SessionRow({ session }: { session: DashboardSessionSummary }) {
           >
             {Math.round(score.total)}/100
             <span aria-hidden className="text-[0.7rem]">›</span>
-            <span className="sr-only">, {OUTCOME_LABEL[score.outcome]}</span>
+            <span className="sr-only">, {decisionSummary(score)}</span>
           </button>
         </div>
       }

@@ -90,8 +90,10 @@ export const sessionRoutes = new Hono()
   })
   .post("/:id/end", zValidator("json", EndSessionRequestSchema), (c) => {
     try {
-      const { suspectedDiagnosis } = c.req.valid("json");
-      return c.json(toSessionView(endSession(c.req.param("id"), "student", suspectedDiagnosis)));
+      const { suspectedDiagnosis, nextSteps } = c.req.valid("json");
+      return c.json(
+        toSessionView(endSession(c.req.param("id"), "student", suspectedDiagnosis, nextSteps)),
+      );
     } catch (error) {
       return respondWithSessionError(c, error);
     }

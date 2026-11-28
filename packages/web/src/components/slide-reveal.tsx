@@ -9,6 +9,12 @@ export interface SlideRevealProps {
   front: ReactNode;
   /** Slides in over the front, in the same space. */
   back: ReactNode;
+  /**
+   * "both" (default) sizes the slot to the taller panel. "front" sizes it to
+   * the front only and centres the back vertically, so rows keep their height;
+   * the back may use the slot's own padding.
+   */
+  fit?: "both" | "front";
   className?: string;
 }
 
@@ -18,7 +24,7 @@ export interface SlideRevealProps {
  * to close on touch screens. The hidden panel is inert, so it cannot take
  * focus, and the slide is instant with reduced motion.
  */
-export function SlideReveal({ open, onOpenChange, front, back, className }: SlideRevealProps) {
+export function SlideReveal({ open, onOpenChange, front, back, fit = "both", className }: SlideRevealProps) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
 
@@ -59,9 +65,15 @@ export function SlideReveal({ open, onOpenChange, front, back, className }: Slid
         <div className="w-1/2 min-w-0" inert={open}>
           {front}
         </div>
-        <div className="w-1/2 min-w-0" inert={!open}>
-          {back}
-        </div>
+        {fit === "front" ? (
+          <div className="relative w-1/2 min-w-0" inert={!open}>
+            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2">{back}</div>
+          </div>
+        ) : (
+          <div className="w-1/2 min-w-0" inert={!open}>
+            {back}
+          </div>
+        )}
       </div>
     </div>
   );
