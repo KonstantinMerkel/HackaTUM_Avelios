@@ -10,7 +10,6 @@ import type {
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../db/client.js";
 import { personas, records, sessions, utterances } from "../db/schema.js";
-import type { SelectedPair } from "../scheduler/index.js";
 
 type SessionRow = typeof sessions.$inferSelect;
 type UtteranceRow = typeof utterances.$inferSelect;
@@ -54,47 +53,6 @@ export function findRecord(recordId: string): MedicalRecord | undefined {
 
 export function findPersona(personaId: string): Persona | undefined {
   return db.select().from(personas).where(eq(personas.id, personaId)).get();
-}
-
-export function isPairUsed(recordId: string, personaId: string): boolean {
-  return listUsedPairs().has(pairKey(recordId, personaId));
-}
-
-function pairKey(recordId: string, personaId: string): string {
-  return `${recordId}::${personaId}`;
-}
-
-export function listUsedPairs(): Set<string> {
-  const rows = db
-    .select({ recordId: sessions.recordId, personaId: sessions.personaId })
-    .from(sessions)
-    .all();
-
-  return new Set(rows.map((row) => pairKey(row.recordId, row.personaId)));
-}
-
-/**
- * Deterministic fallback used while the scheduler is unavailable: the first
- * record/persona pair that has not been played yet.
- */
-export function selectUnusedPair(): SelectedPair | undefined {
-  const used = listUsedPairs();
-  const recordRows = db.select({ id: records.id }).from(records).orderBy(asc(records.id)).all();
-  const personaRows = db
-    .select({ id: personas.id })
-    .from(personas)
-    .orderBy(asc(personas.id))
-    .all();
-
-  for (const record of recordRows) {
-    for (const persona of personaRows) {
-      if (!used.has(pairKey(record.id, persona.id))) {
-        return { recordId: record.id, personaId: persona.id };
-      }
-    }
-  }
-
-  return undefined;
 }
 
 export function insertSession(session: Session): void {

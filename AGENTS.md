@@ -129,7 +129,7 @@ Each backend module is owned by one feature agent. Keep changes inside your modu
 - `src/session`: session lifecycle, transcript persistence, time-limit auto-end, student-visible views, post-session evaluation/scheduler hooks.
 - `src/runner`: patient system prompt, structured case-data block, deterministic runner mock and patient token stream.
 - `src/evaluation`: standard checklist, metric scoring, diagnosis comparison, persisted feedback.
-- `src/scheduler`: single local `student_profile`, pair selection and spaced-repetition state.
+- `src/scheduler`: single local `student_profile`, pair selection and pattern-based spaced repetition. Patterns are skills (`skill:<metric>`), checklist categories and record topics, each with strength, ease, interval, due session and review count. `selectPair` never repeats a record/persona pair, `updateProfileAfterFeedback` is idempotent per session id, and `getSchedulerSummary` exposes a debug view.
 - `src/dashboard`: long-term aggregates.
 - `src/routes`: thin HTTP adapters; validate with shared schemas and call module functions.
 - `src/llm`: provider seam and mock registry; owned by the foundation.

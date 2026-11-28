@@ -1,31 +1,70 @@
-import type { Feedback, StudentProfile } from "@app/shared";
+import type { PatternKind, StudentProfile } from "@app/shared";
+import { countRemainingPairs, selectPair } from "./selection.js";
+import { getStudentProfile, updateProfileAfterFeedback } from "./state.js";
+import type { SelectedPair } from "./types.js";
 
-export interface SelectedPair {
-  recordId: string;
-  personaId: string;
+export { getStudentProfile, selectPair, updateProfileAfterFeedback };
+export type { SelectedPair };
+
+export interface SchedulerPatternSummary {
+  key: string;
+  kind: PatternKind;
+  name: string;
+  strength: number;
+  ease: number;
+  interval: number;
+  dueAt: number;
+  lastScore: number | null;
+  reviewCount: number;
+  due: boolean;
+}
+
+export interface SchedulerSummary {
+  sessionCount: number;
+  processedSessions: number;
+  remainingPairs: number;
+  duePatterns: SchedulerPatternSummary[];
+  weakestPatterns: SchedulerPatternSummary[];
+}
+
+function parseName(key: string): string {
+  const separator = key.indexOf(":");
+  return separator === -1 ? key : key.slice(separator + 1);
 }
 
 /**
- * Reads the single local student profile, creating it with the default
- * scheduler state on first use. The profile row id is "local".
+ * Read-only debug view of the scheduler state, intended for the dashboard
+ * later. It does not change the dashboard and does not consume a selection.
  */
-export function getStudentProfile(): StudentProfile {
-  throw new Error("getStudentProfile is not implemented");
-}
+export function getSchedulerSummary(profile: StudentProfile = getStudentProfile()): SchedulerSummary {
+  const { sessionCount, processedSessionIds, patterns } = profile.schedulerState;
 
-/**
- * Placeholder selection: a random record combined with a persona that has not
- * been paired with it yet. The real implementation weights by weak topics and
- * skills; the contract stays the same.
- */
-export function selectPair(profile: StudentProfile): SelectedPair {
-  throw new Error("selectPair is not implemented");
-}
+  const summaries: SchedulerPatternSummary[] = Object.entries(patterns).map(([key, item]) => ({
+    key,
+    kind: item.kind,
+    name: parseName(key),
+    strength: item.strength,
+    ease: item.ease,
+    interval: item.interval,
+    dueAt: item.dueAt,
+    lastScore: item.lastScore,
+    reviewCount: item.reviewCount,
+    due: item.dueAt <= sessionCount,
+  }));
 
-/**
- * Folds a finished session's feedback into the scheduler state: seen pairs,
- * topic exposure, missed checklist categories and metric averages.
- */
-export function updateProfileAfterFeedback(feedback: Feedback): StudentProfile {
-  throw new Error("updateProfileAfterFeedback is not implemented");
+  const duePatterns = summaries
+    .filter((item) => item.due)
+    .sort((left, right) => left.strength - right.strength || left.dueAt - right.dueAt)
+    .slice(0, 10);
+  const weakestPatterns = [...summaries]
+    .sort((left, right) => left.strength - right.strength || left.reviewCount - right.reviewCount)
+    .slice(0, 10);
+
+  return {
+    sessionCount,
+    processedSessions: processedSessionIds.length,
+    remainingPairs: countRemainingPairs(),
+    duePatterns,
+    weakestPatterns,
+  };
 }

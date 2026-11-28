@@ -21,11 +21,9 @@ import {
   findSessionRow,
   insertSession,
   insertUtterance,
-  isPairUsed,
   listUtterances,
   markSessionEnded,
   rowToSession,
-  selectUnusedPair,
   setSuspectedDiagnosis,
 } from "./repository.js";
 import { runPatientTurn } from "../runner/index.js";
@@ -33,8 +31,6 @@ import { runPatientTurn } from "../runner/index.js";
 export interface StartSessionInput {
   mode: SessionMode;
 }
-
-let schedulerFallbackLogged = false;
 
 const MINUTE_MS = 60_000;
 
@@ -52,34 +48,11 @@ function noPairError(): SessionError {
 }
 
 /**
- * Asks the scheduler for a pair and falls back to a direct unused pair while
- * the scheduler module is still a stub. A pair that has already been played is
- * never reused, because the conversation would repeat.
+ * Asks the scheduler for an unused record/persona pair. The scheduler never
+ * repeats a pair, because the conversation would repeat.
  */
 function resolvePair(): SelectedPair {
-  try {
-    const pair = selectPair(getStudentProfile());
-
-    if (!isPairUsed(pair.recordId, pair.personaId)) {
-      return pair;
-    }
-  } catch (error) {
-    if (!schedulerFallbackLogged) {
-      schedulerFallbackLogged = true;
-      console.warn(
-        "[session] scheduler unavailable, selecting an unused pair directly:",
-        error instanceof Error ? error.message : error,
-      );
-    }
-  }
-
-  const fallback = selectUnusedPair();
-
-  if (!fallback) {
-    throw noPairError();
-  }
-
-  return fallback;
+  return selectPair(getStudentProfile());
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -143,11 +116,7 @@ export async function startSession(input: StartSessionInput = { mode: "text" }):
     }
   }
 
-  const retryPair = selectUnusedPair();
-
-  if (!retryPair) {
-    throw noPairError();
-  }
+  const retryPair = resolvePair();
 
   return createSession(sessionId, retryPair, input.mode);
 }
