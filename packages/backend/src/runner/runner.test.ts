@@ -50,6 +50,7 @@ const session: Session = {
   endedAt: null,
   hardLimitMinutes: 18,
   suspectedDiagnosis: null,
+  nextSteps: null,
   endReason: null,
 };
 
