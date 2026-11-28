@@ -1,6 +1,8 @@
 import {
   expectedDurationForComplexity,
   hardLimitForComplexity,
+  isKnownTopic,
+  ORGAN_SYSTEMS,
   type ImportPersonaResult,
   type ImportRecordResult,
   type ImportStats,
@@ -74,7 +76,28 @@ export async function importRecord(input: NewMedicalRecord): Promise<ImportRecor
     .values({ id, contentHash, ...record })
     .run();
 
+  warnAboutUnmappedTopics(id, record.topics);
+
   return { status: "created", recordId: id };
+}
+
+const SYSTEM_NAMES = new Set(ORGAN_SYSTEMS.map((system) => system.toLowerCase()));
+
+/**
+ * Topics outside the curated organ-system map still import and stay filterable
+ * as detailed topics, but they add no system. Log them so the map can be
+ * extended; a record with no mapped topic lands in the general system.
+ */
+function warnAboutUnmappedTopics(recordId: string, topics: string[]): void {
+  const unknown = topics.filter(
+    (topic) => !isKnownTopic(topic) && !SYSTEM_NAMES.has(topic.trim().toLowerCase()),
+  );
+
+  if (unknown.length > 0) {
+    console.warn(
+      `[import] record ${recordId}: topics without an organ system mapping: ${unknown.join(", ")}`,
+    );
+  }
 }
 
 /** Stores a persona unless an equivalent one already exists. */

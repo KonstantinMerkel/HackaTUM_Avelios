@@ -51,7 +51,7 @@ Checklist:
 | `Allergies` | no | Bullet list |
 | `Family history` | no | Bullet list |
 | `Social history` | no | Bullet list |
-| `Topics` | yes | Comma-separated tags, lowercase |
+| `Topics` | yes | Comma-separated tags, lowercase. Each tag is mapped to broad organ systems through the curated map in `@app/shared` (`systemsForTopics`); an organ system name such as `cardiovascular` may also be given directly. Tags the map does not know are kept as detailed topics and logged at import. |
 | `Diagnosis` | yes | Text; never shown to the student |
 | `Checklist` | yes | One bullet per item, `- [category] finding` |
 
