@@ -122,12 +122,13 @@ describe("case drafts", () => {
     const serialized = JSON.stringify(draft);
 
     expect(Object.keys(draft).sort()).toEqual(
-      ["age", "briefing", "hardLimitMinutes", "id", "patientName", "sex"].sort(),
+      ["age", "briefing", "demeanour", "hardLimitMinutes", "id", "patientName", "sex"].sort(),
     );
     expect(serialized).not.toContain("acute myocardial infarction");
     expect(serialized).not.toContain("pain radiates to the left arm");
     expect(serialized).not.toContain("expectedDurationMinutes");
     expect(draft.briefing).toBe(recordValues().briefing);
+    expect(draft.demeanour).toBe("worried");
   });
 
   it("creates the session from the draft, keeps its details and deletes it", async () => {

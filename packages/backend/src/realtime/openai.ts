@@ -30,6 +30,8 @@ export interface SidebandSocket {
   on(event: "message", listener: (data: unknown) => void): void;
   on(event: "error", listener: (error: unknown) => void): void;
   on(event: "close", listener: () => void): void;
+  /** Sends a client event; optional so read-only test doubles stay small. */
+  send?(data: string): void;
   close(): void;
 }
 
@@ -57,9 +59,10 @@ function defaultSocketFactory(
 /**
  * The session as POSTed to /v1/realtime/calls. Leave `max_output_tokens` at
  * its `inf` default: the text runner's maxTokens does not apply to voice.
- * `interrupt_response` stays on so genuine student barge-in works; `near_field`
- * noise reduction and low semantic-VAD eagerness reduce false interruptions
- * from speaker echo.
+ * Voice mode is push-to-talk, so server turn detection is off: the browser
+ * commits the input buffer and asks for a response when the talk key is
+ * released, and cancels a running response when it is pressed (barge-in).
+ * `near_field` noise reduction stays on.
  */
 export function buildSessionConfig(
   session: RealtimeSessionConfig,
@@ -72,12 +75,7 @@ export function buildSessionConfig(
     audio: {
       input: {
         noise_reduction: { type: "near_field" },
-        turn_detection: {
-          type: "semantic_vad",
-          eagerness: "low",
-          create_response: true,
-          interrupt_response: true,
-        },
+        turn_detection: null,
       },
       output: {
         voice: openAiVoiceFor(session.voice),
@@ -101,6 +99,7 @@ export function callIdFromLocation(location: string | null): string | undefined 
 const SidebandEventSchema = z.object({
   type: z.string(),
   response_id: z.string().optional(),
+  item_id: z.string().optional(),
   response: z
     .object({
       id: z.string().optional(),
@@ -233,6 +232,21 @@ class OpenAiRealtimeClient implements RealtimeClient {
     }
   }
 
+  async updateInstructions(callId: string, instructions: string): Promise<void> {
+    const socket = this.sockets.get(callId);
+
+    if (!socket?.send) {
+      return;
+    }
+
+    socket.send(
+      JSON.stringify({
+        type: "session.update",
+        session: { type: "realtime", instructions },
+      }),
+    );
+  }
+
   private sidebandUrl(callId: string): string {
     const url = new URL(this.baseUrl);
     url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
@@ -245,6 +259,7 @@ class OpenAiRealtimeClient implements RealtimeClient {
   private attachSideband(callId: string, input: CreateCallInput): void {
     const responseStarts = new Map<string, number>();
     let responseActive = false;
+    let lastSpeechStoppedAt: number | undefined;
     let closed = false;
 
     const finish = () => {
@@ -287,6 +302,10 @@ class OpenAiRealtimeClient implements RealtimeClient {
       }
 
       if (event.type === "input_audio_buffer.speech_started") {
+        console.info(`[realtime] student speech started on call ${callId}`, {
+          responseActive,
+        });
+
         if (responseActive) {
           console.warn(
             `[realtime] student barge-in on call ${callId} while a patient response is active`,
@@ -296,13 +315,40 @@ class OpenAiRealtimeClient implements RealtimeClient {
         return;
       }
 
+      if (event.type === "input_audio_buffer.speech_stopped") {
+        lastSpeechStoppedAt = this.now();
+        console.info(`[realtime] student speech stopped on call ${callId}`, {
+          itemId: event.item_id,
+          responseActive,
+        });
+
+        return;
+      }
+
+      if (event.type === "input_audio_buffer.committed") {
+        console.info(`[realtime] student turn committed on call ${callId}`, {
+          itemId: event.item_id,
+          sinceSpeechStoppedMs:
+            lastSpeechStoppedAt === undefined ? undefined : this.now() - lastSpeechStoppedAt,
+          responseActive,
+        });
+
+        return;
+      }
+
       if (event.type === "response.created") {
         responseActive = true;
         const responseId = event.response?.id;
+        const now = this.now();
 
         if (responseId) {
-          responseStarts.set(responseId, this.now());
+          responseStarts.set(responseId, now);
         }
+
+        console.info(`[realtime] response.created on call ${callId}`, {
+          responseId,
+          turnGapMs: lastSpeechStoppedAt === undefined ? undefined : now - lastSpeechStoppedAt,
+        });
 
         return;
       }
@@ -310,6 +356,7 @@ class OpenAiRealtimeClient implements RealtimeClient {
       if (event.type === "response.done") {
         responseActive = false;
         console.info(`[realtime] response.done on call ${callId}`, {
+          responseId: event.response?.id ?? event.response_id,
           status: event.response?.status,
           reason: event.response?.status_details?.reason,
         });

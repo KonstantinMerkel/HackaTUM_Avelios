@@ -2,6 +2,7 @@ import type { ImportPdfResult, NewMedicalRecord } from "@app/shared";
 import { CaseImportError } from "./errors.js";
 import { extractRecordWithLlm } from "./llm.js";
 import { parseCaseFile } from "./parse.js";
+import { withInvestigations } from "./investigations.js";
 import { extractPdfText } from "./pdf.js";
 import { pseudonymise } from "./pseudonymise.js";
 import { importRecord } from "./store.js";
@@ -16,7 +17,7 @@ export {
   shiftRecordAge,
 } from "./pseudonymise.js";
 export { getImportStats, importPersona, importRecord } from "./store.js";
-export { seedAll, seedIfEmpty } from "./seed.js";
+export { seedAll, seedIfEmpty, syncSeedInvestigations } from "./seed.js";
 export type { SeedResult, SeedSummary } from "./seed.js";
 export {
   JsonPersonaAdapter,
@@ -28,6 +29,13 @@ export {
 export type { DatasetAdapter, PersonaDatasetAdapter } from "./adapters.js";
 export { extractRecordWithLlm, EXTRACTOR_SYSTEM_PROMPT } from "./llm.js";
 export { mockExtractRecord, registerImportMockHandler } from "./mock.js";
+export {
+  cleanInvestigations,
+  generateInvestigations,
+  INVESTIGATIONS_SYSTEM_PROMPT,
+  mockInvestigations,
+  withInvestigations,
+} from "./investigations.js";
 
 /**
  * Import pipeline. Owns PDF extraction, pseudonymisation and deduplication.
@@ -55,5 +63,5 @@ export async function importPdf(
     record = await extractRecordWithLlm(text, sourceName);
   }
 
-  return importRecord(record);
+  return importRecord(await withInvestigations(record));
 }

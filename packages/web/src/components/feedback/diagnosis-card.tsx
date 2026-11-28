@@ -1,7 +1,6 @@
 import type { DiagnosisComparison } from "@app/shared";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const MATCH_LABEL: Record<DiagnosisComparison["match"], string> = {
   correct: "Correct",
@@ -20,30 +19,29 @@ export interface DiagnosisCardProps {
   className?: string;
 }
 
+/** The suspected against the actual diagnosis, compact, for the decision panel. */
 export function DiagnosisCard({ comparison, className }: DiagnosisCardProps) {
   return (
-    <Card className={cn(className)} data-testid="diagnosis-comparison">
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Diagnosis</CardTitle>
-          <Badge variant="secondary" className={MATCH_CLASS[comparison.match]}>
-            {MATCH_LABEL[comparison.match]}
-          </Badge>
+    <div className={cn("flex flex-col gap-2 text-sm", className)} data-testid="diagnosis-comparison">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Diagnosis</p>
+        <Badge variant="secondary" className={MATCH_CLASS[comparison.match]}>
+          {MATCH_LABEL[comparison.match]}
+        </Badge>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <p className="text-xs text-muted-foreground">Your suspected diagnosis</p>
+          <p className="font-medium">{comparison.suspected}</p>
         </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <p className="text-xs text-muted-foreground">Your suspected diagnosis</p>
-            <p className="font-medium">{comparison.suspected}</p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Actual diagnosis</p>
-            <p className="font-medium">{comparison.actual}</p>
-          </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Actual diagnosis</p>
+          <p className="font-medium">{comparison.actual}</p>
         </div>
-        <p className="text-muted-foreground">{comparison.explanation}</p>
-      </CardContent>
-    </Card>
+      </div>
+      <p className="line-clamp-2 text-muted-foreground" title={comparison.explanation}>
+        {comparison.explanation}
+      </p>
+    </div>
   );
 }

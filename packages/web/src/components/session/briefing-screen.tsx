@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { DevPanel } from "./dev-panel";
+import { PatientAvatar, patientAvatarSeed } from "./patient-avatar";
 import { sexLabel } from "./time";
 
 export interface BriefingScreenProps {
@@ -42,15 +43,28 @@ export function BriefingScreen({
   return (
     <Card data-testid="briefing" className="mx-auto w-full max-w-2xl">
       <CardHeader>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">
-            {mode === "voice" ? "Voice consultation" : "Text consultation"}
-          </Badge>
-          <Badge variant="secondary">{draft.age} years</Badge>
-          <Badge variant="secondary">{sexLabel(draft.sex)}</Badge>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">
+                {mode === "voice" ? "Voice consultation" : "Text consultation"}
+              </Badge>
+              <Badge variant="secondary">{draft.age} years</Badge>
+              <Badge variant="secondary">{sexLabel(draft.sex)}</Badge>
+            </div>
+            <CardTitle className="text-xl">{draft.patientName}</CardTitle>
+            <CardDescription>Read the briefing, then begin the conversation.</CardDescription>
+          </div>
+          <div className="briefing-avatar">
+            <PatientAvatar
+              age={draft.age}
+              sex={draft.sex}
+              seed={patientAvatarSeed(draft.patientName, draft.age, draft.sex)}
+              mood={draft.demeanour ?? "neutral"}
+              speaking={false}
+            />
+          </div>
         </div>
-        <CardTitle className="text-xl">{draft.patientName}</CardTitle>
-        <CardDescription>Read the briefing, then begin the conversation.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">

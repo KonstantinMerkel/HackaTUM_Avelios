@@ -13,6 +13,7 @@ const DEFAULT_MODELS: Record<LlmRole, string> = {
   evaluator: "openai/gpt-oss-120b",
   extractor: "openai/gpt-oss-20b",
   transcriber: "whisper-large-v3-turbo",
+  mood: "openai/gpt-oss-20b",
 };
 
 const MODEL_ENV_VARS: Record<LlmRole, string> = {
@@ -20,6 +21,8 @@ const MODEL_ENV_VARS: Record<LlmRole, string> = {
   evaluator: "GROQ_MODEL_EVALUATOR",
   extractor: "GROQ_MODEL_EXTRACTOR",
   transcriber: "GROQ_MODEL_TRANSCRIBER",
+  // The mood question is an evaluation-class call, so it shares the model.
+  mood: "GROQ_MODEL_EVALUATOR",
 };
 
 const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
@@ -103,13 +106,10 @@ async function complete(
   json: boolean,
 ): Promise<string> {
   const model = modelForRole(opts.role);
-  // gpt-oss reasons before it answers. For evaluator JSON a medium budget can
-  // consume the completion and leave no JSON behind, so ask for a short
-  // reasoning pass and keep the reasoning out of the response content.
-  const reasoning =
-    opts.role === "evaluator" && model.includes("gpt-oss")
-      ? { reasoning_effort: "low" as const, include_reasoning: false }
-      : {};
+  // gpt-oss reasons before it answers. For evaluator and mood JSON a medium
+  // budget can consume the completion and leave no JSON behind, so ask for a
+  // short reasoning pass and keep the reasoning out of the response content.
+  const reasoning = reasoningFor(opts.role, model);
 
   const response = await post(
     {
@@ -250,19 +250,34 @@ function parseSseLine(line: string): string | null | undefined {
   return token ?? undefined;
 }
 
+/**
+ * gpt-oss reasons before it answers, and the reasoning shares max_tokens with
+ * the reply. Evaluator and mood JSON and patient replies all need a short
+ * reasoning pass: otherwise the JSON or the reply can be cut off or come back
+ * empty, and a patient reply is slow.
+ */
+function reasoningFor(role: LlmOptions["role"], model: string) {
+  return (role === "evaluator" || role === "runner" || role === "mood") &&
+    model.includes("gpt-oss")
+    ? { reasoning_effort: "low" as const, include_reasoning: false }
+    : {};
+}
+
 class GroqClient implements LlmClient {
   async chat(messages: LlmMessage[], opts: LlmOptions): Promise<string> {
     return complete(messages, opts, false);
   }
 
   async *stream(messages: LlmMessage[], opts: LlmOptions): AsyncIterable<string> {
+    const model = modelForRole(opts.role);
     const response = await post(
       {
-        model: modelForRole(opts.role),
+        model,
         messages,
         temperature: opts.temperature,
         max_tokens: opts.maxTokens,
         stream: true,
+        ...reasoningFor(opts.role, model),
       },
       opts.signal,
     );

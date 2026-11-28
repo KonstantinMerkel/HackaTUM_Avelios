@@ -27,6 +27,12 @@
       { "id": "social-history-8", "category": "social history", "finding": "Current smoker with about 40 pack-years" },
       { "id": "social-history-9", "category": "social history", "finding": "Alcohol intake and living situation" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "No recent fever or productive cough" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 138/86 mmHg, HR 92 bpm, RR 18/min, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "ecg", "result": "ST elevation 2 mm in leads V2-V4, reciprocal depression in aVR", "abnormal": true, "essential": true },
+      { "testId": "troponin", "result": "hs-Troponin I 1,200 ng/L (normal < 14 ng/L)", "abnormal": true, "essential": true },
+      { "testId": "glucose", "result": "Capillary glucose 180 mg/dL", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -55,6 +61,12 @@
       { "id": "allergies-6", "category": "allergies", "finding": "No known drug allergies" },
       { "id": "social-history-7", "category": "social history", "finding": "Lives alone and manages her own medication" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Thyroid symptoms, caffeine intake and alcohol use" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg, HR 110 bpm irregular, RR 18/min, SpO2 98%, Temp 36.8°C", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Irregularly irregular rhythm, HR 110 bpm, absent P waves, fine fibrillatory waves, normal QRS complexes", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.2 mmol/L, Cl 102 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "troponin", "result": "hs-Troponin I 0.01 ng/mL (normal <0.04 ng/mL)", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -83,6 +95,14 @@
       { "id": "allergies-6", "category": "allergies", "finding": "Contrast medium allergy" },
       { "id": "social-history-7", "category": "social history", "finding": "Smoking history and home support" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Fever, cough or recent infection" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg, HR 95 bpm, RR 22/min, SpO2 92% RA, Temp 36.8°C", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus tachycardia 95 bpm, LVH pattern, no acute ischemic changes", "abnormal": true, "essential": true },
+      { "testId": "xray-chest", "result": "Cardiomegaly, pulmonary venous congestion, interstitial edema", "abnormal": true, "essential": true },
+      { "testId": "echocardiography", "result": "EF 30%, dilated LV, severe MR, pulmonary hypertension", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mmol/L, K 4.8 mmol/L, Cl 102 mmol/L, BUN 35 mg/dL, Cr 1.8 mg/dL, eGFR 45 mL/min/1.73m²", "abnormal": true, "essential": true },
+      { "testId": "urine-dipstick", "result": "Protein 2+, Blood 1+", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -95,7 +115,7 @@
     "medication": ["Tiotropium 18 micrograms once daily", "Salbutamol inhaler as needed", "Amlodipine 5 mg once daily"],
     "allergies": ["None known"],
     "familyHistory": ["Father had chronic obstructive pulmonary disease"],
-    "socialHistory": ["Retired coal miner", "Smokes 15 cigarettes per day", "45 pack-year smoking history", "Lives alone"],
+    "socialHistory": ["Retired coal miner", "Smokes 15 cigarettes per day", "45 pack-year smoking history", "Lives alone", "A glass of wine two or three evenings a week"],
     "diagnosis": "Acute exacerbation of chronic obstructive pulmonary disease",
     "topics": ["pulmonology", "dyspnoea", "COPD"],
     "complexity": "medium",
@@ -111,6 +131,14 @@
       { "id": "allergies-6", "category": "allergies", "finding": "No known allergies" },
       { "id": "social-history-7", "category": "social history", "finding": "Current smoking and occupational dust exposure" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Home oxygen use and vaccination status" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg, HR 110 bpm, RR 28/min, SpO2 88% on RA, Temp 37.8°C", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.32, PaCO2 55 mmHg, PaO2 55 mmHg, HCO3 28 mmol/L, SaO2 88%", "abnormal": true, "essential": true },
+      { "testId": "peak-flow", "result": "250 L/min (predicted 600 L/min)", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 14.5 x10^9/L, Hb 13.5 g/dL, Hct 40%, Plt 250 x10^9/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "45 mg/L", "abnormal": true, "essential": true },
+      { "testId": "xray-chest", "result": "Right lower lobe infiltrate consistent with pneumonia; no pneumothorax", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -140,6 +168,13 @@
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Last menstrual period and possibility of pregnancy" },
       { "id": "social-history-8", "category": "social history", "finding": "Smoking status and occupational contact with children" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Haemoptysis, weight loss or night sweats" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temperature 39°C, HR 110 bpm, RR 22/min, BP 120/80 mmHg", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 15,000/µL (↑), neutrophils 80%", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "120 mg/L (↑)", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.38, PaCO2 40 mmHg, PaO2 70 mmHg, HCO3 24 mEq/L", "abnormal": true, "essential": false },
+      { "testId": "xray-chest", "result": "Right lower lobe consolidation with air bronchograms", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -152,7 +187,7 @@
     "medication": ["Salbutamol inhaler as needed"],
     "allergies": ["Grass pollen", "Cat dander"],
     "familyHistory": ["Mother has asthma"],
-    "socialHistory": ["University student", "Non-smoker", "Shares a flat with a cat", "Plays badminton twice a week"],
+    "socialHistory": ["University student", "Non-smoker", "Shares a flat with a cat", "Plays badminton twice a week", "A glass of wine two or three evenings a week"],
     "diagnosis": "Mild acute asthma exacerbation triggered by a viral infection",
     "topics": ["pulmonology", "wheeze", "asthma"],
     "complexity": "low",
@@ -168,6 +203,12 @@
       { "id": "allergies-6", "category": "allergies", "finding": "Pollen and cat allergy" },
       { "id": "family-history-7", "category": "family history", "finding": "Mother has asthma" },
       { "id": "social-history-8", "category": "social history", "finding": "Exposure to a cat at home and smoking status" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/70 mmHg, HR 90 bpm, RR 20/min, SpO2 94% RA", "abnormal": false, "essential": true },
+      { "testId": "peak-flow", "result": "350 L/min (↓)", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.45, PaCO2 35 mmHg, PaO2 80 mmHg, HCO3 24 mmol/L", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 12,000/µL, eosinophils 1,200/µL (10%)", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -198,6 +239,12 @@
       { "id": "social-history-8", "category": "social history", "finding": "Alcohol intake and smoking" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Weight loss, dysphagia or previous gastrointestinal bleeding" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Symptoms of anaemia such as fatigue or breathlessness" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 90/60 mmHg, HR 110 bpm, RR 18/min, Temp 36.8°C, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hemoglobin 9.0 g/dL, Hematocrit 28%, WBC 8.0×10^9/L, Platelets 250×10^9/L", "abnormal": true, "essential": true },
+      { "testId": "coagulation", "result": "PT 12 s, INR 1.0, aPTT 30 s", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.0 mmol/L, Cl 100 mmol/L, BUN 12 mg/dL, Creatinine 0.9 mg/dL", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -227,6 +274,11 @@
       { "id": "family-history-7", "category": "family history", "finding": "Family history of gallstones" },
       { "id": "social-history-8", "category": "social history", "finding": "Alcohol intake and smoking status" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Fever, jaundice or weight loss" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 130/80 mmHg, HR 95 bpm, RR 18/min, Temp 37.0°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "lipase", "result": "1200 U/L (normal < 60 U/L)", "abnormal": true, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "Multiple gallstones in gallbladder, no common bile duct dilation", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -255,6 +307,14 @@
       { "id": "family-history-6", "category": "family history", "finding": "Family history of inflammatory bowel disease or colorectal cancer" },
       { "id": "social-history-7", "category": "social history", "finding": "Stress at work, diet and caffeine intake" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Fever, joint pain or skin changes" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 72 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 5.5×10⁹/L, Hgb 13.5 g/dL, Hct 40%, Plt 250×10⁶/L", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "2 mg/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.0 mmol/L, Cl 102 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "liver", "result": "AST 22 U/L, ALT 18 U/L, ALP 80 U/L, Bilirubin 0.8 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -267,7 +327,7 @@
     "medication": ["Ibuprofen 400 mg as needed"],
     "allergies": ["None known"],
     "familyHistory": ["Mother has migraine"],
-    "socialHistory": ["Graphic designer", "Non-smoker", "Drinks two coffees per day", "Sleeps poorly before deadlines"],
+    "socialHistory": ["Graphic designer", "Non-smoker", "Drinks two coffees per day", "Sleeps poorly before deadlines", "A few beers at the weekend"],
     "diagnosis": "Migraine without aura",
     "topics": ["neurology", "headache", "migraine"],
     "complexity": "low",
@@ -283,6 +343,13 @@
       { "id": "family-history-6", "category": "family history", "finding": "Mother has migraine" },
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Relation of headaches to the menstrual cycle" },
       { "id": "social-history-8", "category": "social history", "finding": "Sleep, stress and caffeine intake" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 72 bpm, RR 16/min, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "exam-neurological", "result": "Normal cranial nerves, no focal deficits, normal gait", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.2×10^9/L, Hb 13.5 g/dL, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mmol/L, K 4.2 mmol/L, Cl 100 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 2.5 mIU/L", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -313,6 +380,12 @@
       { "id": "social-history-8", "category": "social history", "finding": "Smoking history and home support" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Recent falls, head injury or bleeding" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Blood glucose and seizure activity" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 180/95 mmHg, HR 110 bpm, SpO2 98%, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "glucose", "result": "5.8 mmol/L", "abnormal": false, "essential": true },
+      { "testId": "ct-head", "result": "Hypodensity in left MCA territory consistent with acute ischemic infarct", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Atrial fibrillation with rapid ventricular response, HR 110 bpm, no acute ischemic changes", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -341,6 +414,14 @@
       { "id": "family-history-6", "category": "family history", "finding": "Cousin has epilepsy" },
       { "id": "social-history-7", "category": "social history", "finding": "Alcohol intake, sleep pattern and driving" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Fever, headache or focal neurological symptoms" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 88 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "glucose", "result": "78 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.2 mmol/L, Cl 102 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.5 x10^9/L, Hgb 14.2 g/dL, Hct 42%, Plt 250 x10^9/L", "abnormal": false, "essential": true },
+      { "testId": "ct-head", "result": "No acute intracranial hemorrhage, no mass lesion", "abnormal": false, "essential": true },
+      { "testId": "ecg", "result": "Sinus rhythm, HR 88 bpm, QTc 410 ms, no arrhythmia", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -370,6 +451,13 @@
       { "id": "social-history-8", "category": "social history", "finding": "Alcohol use and access to insulin" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Preceding infection, fever or chest pain" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Confusion, weakness or difficulty breathing" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "HR 110/min, RR 28/min, BP 90/55 mmHg, Temp 37.2°C, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "glucose", "result": "450 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.15, PaCO2 25 mmHg, HCO3 8 mEq/L, anion gap 20", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mEq/L, K 5.8 mEq/L, Cl 95 mEq/L, HCO3 8 mEq/L, BUN 30 mg/dL, Cr 1.2 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "urine-dipstick", "result": "Glucose ++++, Ketones +++", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -398,6 +486,10 @@
       { "id": "family-history-6", "category": "family history", "finding": "Mother has hypothyroidism" },
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Change in menstrual pattern" },
       { "id": "social-history-8", "category": "social history", "finding": "Diet, exercise and smoking status" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 68 bpm, Temp 36.5°C, RR 14/min, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 12.5 µIU/mL (ref 0.4-4.0 µIU/mL)", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -410,7 +502,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["Sister has Graves disease"],
-    "socialHistory": ["Marketing assistant", "Non-smoker", "Drinks three coffees per day", "Lives with friends"],
+    "socialHistory": ["Marketing assistant", "Non-smoker", "Drinks three coffees per day", "Lives with friends", "A glass of wine two or three evenings a week"],
     "diagnosis": "Graves disease with thyrotoxicosis",
     "topics": ["endocrinology", "palpitations", "thyroid disease"],
     "complexity": "medium",
@@ -427,6 +519,11 @@
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Menstrual irregularities and pregnancy plans" },
       { "id": "social-history-8", "category": "social history", "finding": "Smoking status and stress at work" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Eye symptoms, diarrhoea or neck swelling" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Heart rate 110 bpm, BP 120/80 mmHg, RR 18/min, Temp 37.0°C", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus tachycardia, HR 110 bpm, no ischemic changes", "abnormal": true, "essential": true },
+      { "testId": "thyroid", "result": "TSH 0.01 mIU/L (low)", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -456,6 +553,12 @@
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Last menstrual period and possibility of pregnancy" },
       { "id": "social-history-8", "category": "social history", "finding": "Contact with sick children or recent travel" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Vaccination status and recent tick bite" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temperature 38.5°C, BP 118/76 mmHg, HR 92 bpm, RR 18/min", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 12,000/µL (normal 4,000-11,000), neutrophils 70%, lymphocytes 25%", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "5 mg/L (normal <5 mg/L)", "abnormal": true, "essential": true },
+      { "testId": "exam-neurological", "result": "Neck stiffness, photophobia, no focal deficits", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -486,6 +589,13 @@
       { "id": "social-history-8", "category": "social history", "finding": "Intravenous drug use, dental hygiene and living situation" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "New murmur, breathlessness or embolic symptoms" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Rash, joint pain or recent infection" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temperature 38.5°C, HR 110/min, BP 130/80 mmHg, RR 20/min, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "echocardiography", "result": "Mobile echogenic mass 1.2 cm on prosthetic aortic valve, moderate aortic regurgitation", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 15.2×10^9/L, Hb 10.8 g/dL, Plt 250×10^9/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "CRP 120 mg/L", "abnormal": true, "essential": true },
+      { "testId": "coagulation", "result": "INR 3.2", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -514,6 +624,12 @@
       { "id": "allergies-6", "category": "allergies", "finding": "Antibiotic allergies, especially penicillin" },
       { "id": "social-history-7", "category": "social history", "finding": "Contact with a similar illness in the dormitory" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Abdominal pain or left upper quadrant discomfort" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/80 mmHg, HR 90 bpm, RR 16/min, Temp 38.5°C", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 15,000/µL, 30% atypical lymphocytes, Hb 13.5 g/dL, Plt 250,000/µL", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "CRP 12 mg/L", "abnormal": true, "essential": true },
+      { "testId": "liver", "result": "ALT 70 U/L, AST 60 U/L", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -546,6 +662,13 @@
       { "id": "social-history-10", "category": "social history", "finding": "Sexual history and living situation" },
       { "id": "review-of-systems-11", "category": "review of systems", "finding": "Nausea, vomiting or bowel changes" },
       { "id": "review-of-systems-12", "category": "review of systems", "finding": "Fever or urinary symptoms" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 90/55 mmHg, HR 120 bpm, RR 20/min, Temp 37.0°C", "abnormal": true, "essential": true },
+      { "testId": "pregnancy-test", "result": "Positive", "abnormal": true, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "Free fluid in cul‑de‑sac; no intrauterine gestation; possible ectopic mass in left adnexa", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 9.5 g/dL, WBC 8.0×10^9/L, Plt 250×10^9/L", "abnormal": true, "essential": false },
+      { "testId": "d-dimer", "result": "2.5 µg/mL (elevated)", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -576,6 +699,13 @@
       { "id": "gynecological-reproductive-8", "category": "gynecological/reproductive", "finding": "Previous ovarian surgery or similar episodes" },
       { "id": "social-history-9", "category": "social history", "finding": "Sexual history and living situation" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Urinary symptoms or abnormal bowel habit" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 102 bpm, RR 20/min, Temp 36.8°C, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "exam-pelvic", "result": "Right adnexal mass, tender, no cervical motion tenderness", "abnormal": true, "essential": true },
+      { "testId": "exam-abdominal", "result": "Right lower quadrant tenderness, guarding, rebound tenderness", "abnormal": true, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "Right ovarian cyst 5 cm with absent Doppler flow, suggestive of torsion", "abnormal": true, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -605,6 +735,12 @@
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Menstrual cycle regularity and bleeding pattern" },
       { "id": "gynecological-reproductive-8", "category": "gynecological/reproductive", "finding": "Effect on fertility plans and sexual health" },
       { "id": "social-history-9", "category": "social history", "finding": "Impact on study, work and relationships" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 118/70 mmHg, HR 78 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true },
+      { "testId": "exam-pelvic", "result": "Tenderness of posterior fornix, nodularity of uterosacral ligaments, mild cervical motion tenderness", "abnormal": true, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "2.5 cm cystic lesion in left ovary consistent with endometrioma; uterus normal; no free fluid", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -617,7 +753,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["Father had kidney stones"],
-    "socialHistory": ["Office manager", "Non-smoker", "Drinks little water during the day", "Runs twice a week"],
+    "socialHistory": ["Office manager", "Non-smoker", "Drinks little water during the day", "Runs twice a week", "Does not drink alcohol"],
     "diagnosis": "Left ureteric calculus",
     "topics": ["urology", "renal colic", "acute abdominal pain"],
     "complexity": "medium",
@@ -633,6 +769,11 @@
       { "id": "family-history-6", "category": "family history", "finding": "Father had kidney stones" },
       { "id": "social-history-7", "category": "social history", "finding": "Fluid intake, diet and occupation" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Fever, rigors or difficulty passing urine" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 88 bpm, Temp 36.8°C, RR 16/min", "abnormal": false, "essential": true },
+      { "testId": "urine-dipstick", "result": "Blood +3, Protein negative, Specific gravity 1.015", "abnormal": true, "essential": true },
+      { "testId": "ct-abdomen", "result": "Left ureteric calculus 6 mm at mid‑ureter, moderate hydronephrosis", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -660,6 +801,11 @@
       { "id": "family-history-6", "category": "family history", "finding": "Father had prostate surgery" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Red flags: weight loss, bone pain or acute retention" },
       { "id": "social-history-8", "category": "social history", "finding": "Fluid and caffeine intake, smoking and alcohol" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg; HR 78 bpm; RR 16/min; Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "urine-dipstick", "result": "pH 6.0; protein negative; blood negative; ketones negative; glucose negative; nitrites negative; leukocytes negative", "abnormal": false, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "Prostate volume 45 mL; bladder wall thickness 4 mm; post-void residual 120 mL", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -689,6 +835,13 @@
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Last menstrual period and possibility of pregnancy" },
       { "id": "social-history-8", "category": "social history", "finding": "Sexual history, fluid intake and hygiene" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Visible blood in urine or difficulty passing urine" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "T 39°C, HR 110/min, BP 110/70 mmHg, RR 20/min, SpO₂ 98%", "abnormal": true, "essential": true },
+      { "testId": "urine-dipstick", "result": "Leukocyte esterase +++, Nitrites +, Blood +", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 15.5×10⁹/L (↑), Neutrophils 85% (↑), Hb 13.5 g/dL, Plt 250×10⁹/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "120 mg/L (↑)", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.0 mmol/L, BUN 18 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -719,6 +872,13 @@
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Suicidal ideation, self-harm or safety concerns" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Symptoms of mania or psychosis" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Thyroid symptoms or chronic pain" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 72 bpm, RR 16/min, Temp 36.8°C, SpO₂ 98%", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 5.5×10⁹/L, Hgb 13.5 g/dL, Hct 40%, Plt 250×10⁹/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.0 mmol/L, Cl 102 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 2.0 mIU/L", "abnormal": false, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -747,6 +907,13 @@
       { "id": "family-history-6", "category": "family history", "finding": "Mother has an anxiety disorder" },
       { "id": "social-history-7", "category": "social history", "finding": "Work stress, sleep and social support" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Chest pain, syncope or thyroid symptoms" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/80 mmHg, HR 80 bpm, RR 16/min, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "ecg", "result": "Normal sinus rhythm, PR 160 ms, QRS 90 ms, QTc 410 ms", "abnormal": false, "essential": true },
+      { "testId": "troponin", "result": "<0.01 ng/mL", "abnormal": false, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.40, PaCO2 40 mmHg, PaO2 95 mmHg, HCO3 24 mEq/L, SaO2 98%", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 2.0 µIU/mL", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -777,6 +944,13 @@
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Suicidal ideation or self-harm risk" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Fever, abdominal pain or vomiting blood" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Nutrition, weight loss and signs of liver disease" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "HR 120/min, BP 150/90 mmHg, RR 20/min, Temp 36.8°C", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus tachycardia, HR 120/min, no arrhythmia", "abnormal": true, "essential": true },
+      { "testId": "glucose", "result": "5.5 mmol/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mmol/L, K 4.2 mmol/L, Cl 100 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "liver", "result": "AST 80 U/L, ALT 70 U/L, ALP 120 U/L, Bilirubin 1.2 mg/dL", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -789,7 +963,7 @@
     "medication": ["Ibuprofen 400 mg as needed"],
     "allergies": ["None known"],
     "familyHistory": ["No relevant family history"],
-    "socialHistory": ["Warehouse worker", "Smokes 10 cigarettes per day", "Does heavy lifting daily", "Lives with his wife and children"],
+    "socialHistory": ["Warehouse worker", "Smokes 10 cigarettes per day", "Does heavy lifting daily", "Lives with his wife and children", "A few beers at the weekend"],
     "diagnosis": "Lumbar disc herniation with left L5 radiculopathy",
     "topics": ["musculoskeletal", "low back pain", "radiculopathy"],
     "complexity": "medium",
@@ -805,6 +979,11 @@
       { "id": "social-history-6", "category": "social history", "finding": "Heavy lifting at work, smoking and disability impact" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Red flags: saddle numbness, bladder or bowel dysfunction" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Fever, weight loss, cancer history or night pain" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 72 bpm, RR 14/min, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "exam-neurological", "result": "Decreased sensation over left sole; normal reflexes; motor strength 5/5", "abnormal": true, "essential": true },
+      { "testId": "exam-musculoskeletal", "result": "Pain on lumbar flexion; left straight leg raise positive at 30°; no muscle wasting", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -834,6 +1013,12 @@
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Pregnancy plans before starting disease-modifying drugs" },
       { "id": "social-history-8", "category": "social history", "finding": "Impact on work and daily activities" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Eye redness, rash or dry eyes and mouth" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 118/72 mmHg, HR 78 bpm, RR 16/min, Temp 37.2°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "CRP 18 mg/L (normal <5 mg/L)", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 11.2 x10^9/L, Hb 12.5 g/dL, Hct 38%, Plt 250 x10^9/L", "abnormal": true, "essential": true },
+      { "testId": "exam-musculoskeletal", "result": "Swelling and tenderness of bilateral wrists and MCP joints; limited ROM in wrists; no deformities", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -846,7 +1031,7 @@
     "medication": ["Ramipril 5 mg once daily", "Paracetamol 500 mg as needed"],
     "allergies": ["None known"],
     "familyHistory": ["Mother had a knee replacement"],
-    "socialHistory": ["Retired cleaner", "Non-smoker", "Walks daily", "Lives with her husband"],
+    "socialHistory": ["Retired cleaner", "Non-smoker", "Walks daily", "Lives with her husband", "A few beers at the weekend"],
     "diagnosis": "Primary osteoarthritis of the right knee",
     "topics": ["musculoskeletal", "knee pain", "osteoarthritis"],
     "complexity": "low",
@@ -862,6 +1047,12 @@
       { "id": "family-history-6", "category": "family history", "finding": "Mother had a knee replacement" },
       { "id": "social-history-7", "category": "social history", "finding": "Mobility, exercise and home situation" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Red flags: fever, night pain or weight loss" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg, HR 78 bpm, RR 16/min, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "exam-musculoskeletal", "result": "Right knee: mild effusion, tenderness over medial joint line, limited ROM, crepitus on flexion", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.5×10^9/L, Hb 13.5 g/dL, Hct 40%, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "CRP 2 mg/L", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -891,6 +1082,13 @@
       { "id": "family-history-7", "category": "family history", "finding": "Family history of venous thrombosis" },
       { "id": "social-history-8", "category": "social history", "finding": "Smoking status and mobility at home" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "No fever or productive cough" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "HR 110 bpm, RR 24/min, BP 110/70 mmHg, SpO2 90% RA, Temp 37°C", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus tachycardia, S1Q3T3 pattern, right axis deviation", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.45, PaCO2 32 mmHg, PaO2 55 mmHg, HCO3 24 mEq/L, SaO2 90%", "abnormal": true, "essential": true },
+      { "testId": "d-dimer", "result": "3.5 µg/mL (elevated)", "abnormal": true, "essential": true },
+      { "testId": "ct-chest", "result": "CT pulmonary angiography shows filling defect in right lower lobe pulmonary artery consistent with acute embolus", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -921,6 +1119,14 @@
       { "id": "family-history-8", "category": "family history", "finding": "Sudden unexplained death in the family" },
       { "id": "social-history-9", "category": "social history", "finding": "Cocaine use" },
       { "id": "social-history-10", "category": "social history", "finding": "Alcohol intake" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 190/110 mmHg, HR 110 bpm, RR 22/min, Temp 36.8°C, SpO2 95% RA", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus tachycardia, nonspecific ST‑T wave changes, no acute ischemia", "abnormal": true, "essential": true },
+      { "testId": "xray-chest", "result": "Widened mediastinum, left pleural effusion", "abnormal": true, "essential": true },
+      { "testId": "ct-chest", "result": "Intimal flap in ascending aorta, type A dissection extending to arch, no pulmonary embolism", "abnormal": true, "essential": true },
+      { "testId": "troponin", "result": "hs‑Troponin I 0.12 ng/mL (normal <0.04 ng/mL)", "abnormal": true, "essential": false },
+      { "testId": "d-dimer", "result": "3.5 mg/L FEU (normal <0.5 mg/L)", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -949,6 +1155,11 @@
       { "id": "family-history-6", "category": "family history", "finding": "Father had stomach cancer" },
       { "id": "social-history-7", "category": "social history", "finding": "Late meals, alcohol and smoking" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "No black stools or vomiting blood" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 72 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "ecg", "result": "Normal sinus rhythm, HR 70 bpm, PR 160 ms, QRS 90 ms, QTc 410 ms, no ST/T changes", "abnormal": false, "essential": true },
+      { "testId": "xray-chest", "result": "Normal cardiac silhouette, clear lung fields, no effusion or infiltrate", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -977,6 +1188,14 @@
       { "id": "family-history-6", "category": "family history", "finding": "No family history of heart disease" },
       { "id": "social-history-7", "category": "social history", "finding": "Sport and recreational drug use" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "No leg swelling or calf pain" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 37.8°C, BP 118/76 mmHg, HR 92 bpm, RR 18/min, SpO₂ 98% RA", "abnormal": false, "essential": true },
+      { "testId": "ecg", "result": "Diffuse concave ST elevation in leads I, II, III, aVF, V2‑V6; PR depression in II, III, aVF; normal axis", "abnormal": true, "essential": true },
+      { "testId": "troponin", "result": "hs‑Troponin I 5 ng/L (normal <14 ng/L)", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "CRP 18 mg/L (normal <5 mg/L)", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 11.5×10⁹/L (normal 4‑11×10⁹/L); Hb 14.2 g/dL; Plt 250×10⁹/L", "abnormal": true, "essential": true },
+      { "testId": "xray-chest", "result": "Normal cardiac silhouette, clear lung fields", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -1005,6 +1224,11 @@
       { "id": "medication-6", "category": "medication", "finding": "Takes ramipril and bisoprolol" },
       { "id": "social-history-7", "category": "social history", "finding": "Lives alone, third floor without a lift" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Injuries from the falls" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg, HR 78 bpm, SpO2 98% RA", "abnormal": false, "essential": true },
+      { "testId": "echocardiography", "result": "Aortic valve area 0.8 cm2, peak gradient 70 mmHg, mean gradient 45 mmHg, LV hypertrophy present", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus rhythm 72 bpm, LVH by voltage criteria, left axis deviation", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1033,6 +1257,12 @@
       { "id": "family-history-6", "category": "family history", "finding": "Premature coronary disease in father" },
       { "id": "social-history-7", "category": "social history", "finding": "Current smoker" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "No ankle swelling or orthopnoea" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg, HR 78 bpm, RR 16/min, SpO2 98% RA, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "ecg", "result": "Normal sinus rhythm, HR 78 bpm, no ST/T segment changes", "abnormal": false, "essential": true },
+      { "testId": "troponin", "result": "hs‑troponin I 0.008 ng/mL (normal <0.04 ng/mL)", "abnormal": false, "essential": true },
+      { "testId": "echocardiography", "result": "LVEF 60%, no regional wall motion abnormalities", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -1045,7 +1275,7 @@
     "medication": ["Bisoprolol 5 mg once daily, recently increased", "Digoxin 62.5 micrograms once daily", "Levothyroxine 75 micrograms once daily", "Apixaban 2.5 mg twice daily"],
     "allergies": ["Codeine (vomiting)"],
     "familyHistory": ["Not known"],
-    "socialHistory": ["Lives with her daughter", "Uses a walking frame", "Never smoked"],
+    "socialHistory": ["Lives with her daughter", "Uses a walking frame", "Never smoked", "A few beers at the weekend"],
     "diagnosis": "Symptomatic third-degree atrioventricular block",
     "topics": ["cardiology", "syncope", "arrhythmia", "geriatrics"],
     "complexity": "high",
@@ -1063,6 +1293,14 @@
       { "id": "allergies-8", "category": "allergies", "finding": "Codeine intolerance" },
       { "id": "social-history-9", "category": "social history", "finding": "Mobility and support at home" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Head injury from falls" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 110/70 mmHg, HR 55 bpm, RR 16/min, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "ecg", "result": "Sinus rhythm, HR 55 bpm, complete AV block (no atrial‑ventricular conduction), ventricular escape rhythm 35 bpm, PR absent, QRS 120 ms", "abnormal": true, "essential": true },
+      { "testId": "echocardiography", "result": "LVEF 55%, mild concentric LV hypertrophy, normal AV valves, no structural lesions", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mEq/L, K 4.2 mEq/L, Cl 100 mEq/L, BUN 18 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 2.1 µIU/mL (normal 0.4‑4.0 µIU/mL)", "abnormal": false, "essential": true },
+      { "testId": "troponin", "result": "hs‑Troponin T 5 ng/L (normal <14 ng/L)", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -1075,7 +1313,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["No lung disease in the family"],
-    "socialHistory": ["Student", "Smokes cannabis and tobacco daily", "Tall and thin", "Plans a flight next week"],
+    "socialHistory": ["Student", "Smokes cannabis and tobacco daily", "Tall and thin", "Plans a flight next week", "A glass of wine two or three evenings a week"],
     "diagnosis": "Primary spontaneous pneumothorax",
     "topics": ["pulmonology", "acute chest pain", "dyspnoea"],
     "complexity": "medium",
@@ -1091,6 +1329,11 @@
       { "id": "social-history-6", "category": "social history", "finding": "Upcoming air travel" },
       { "id": "family-history-7", "category": "family history", "finding": "No family history of lung disease" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "No fever or cough" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 110 bpm, RR 22/min, SpO2 92% RA, Temp 36.8°C", "abnormal": true, "essential": true },
+      { "testId": "xray-chest", "result": "Left-sided pneumothorax with collapsed left lung, no mediastinal shift", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus tachycardia, HR 110 bpm, no ST/T changes", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1121,6 +1364,12 @@
       { "id": "social-history-8", "category": "social history", "finding": "Heavy smoking history" },
       { "id": "social-history-9", "category": "social history", "finding": "Occupational asbestos exposure" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Night sweats and bone pain" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg, HR 88 bpm, RR 20/min, SpO2 94% RA, Temp 37°C", "abnormal": false, "essential": true },
+      { "testId": "xray-chest", "result": "Right upper lobe mass 3 cm, mediastinal shift, atelectasis", "abnormal": true, "essential": true },
+      { "testId": "ct-chest", "result": "3.2 cm spiculated mass in right upper lobe, mediastinal lymphadenopathy, no pleural effusion", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 10.2 g/dL, Hct 31%, WBC 12.5 x10^9/L (neutrophils 70%), Platelets 250 x10^9/L", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -1133,7 +1382,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["An uncle was treated for tuberculosis"],
-    "socialHistory": ["Moved from abroad two years ago", "Works in a nursing home", "Shares a small flat with four people", "Non-smoker"],
+    "socialHistory": ["Moved from abroad two years ago", "Works in a nursing home", "Shares a small flat with four people", "Non-smoker", "Drinks rarely, a glass at celebrations"],
     "diagnosis": "Pulmonary tuberculosis",
     "topics": ["pulmonology", "infectious disease", "chronic cough", "weight loss"],
     "complexity": "medium",
@@ -1150,6 +1399,12 @@
       { "id": "social-history-7", "category": "social history", "finding": "Crowded housing and work with vulnerable people" },
       { "id": "gynecological-reproductive-8", "category": "gynecological/reproductive", "finding": "Possible pregnancy" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "HIV risk factors" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 38.5°C, BP 120/78 mmHg, HR 95 bpm, RR 22/min, SpO₂ 94% RA", "abnormal": true, "essential": true },
+      { "testId": "xray-chest", "result": "Cavitary lesion in right upper lobe with surrounding consolidation", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 12.5×10⁹/L, neutrophils 80%, Hb 10.5 g/dL, platelets 250×10⁹/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "CRP 45 mg/L", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1179,6 +1434,12 @@
       { "id": "social-history-7", "category": "social history", "finding": "Evening alcohol" },
       { "id": "social-history-8", "category": "social history", "finding": "Driving for work" },
       { "id": "gynecological-reproductive-9", "category": "gynecological/reproductive", "finding": "Menopausal status" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 150/95 mmHg, HR 88 bpm, RR 18/min, SpO2 96%", "abnormal": true, "essential": false },
+      { "testId": "ecg", "result": "Sinus rhythm, normal axis, no ischemic changes", "abnormal": false, "essential": true },
+      { "testId": "xray-chest", "result": "Clear lung fields, no infiltrates, normal cardiac silhouette", "abnormal": false, "essential": true },
+      { "testId": "ct-chest", "result": "No pulmonary embolism, no mass, normal airways", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -1208,6 +1469,11 @@
       { "id": "allergies-7", "category": "allergies", "finding": "Peanut allergy" },
       { "id": "social-history-8", "category": "social history", "finding": "Second-hand smoke exposure" },
       { "id": "social-history-9", "category": "social history", "finding": "Pet at home" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "HR 140 bpm, RR 40/min, SpO2 88% RA, BP 95/60 mmHg", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.32, PaCO2 55 mmHg, PaO2 55 mmHg, HCO3 24 mEq/L", "abnormal": true, "essential": true },
+      { "testId": "peak-flow", "result": "200 L/min", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1235,6 +1501,13 @@
       { "id": "current-complaint-5", "category": "current complaint", "finding": "Fever" },
       { "id": "pre-existing-conditions-6", "category": "pre-existing conditions", "finding": "No previous abdominal surgery" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Bowel habit and urinary symptoms" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 38.5°C, HR 110 bpm, BP 120/80 mmHg, RR 20/min, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "exam-abdominal", "result": "Right lower quadrant tenderness, rebound, guarding", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 15.2 × 10⁹/L (↑)", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "CRP 45 mg/L (↑)", "abnormal": true, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "Dilated appendix 8 mm, periappendiceal fluid, positive sonographic appendix sign", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1264,6 +1537,14 @@
       { "id": "pre-existing-conditions-7", "category": "pre-existing conditions", "finding": "Previous abdominal surgery" },
       { "id": "family-history-8", "category": "family history", "finding": "Sister had colon cancer" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Previous colonoscopy screening" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 90/60 mmHg, HR 110 bpm, RR 22/min, Temp 37.8°C, SpO2 98% RA", "abnormal": true, "essential": true },
+      { "testId": "exam-abdominal", "result": "Marked abdominal distension, tympanic percussion, diffuse tenderness, absent bowel sounds", "abnormal": true, "essential": true },
+      { "testId": "ct-abdomen", "result": "Large circumferential mass in sigmoid colon causing proximal colonic dilatation up to 8 cm, multiple air-fluid levels, transition point at sigmoid, no free air", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 12.5 x10^9/L, neutrophils 80%, hemoglobin 13 g/dL, platelets 250 x10^9/L", "abnormal": true, "essential": false },
+      { "testId": "electrolytes", "result": "Na 138 mmol/L, K 3.2 mmol/L, Cl 100 mmol/L, BUN 35 mg/dL, creatinine 1.4 mg/dL", "abnormal": true, "essential": false },
+      { "testId": "crp", "result": "45 mg/L", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -1294,6 +1575,14 @@
       { "id": "social-history-8", "category": "social history", "finding": "No recent travel" },
       { "id": "gynecological-reproductive-9", "category": "gynecological/reproductive", "finding": "Oral contraceptive use" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Joint pain, skin or eye inflammation" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 110/70 mmHg, HR 95 bpm, RR 18/min, Temp 37.8°C", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 10.5 g/dL, WBC 12.0 x10^9/L, Platelets 250 x10^9/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "CRP 45 mg/L", "abnormal": true, "essential": true },
+      { "testId": "ct-abdomen", "result": "Terminal ileum wall thickening 8 mm, mesenteric fat stranding, skip lesions", "abnormal": true, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "Bowel wall thickening 7 mm, increased vascularity", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -1324,6 +1613,14 @@
       { "id": "social-history-8", "category": "social history", "finding": "Smoking" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Vomiting blood or black stools" },
       { "id": "review-of-systems-10", "category": "review of systems", "finding": "Itching and easy bruising" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/90 mmHg, HR 90 bpm, RR 18/min, Temp 37.0°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "liver", "result": "AST 120 U/L, ALT 80 U/L, ALP 250 U/L, GGT 400 U/L, Bilirubin 12 mg/dL, Albumin 2.5 g/dL", "abnormal": true, "essential": true },
+      { "testId": "coagulation", "result": "INR 1.8, PT 18 s", "abnormal": true, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "Ascites present, shrunken nodular liver, splenomegaly", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 128 mmol/L, K 4.0 mmol/L, Cl 100 mmol/L, BUN 18 mg/dL, Cr 1.0 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 10 g/dL, WBC 4.5×10^9/L, Platelets 80×10^9/L", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1352,6 +1649,13 @@
       { "id": "allergies-6", "category": "allergies", "finding": "Metamizole allergy" },
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Oral contraceptive and last period" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "No dark urine or pale stools" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 38.5°C, HR 110 bpm, RR 20/min, BP 120/80 mmHg", "abnormal": true, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "Gallstones present; gallbladder wall thickening 4 mm; pericholecystic fluid; positive sonographic Murphy's sign", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 15.2 × 10⁹/L (neutrophils 80%), Hb 13.5 g/dL, Plt 250 × 10⁹/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "CRP 45 mg/L", "abnormal": true, "essential": true },
+      { "testId": "liver", "result": "AST 55 U/L, ALT 60 U/L, ALP 120 U/L, GGT 80 U/L, Bilirubin 0.8 mg/dL", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1364,7 +1668,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["No relevant family history"],
-    "socialHistory": ["Kitchen chef in a restaurant", "Non-smoker", "No recent travel"],
+    "socialHistory": ["Kitchen chef in a restaurant", "Non-smoker", "No recent travel", "A glass of wine two or three evenings a week"],
     "diagnosis": "Acute infectious gastroenteritis",
     "topics": ["gastroenterology", "infectious disease", "diarrhoea"],
     "complexity": "low",
@@ -1379,6 +1683,12 @@
       { "id": "social-history-5", "category": "social history", "finding": "Works in food handling" },
       { "id": "social-history-6", "category": "social history", "finding": "No recent travel" },
       { "id": "medication-7", "category": "medication", "finding": "No recent antibiotics" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/80 mmHg, HR 90 bpm, RR 18/min, Temp 37.2°C", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.0×10^9/L, Hgb 14 g/dL, Hct 42%, Plt 250×10^3/µL", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "CRP 5 mg/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 145 mmol/L, K 3.2 mmol/L, Cl 102 mmol/L, BUN 18 mg/dL, Cr 1.0 mg/dL", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -1407,6 +1717,12 @@
       { "id": "medication-6", "category": "medication", "finding": "Insulin and iron therapy" },
       { "id": "family-history-7", "category": "family history", "finding": "Autoimmune disease in the family" },
       { "id": "gynecological-reproductive-8", "category": "gynecological/reproductive", "finding": "Menstrual blood loss" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 118/72 mmHg, HR 78 bpm, Temp 36.8°C, RR 16/min, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "exam-abdominal", "result": "Soft, mildly distended abdomen, non-tender, normal bowel sounds", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "Hb 9.8 g/dL, MCV 78 fL, WBC 5.5 x10^9/L, Plt 250 x10^9/L", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mmol/L, K 4.0 mmol/L, Cl 100 mmol/L, Ca 2.2 mmol/L, Mg 0.6 mmol/L (low), PO4 1.0 mmol/L", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1435,6 +1751,11 @@
       { "id": "family-history-6", "category": "family history", "finding": "Mother died of a brain haemorrhage" },
       { "id": "social-history-7", "category": "social history", "finding": "Smoking" },
       { "id": "medication-8", "category": "medication", "finding": "No anticoagulants" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 150/90 mmHg, HR 90 bpm, RR 18/min, Temp 37.0°C, SpO2 98% on RA", "abnormal": false, "essential": true },
+      { "testId": "exam-neurological", "result": "GCS 13 (E4 V4 M5), neck stiffness, positive Brudzinski sign, photophobia, mild right-sided weakness", "abnormal": true, "essential": true },
+      { "testId": "ct-head", "result": "Non-contrast CT head shows acute subarachnoid hemorrhage in basal cisterns and Sylvian fissures; no mass effect", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1463,6 +1784,13 @@
       { "id": "social-history-6", "category": "social history", "finding": "Smoking" },
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Contraception and pregnancy plans" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Bladder symptoms and fatigue" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 118/72 mmHg, HR 78 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "ct-head", "result": "No acute intracranial hemorrhage or mass lesion", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.2×10^9/L, Hb 13.5 g/dL, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "CRP 3 mg/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.0 mmol/L, Cl 102 mmol/L, BUN 7 mg/dL, Cr 0.8 mg/dL", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -1491,6 +1819,14 @@
       { "id": "medication-6", "category": "medication", "finding": "No dopamine-blocking medication" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Loss of smell and acting out dreams" },
       { "id": "social-history-8", "category": "social history", "finding": "Home situation and stairs" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 130/80 mmHg, HR 78 bpm, RR 16/min, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "exam-neurological", "result": "Resting tremor of right hand, bradykinesia, hypomimia, rigidity 2/5, gait shuffling", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.0×10^9/L, Hgb 13.5 g/dL, Hct 40%, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.0 mmol/L, Cl 102 mmol/L, BUN 12 mg/dL, Cr 1.0 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 2.0 mIU/L", "abnormal": false, "essential": true },
+      { "testId": "ct-head", "result": "No acute intracranial hemorrhage or mass lesion; normal parenchyma", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -1503,7 +1839,7 @@
     "medication": ["Amlodipine 5 mg once daily", "Sitagliptin 100 mg once daily"],
     "allergies": ["Penicillin (anaphylaxis)"],
     "familyHistory": ["Father had a stroke"],
-    "socialHistory": ["Retired nurse", "Ex-smoker", "Drives regularly"],
+    "socialHistory": ["Retired nurse", "Ex-smoker", "Drives regularly", "Drinks rarely, a glass at celebrations"],
     "diagnosis": "Transient ischaemic attack",
     "topics": ["neurology", "stroke", "focal neurological deficit"],
     "complexity": "medium",
@@ -1520,6 +1856,12 @@
       { "id": "family-history-7", "category": "family history", "finding": "Father had a stroke" },
       { "id": "social-history-8", "category": "social history", "finding": "Driving" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "No headache or seizure" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 150/90 mmHg, HR 110 bpm irregular, RR 16/min, Temp 36.8°C, SpO2 98% RA", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Atrial fibrillation with rapid ventricular response, HR 110 bpm, no ST/T changes", "abnormal": true, "essential": true },
+      { "testId": "ct-head", "result": "No acute intracranial hemorrhage or infarct; normal parenchyma", "abnormal": false, "essential": true },
+      { "testId": "echocardiography", "result": "Left atrial enlargement (LA diameter 5.5 cm), mild mitral regurgitation, normal LV function, no thrombus", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1532,7 +1874,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["No relevant family history"],
-    "socialHistory": ["Delivery driver", "Smokes", "Recently went hiking in a tick area"],
+    "socialHistory": ["Delivery driver", "Smokes about 20 cigarettes a day, for 6 years", "Recently went hiking in a tick area", "A glass of wine two or three evenings a week"],
     "diagnosis": "Bell palsy",
     "topics": ["neurology", "facial weakness"],
     "complexity": "low",
@@ -1547,6 +1889,13 @@
       { "id": "social-history-5", "category": "social history", "finding": "Tick exposure" },
       { "id": "review-of-systems-6", "category": "review of systems", "finding": "Rash or vesicles in the ear" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Hearing change or taste disturbance" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/80 mmHg, HR 72 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.0×10⁹/L, Hgb 14.5 g/dL, Hct 43%, Plt 250×10³/µL", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "CRP 2 mg/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.0 mmol/L, Cl 102 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "ct-head", "result": "No acute intracranial hemorrhage, mass, or ischemic changes", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -1559,7 +1908,7 @@
     "medication": ["Rivaroxaban 15 mg once daily", "Furosemide 40 mg once daily", "Tamsulosin 0.4 mg once daily"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Widower, lives alone", "Drinks two glasses of wine daily", "Son visits weekly"],
+    "socialHistory": ["Widower, lives alone", "Drinks two glasses of wine daily", "Son visits weekly", "Never smoked"],
     "diagnosis": "Chronic subdural haematoma",
     "topics": ["neurology", "confusion", "geriatrics", "falls"],
     "complexity": "high",
@@ -1575,6 +1924,10 @@
       { "id": "social-history-6", "category": "social history", "finding": "Alcohol intake" },
       { "id": "social-history-7", "category": "social history", "finding": "Lives alone" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "No fever or urinary symptoms" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg, HR 88 bpm, RR 18/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "ct-head", "result": "Crescentic hyperdense collection 12 mm thick over left parietal region, midline shift 4 mm, no acute intracerebral bleed", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1587,7 +1940,7 @@
     "medication": ["Ibuprofen 400 mg most days", "Paracetamol 1 g several days a week"],
     "allergies": ["None known"],
     "familyHistory": ["Mother has migraines"],
-    "socialHistory": ["Call centre worker with screen work all day", "Drinks five coffees daily", "Sleeps poorly"],
+    "socialHistory": ["Call centre worker with screen work all day", "Drinks five coffees daily", "Sleeps poorly", "Never smoked", "A glass of wine two or three evenings a week"],
     "diagnosis": "Tension-type headache with medication overuse",
     "topics": ["neurology", "headache", "chronic pain"],
     "complexity": "low",
@@ -1602,6 +1955,12 @@
       { "id": "pre-existing-conditions-5", "category": "pre-existing conditions", "finding": "Anxiety" },
       { "id": "family-history-6", "category": "family history", "finding": "Migraine in the family" },
       { "id": "social-history-7", "category": "social history", "finding": "Caffeine, screen work and sleep" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 72 bpm, RR 16/min, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "exam-neurological", "result": "Normal cranial nerves, no focal deficits, gait stable", "abnormal": false, "essential": true },
+      { "testId": "ct-head", "result": "No acute intracranial abnormality", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.2×10⁹/L, Hb 13.8 g/dL, Plt 250×10⁹/L", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -1614,7 +1973,7 @@
     "medication": ["Ramipril 5 mg once daily"],
     "allergies": ["None known"],
     "familyHistory": ["Mother and brother have type 2 diabetes"],
-    "socialHistory": ["Truck driver", "Smokes 10 cigarettes daily", "Drinks sugary soft drinks daily", "Little exercise"],
+    "socialHistory": ["Truck driver", "Smokes 10 cigarettes daily", "Drinks sugary soft drinks daily", "Little exercise", "A few beers at the weekend"],
     "diagnosis": "Newly diagnosed type 2 diabetes mellitus",
     "topics": ["endocrinology", "diabetes", "polyuria"],
     "complexity": "low",
@@ -1630,6 +1989,12 @@
       { "id": "family-history-6", "category": "family history", "finding": "Type 2 diabetes in the family" },
       { "id": "social-history-7", "category": "social history", "finding": "Diet and sugary drinks" },
       { "id": "social-history-8", "category": "social history", "finding": "Professional driving" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg, HR 78 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "glucose", "result": "190 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "urine-dipstick", "result": "Glucose +++ , Ketones negative", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.2 mmol/L, Cl 102 mmol/L, BUN 18 mg/dL, Cr 1.0 mg/dL, eGFR 90 mL/min/1.73m²", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -1658,6 +2023,12 @@
       { "id": "pre-existing-conditions-6", "category": "pre-existing conditions", "finding": "New hypertension and depression" },
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Irregular periods" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Thirst or high blood sugar" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 150/95 mmHg, HR 88 bpm, RR 16/min, Temp 36.8°C", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mmol/L, K 3.0 mmol/L, Cl 100 mmol/L, HCO3 24 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 13.5 g/dL, WBC 6.0 ×10^9/L, Plt 250 ×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "urine-dipstick", "result": "Protein +, Glucose -, Ketones -, Blood -", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1670,7 +2041,7 @@
     "medication": ["Hydrochlorothiazide 25 mg once daily, started three weeks ago", "Alendronic acid 70 mg weekly", "Citalopram 20 mg once daily"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Lives alone", "Neighbour helps with shopping", "No alcohol"],
+    "socialHistory": ["Lives alone", "Neighbour helps with shopping", "No alcohol", "Smokes about 20 cigarettes a day, for 53 years"],
     "diagnosis": "Hyponatraemia caused by a thiazide diuretic",
     "topics": ["endocrinology", "confusion", "electrolyte disorder", "geriatrics"],
     "complexity": "medium",
@@ -1686,6 +2057,10 @@
       { "id": "social-history-6", "category": "social history", "finding": "Lives alone" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Falls or seizures" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "No vomiting or diarrhoea" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 90/60 mmHg, HR 80 bpm, Temp 37.0°C, RR 16/min", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na+ 124 mmol/L, K+ 4.0 mmol/L, Cl- 98 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1713,6 +2088,11 @@
       { "id": "social-history-5", "category": "social history", "finding": "No stimulant or drug use" },
       { "id": "medication-6", "category": "medication", "finding": "No decongestants or other stimulants" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Weight loss" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 190/110 mmHg, HR 110 bpm, RR 18/min, Temp 36.8°C", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus rhythm, HR 110 bpm, no ischemic changes", "abnormal": false, "essential": true },
+      { "testId": "ct-abdomen", "result": "Left adrenal mass 3.0 cm, well‑defined, hyperdense, no invasion", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1741,6 +2121,14 @@
       { "id": "medication-6", "category": "medication", "finding": "No malaria prophylaxis" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "No rash or diarrhoea" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Sexual contacts during travel" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 39.5°C, HR 110 bpm, BP 90/60 mmHg, RR 22/min, SpO2 98% RA", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 9.5 g/dL, WBC 3.0×10^9/L, Plt 80×10^9/L", "abnormal": true, "essential": true },
+      { "testId": "urine-dipstick", "result": "Blood +3, Protein +1, Specific gravity 1.015", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mmol/L, K 5.5 mmol/L, Cl 100 mmol/L, BUN 18 mg/dL, Cr 1.2 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "liver", "result": "AST 120 U/L, ALT 110 U/L, Bilirubin 2.5 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.32, PaCO2 35 mmHg, PaO2 80 mmHg, HCO3 22 mmol/L, Lactate 3.5 mmol/L", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1753,7 +2141,7 @@
     "medication": ["Metformin 1 g twice daily", "Empagliflozin 10 mg once daily"],
     "allergies": ["Trimethoprim (rash)"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Retired cashier", "Lives with her husband", "Non-smoker"],
+    "socialHistory": ["Retired cashier", "Lives with her husband", "Non-smoker", "Drinks rarely, a glass at celebrations"],
     "diagnosis": "Urosepsis",
     "topics": ["infectious disease", "sepsis", "urinary tract infection"],
     "complexity": "high",
@@ -1769,6 +2157,14 @@
       { "id": "pre-existing-conditions-6", "category": "pre-existing conditions", "finding": "Diabetes and recurrent infections" },
       { "id": "medication-7", "category": "medication", "finding": "SGLT2 inhibitor use" },
       { "id": "allergies-8", "category": "allergies", "finding": "Trimethoprim allergy" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 39.5°C, HR 110/min, BP 90/55 mmHg, RR 22/min, SpO2 96%", "abnormal": true, "essential": true },
+      { "testId": "urine-dipstick", "result": "Leukocyte esterase +, Nitrites +, Blood +, Protein +", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 18,000/µL (↑), Neutrophils 85% (↑), Hb 12 g/dL, Platelets 250,000/µL", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "120 mg/L (↑)", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "BUN 45 mg/dL (↑), Cr 2.0 mg/dL (↑), Na 138 mmol/L, K 4.5 mmol/L, Cl 100 mmol/L, HCO3 20 mmol/L", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.28 (↓), PaCO2 30 mmHg (↓), PaO2 80 mmHg, HCO3 18 mmol/L (↓), lactate 4 mmol/L (↑)", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1781,7 +2177,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Barista", "Several male sexual partners in the last year", "Uses party drugs occasionally"],
+    "socialHistory": ["Barista", "Several male sexual partners in the last year", "Uses party drugs occasionally", "Smokes about 15 cigarettes a day, for 10 years", "A few beers at the weekend"],
     "diagnosis": "Primary HIV infection",
     "topics": ["infectious disease", "fever", "sexual health"],
     "complexity": "medium",
@@ -1796,6 +2192,12 @@
       { "id": "pre-existing-conditions-5", "category": "pre-existing conditions", "finding": "Previous sexually transmitted infection" },
       { "id": "medication-6", "category": "medication", "finding": "No pre-exposure prophylaxis" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Mouth ulcers and diarrhoea" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "38.5°C, HR 110, BP 120/80, RR 18, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 3.5×10^9/L, neutrophils 60%, lymphocytes 30%, platelets 150×10^9/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "25 mg/L", "abnormal": true, "essential": true },
+      { "testId": "liver", "result": "ALT 80 U/L, AST 70 U/L", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1824,6 +2226,12 @@
       { "id": "medication-6", "category": "medication", "finding": "Analgesia given at home" },
       { "id": "social-history-7", "category": "social history", "finding": "Vaccination status" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Drinking and wet nappies or urine output" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temperature 39.0°C, HR 120/min, RR 24/min, BP 95/60 mmHg", "abnormal": true, "essential": true },
+      { "testId": "exam-head-neck", "result": "Right tympanic membrane erythematous, bulging, no purulent discharge", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 15.2×10^9/L (↑), neutrophils 80%", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "CRP 18 mg/L (↑)", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1851,6 +2259,12 @@
       { "id": "allergies-5", "category": "allergies", "finding": "Penicillin allergy" },
       { "id": "social-history-6", "category": "social history", "finding": "Smoking" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "No calf pain suggesting thrombosis" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 38.5°C, HR 110 bpm, BP 140/85 mmHg, RR 20/min", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 15.2×10⁹/L, neutrophils 80%, Hb 13.5 g/dL, Plt 250×10⁹/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "CRP 120 mg/L", "abnormal": true, "essential": true },
+      { "testId": "glucose", "result": "Capillary glucose 14 mmol/L (252 mg/dL)", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1880,6 +2294,13 @@
       { "id": "pre-existing-conditions-7", "category": "pre-existing conditions", "finding": "Pre-existing hypertension" },
       { "id": "medication-8", "category": "medication", "finding": "Antihypertensive and aspirin use" },
       { "id": "family-history-9", "category": "family history", "finding": "Mother had pre-eclampsia" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 160/110 mmHg, HR 95 bpm, RR 18/min, Temp 37.0°C", "abnormal": true, "essential": true },
+      { "testId": "urine-dipstick", "result": "Protein +++ (3+), Blood negative, Glucose negative, Ketones negative, Leukocytes negative, Nitrites negative", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.0 mmol/L, Cl 102 mmol/L, BUN 25 mg/dL, Creatinine 1.2 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "liver", "result": "AST 80 U/L, ALT 70 U/L, ALP 120 U/L, Bilirubin 0.8 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 12.5 g/dL, Hct 38%, WBC 6.0 x10^9/L, Platelets 90 x10^9/L", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1892,7 +2313,7 @@
     "medication": ["None"],
     "allergies": ["Doxycycline (photosensitive rash)"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["University student", "New sexual partner two months ago, condoms used inconsistently", "Smokes occasionally"],
+    "socialHistory": ["University student", "New sexual partner two months ago, condoms used inconsistently", "Smokes occasionally", "Drinks rarely, a glass at celebrations"],
     "diagnosis": "Pelvic inflammatory disease due to chlamydia",
     "topics": ["gynecology", "pelvic pain", "sexual health", "infectious disease"],
     "complexity": "medium",
@@ -1908,6 +2329,14 @@
       { "id": "gynecological-reproductive-6", "category": "gynecological/reproductive", "finding": "Contraception" },
       { "id": "social-history-7", "category": "social history", "finding": "New sexual partner and condom use" },
       { "id": "allergies-8", "category": "allergies", "finding": "Doxycycline allergy" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 38.2°C, HR 98 bpm, BP 110/68 mmHg, RR 18/min, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "exam-pelvic", "result": "Cervical motion tenderness present; adnexal tenderness; yellow purulent vaginal discharge", "abnormal": true, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 12.5×10⁹/L, neutrophils 80%, Hgb 13.5 g/dL, platelets 250×10⁹/L", "abnormal": true, "essential": false },
+      { "testId": "crp", "result": "CRP 18 mg/L", "abnormal": true, "essential": false },
+      { "testId": "urine-dipstick", "result": "Nitrites -, Leukocyte esterase +", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -1935,6 +2364,12 @@
       { "id": "pre-existing-conditions-5", "category": "pre-existing conditions", "finding": "Migraine with aura" },
       { "id": "family-history-6", "category": "family history", "finding": "Breast cancer and thrombosis in the family" },
       { "id": "social-history-7", "category": "social history", "finding": "Alcohol" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 118/72 mmHg, HR 78 bpm, Temp 36.8°C, RR 16/min, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 0.9 mIU/L", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.0 x10^9/L, Hb 13.5 g/dL, Hct 40%, Plt 250 x10^9/L", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -1947,7 +2382,7 @@
     "medication": ["Metformin 1 g twice daily", "Tamoxifen 20 mg once daily after breast cancer"],
     "allergies": ["None known"],
     "familyHistory": ["Father had colon cancer at 55"],
-    "socialHistory": ["Retired postal worker", "Never had children", "Non-smoker"],
+    "socialHistory": ["Retired postal worker", "Never had children", "Non-smoker", "Drinks rarely, a glass at celebrations"],
     "diagnosis": "Endometrial carcinoma",
     "topics": ["gynecology", "oncology", "postmenopausal bleeding"],
     "complexity": "medium",
@@ -1963,6 +2398,12 @@
       { "id": "medication-6", "category": "medication", "finding": "Tamoxifen use" },
       { "id": "family-history-7", "category": "family history", "finding": "Colon cancer in the family" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Weight loss" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 72 bpm, RR 16/min, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true },
+      { "testId": "exam-pelvic", "result": "Vaginal bleeding, watery discharge, cervix normal, no adnexal masses", "abnormal": true, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "Endometrial thickness 8 mm, no focal mass", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -1975,7 +2416,7 @@
     "medication": ["Folic acid 400 micrograms once daily"],
     "allergies": ["None known"],
     "familyHistory": ["Sister had severe vomiting in pregnancy"],
-    "socialHistory": ["Kindergarten teacher", "Second pregnancy", "Lives with her husband and a three-year-old"],
+    "socialHistory": ["Kindergarten teacher", "Second pregnancy", "Lives with her husband and a three-year-old", "Stopped smoking when she found out she was pregnant", "No alcohol since the pregnancy"],
     "diagnosis": "Hyperemesis gravidarum",
     "topics": ["gynecology", "obstetrics", "pregnancy", "vomiting"],
     "complexity": "low",
@@ -1990,6 +2431,13 @@
       { "id": "medication-5", "category": "medication", "finding": "Folic acid supplementation" },
       { "id": "family-history-6", "category": "family history", "finding": "Family history of hyperemesis" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "No abdominal pain, diarrhoea or urinary burning" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 110/70 mmHg, HR 98 bpm, RR 18/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na+ 128 mmol/L, K+ 3.2 mmol/L, Cl- 95 mmol/L, BUN 18 mg/dL, Cr 0.7 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.45, PaCO2 35 mmHg, HCO3- 30 mmol/L, lactate 1.2 mmol/L", "abnormal": true, "essential": true },
+      { "testId": "urine-dipstick", "result": "Ketones +, Protein -, Glucose -", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 12.5 g/dL, WBC 9.5 x10^9/L, Platelets 250 x10^9/L", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2002,7 +2450,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["High school student", "Plays basketball", "Not sexually active"],
+    "socialHistory": ["High school student", "Plays basketball", "Not sexually active", "Has tried a cigarette at a party, does not smoke", "Does not drink alcohol"],
     "diagnosis": "Testicular torsion",
     "topics": ["urology", "paediatrics", "acute scrotal pain", "surgery"],
     "complexity": "high",
@@ -2017,6 +2465,11 @@
       { "id": "social-history-5", "category": "social history", "finding": "Sexual activity" },
       { "id": "review-of-systems-6", "category": "review of systems", "finding": "No urinary symptoms or fever" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "No trauma" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "HR 110 bpm, BP 110/70 mmHg, RR 20/min, Temp 37.2°C", "abnormal": true, "essential": true },
+      { "testId": "exam-pelvic", "result": "Left testicle enlarged, tender, absent cremasteric reflex", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 12.5 x10^9/L, Hgb 13.5 g/dL, Plt 250 x10^9/L", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -2044,6 +2497,13 @@
       { "id": "social-history-5", "category": "social history", "finding": "Smoking history" },
       { "id": "social-history-6", "category": "social history", "finding": "Occupational exposure to dyes" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Weight loss and flank pain" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85 mmHg, HR 78 bpm, RR 16/min, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "urine-dipstick", "result": "Blood 3+, Protein negative, Leukocytes negative", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.0×10^9/L, Hb 13.5 g/dL, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mmol/L, K 4.2 mmol/L, Creatinine 1.0 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "ct-abdomen", "result": "Bladder wall thickening with 3 cm intramural mass, no lymphadenopathy", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2056,7 +2516,7 @@
     "medication": ["Ramipril 10 mg once daily", "Furosemide 40 mg once daily", "Metformin 1 g twice daily", "Ibuprofen 600 mg three times daily for a week"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Retired", "Lives with his wife", "Ex-smoker"],
+    "socialHistory": ["Retired", "Lives with his wife", "Ex-smoker", "A glass of wine two or three evenings a week"],
     "diagnosis": "Acute kidney injury caused by drugs and dehydration",
     "topics": ["nephrology", "acute kidney injury", "polypharmacy"],
     "complexity": "high",
@@ -2072,6 +2532,12 @@
       { "id": "medication-6", "category": "medication", "finding": "Metformin use" },
       { "id": "pre-existing-conditions-7", "category": "pre-existing conditions", "finding": "Heart failure and diabetes" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "No flank pain or blood in the urine" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/90 mmHg, HR 95 bpm, RR 18/min, Temp 37.0°C, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Creatinine 3.2 mg/dL, BUN 45 mg/dL, Na 138 mmol/L, K 5.8 mmol/L, Cl 100 mmol/L, HCO3 18 mmol/L", "abnormal": true, "essential": true },
+      { "testId": "urine-dipstick", "result": "Protein +, Blood +, Specific gravity 1.025, pH 6.0", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.28, PaCO2 35 mmHg, HCO3 15 mmol/L, Lactate 2.5 mmol/L", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2084,7 +2550,7 @@
     "medication": ["None"],
     "allergies": ["Penicillin (rash)"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Bartender", "Two casual partners in the last month", "Uses condoms inconsistently"],
+    "socialHistory": ["Bartender", "Two casual partners in the last month", "Uses condoms inconsistently", "Never smoked", "A glass of wine two or three evenings a week"],
     "diagnosis": "Gonococcal urethritis",
     "topics": ["urology", "sexual health", "infectious disease"],
     "complexity": "low",
@@ -2098,6 +2564,10 @@
       { "id": "social-history-4", "category": "social history", "finding": "Partner notification" },
       { "id": "allergies-5", "category": "allergies", "finding": "Penicillin allergy" },
       { "id": "review-of-systems-6", "category": "review of systems", "finding": "No testicular pain, joint pain or rash" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/80 mmHg, HR 78 bpm, RR 16/min, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "urine-dipstick", "result": "Leukocyte esterase +, Nitrites +, Protein -", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2110,7 +2580,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["Uncle has schizophrenia"],
-    "socialHistory": ["Physics student", "Smokes high-potency cannabis daily", "Lives in a shared flat"],
+    "socialHistory": ["Physics student", "Smokes high-potency cannabis daily", "Lives in a shared flat", "A glass of wine two or three evenings a week"],
     "diagnosis": "First-episode psychosis",
     "topics": ["psychiatry", "psychosis", "substance misuse"],
     "complexity": "high",
@@ -2126,6 +2596,15 @@
       { "id": "social-history-6", "category": "social history", "finding": "Daily cannabis use" },
       { "id": "social-history-7", "category": "social history", "finding": "Living situation" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Sleep" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 118/76 mmHg, HR 72 bpm, RR 14/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.2×10^9/L, Hb 13.8 g/dL, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mmol/L, K 4.2 mmol/L, Cl 102 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "liver", "result": "AST 22 U/L, ALT 18 U/L, ALP 80 U/L, Bilirubin 0.8 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 2.1 µIU/mL", "abnormal": false, "essential": true },
+      { "testId": "urine-dipstick", "result": "Protein negative, Glucose negative, Blood negative, Leukocytes negative", "abnormal": false, "essential": true },
+      { "testId": "ct-head", "result": "No acute intracranial abnormality", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2138,7 +2617,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["Mother had depression"],
-    "socialHistory": ["First-year student, lives at home", "Runs daily", "Avoids eating with others"],
+    "socialHistory": ["First-year student, lives at home", "Runs daily", "Avoids eating with others", "Never smoked", "A glass of wine two or three evenings a week"],
     "diagnosis": "Anorexia nervosa",
     "topics": ["psychiatry", "eating disorder", "weight loss"],
     "complexity": "high",
@@ -2154,6 +2633,14 @@
       { "id": "review-of-systems-6", "category": "review of systems", "finding": "Dizziness, fainting and cold intolerance" },
       { "id": "family-history-7", "category": "family history", "finding": "Mental illness in the family" },
       { "id": "social-history-8", "category": "social history", "finding": "Eating behaviour and social life" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP supine 110/70 mmHg, standing 90/60 mmHg; HR supine 60 bpm, standing 80 bpm; orthostatic drop 20/10 mmHg; pulse 80 bpm; RR 14/min; Temp 36.8°C; SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na+ 128 mmol/L, K+ 3.0 mmol/L, Cl- 95 mmol/L, HCO3- 22 mmol/L, BUN 12 mg/dL, Cr 0.6 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 10.5 g/dL, Hct 32%, WBC 4.5 x10^9/L, Platelets 150 x10^9/L", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus rhythm, HR 80 bpm, QTc 480 ms, T wave flattening", "abnormal": true, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 1.2 µIU/mL", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2166,7 +2653,7 @@
     "medication": ["Sertraline 100 mg once daily, dose increased a month ago"],
     "allergies": ["None known"],
     "familyHistory": ["Father had periods of extreme energy and spending"],
-    "socialHistory": ["Real estate agent", "Drinks more alcohol than usual recently", "Two children"],
+    "socialHistory": ["Real estate agent", "Drinks more alcohol than usual recently", "Two children", "Never smoked"],
     "diagnosis": "Bipolar disorder, manic episode",
     "topics": ["psychiatry", "mood disorder"],
     "complexity": "medium",
@@ -2182,6 +2669,17 @@
       { "id": "family-history-6", "category": "family history", "finding": "Suspected bipolar disorder in her father" },
       { "id": "social-history-7", "category": "social history", "finding": "Increased alcohol use" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Risk to herself or family" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 118/70 mmHg, HR 90 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.0×10^9/L, Hgb 13.5 g/dL, Hct 40%, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.0 mmol/L, Cl 102 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 2.0 mIU/L", "abnormal": false, "essential": true },
+      { "testId": "liver", "result": "AST 25 U/L, ALT 22 U/L, ALP 80 U/L, Bilirubin 0.8 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true },
+      { "testId": "ecg", "result": "Normal sinus rhythm, HR 88 bpm, no ST/T changes", "abnormal": false, "essential": true },
+      { "testId": "glucose", "result": "90 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "urine-dipstick", "result": "Protein negative, Glucose negative, Ketones negative", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2194,7 +2692,7 @@
     "medication": ["Over-the-counter sleeping tablets several nights a week"],
     "allergies": ["None known"],
     "familyHistory": ["Mother has an anxiety disorder"],
-    "socialHistory": ["IT project manager", "Drinks four coffees and three beers daily", "Lives alone"],
+    "socialHistory": ["IT project manager", "Drinks four coffees and three beers daily", "Lives alone", "Smokes about 5 cigarettes a day, for 7 years"],
     "diagnosis": "Generalised anxiety disorder",
     "topics": ["psychiatry", "anxiety", "insomnia"],
     "complexity": "medium",
@@ -2210,6 +2708,13 @@
       { "id": "family-history-6", "category": "family history", "finding": "Anxiety in the family" },
       { "id": "social-history-7", "category": "social history", "finding": "Caffeine and alcohol" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "No palpitations or weight loss suggesting thyroid disease" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 102 bpm, RR 18/min, Temp 36.8°C, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.0×10^9/L, Hb 14.5 g/dL, Hct 43%, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.2 mmol/L, Cl 102 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 2.0 µIU/mL", "abnormal": false, "essential": true },
+      { "testId": "ecg", "result": "Sinus rhythm, HR 102 bpm, no ST changes", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2222,7 +2727,7 @@
     "medication": ["Mirtazapine 30 mg at night"],
     "allergies": ["None known"],
     "familyHistory": ["Not known"],
-    "socialHistory": ["Recently lost their job", "Lives alone after a breakup", "Drinks alcohol daily"],
+    "socialHistory": ["Recently lost their job", "Lives alone after a breakup", "Drinks alcohol daily", "Smokes about 20 cigarettes a day, for 17 years"],
     "diagnosis": "Paracetamol overdose",
     "topics": ["psychiatry", "toxicology", "self-harm"],
     "complexity": "high",
@@ -2238,6 +2743,13 @@
       { "id": "medication-6", "category": "medication", "finding": "Access to other medications" },
       { "id": "social-history-7", "category": "social history", "finding": "Recent stressors and support" },
       { "id": "social-history-8", "category": "social history", "finding": "Alcohol use" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/80 mmHg, HR 88 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "liver", "result": "ALT 1200 U/L, AST 1100 U/L, ALP 150 U/L, Bilirubin 1.2 mg/dL", "abnormal": true, "essential": true },
+      { "testId": "coagulation", "result": "INR 1.5, aPTT 32 s", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.2 mmol/L, Cl 102 mmol/L, BUN 18 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "ultrasound-abdomen", "result": "Hepatomegaly with heterogeneous echotexture, no gallstones", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2250,7 +2762,7 @@
     "medication": ["Amlodipine 5 mg once daily", "Amitriptyline 25 mg at night for sleep"],
     "allergies": ["None known"],
     "familyHistory": ["Mother had dementia"],
-    "socialHistory": ["Widow, lives alone", "Still drives", "No alcohol"],
+    "socialHistory": ["Widow, lives alone", "Still drives", "No alcohol", "Ex-smoker, stopped 4 years ago, used to smoke about 15 a day"],
     "diagnosis": "Mild Alzheimer dementia",
     "topics": ["psychiatry", "neurology", "memory loss", "geriatrics"],
     "complexity": "medium",
@@ -2266,6 +2778,15 @@
       { "id": "family-history-6", "category": "family history", "finding": "Dementia in the family" },
       { "id": "social-history-7", "category": "social history", "finding": "Driving and living alone" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Mood and sleep" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 138/82 mmHg, HR 78 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "exam-neurological", "result": "Alert, oriented to person only, mild memory impairment, normal gait, no focal deficits", "abnormal": false, "essential": true },
+      { "testId": "ct-head", "result": "No acute intracranial hemorrhage, normal sulci, no mass effect", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.0×10^9/L, Hgb 13.5 g/dL, Hct 40%, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 138 mmol/L, K 4.2 mmol/L, Cl 100 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "thyroid", "result": "TSH 2.5 mIU/L", "abnormal": false, "essential": true },
+      { "testId": "glucose", "result": "95 mg/dL", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2293,6 +2814,12 @@
       { "id": "family-history-5", "category": "family history", "finding": "Father had gout" },
       { "id": "social-history-6", "category": "social history", "finding": "Alcohol intake" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "No fever or skin wound" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 150/95 mmHg, HR 92 bpm, RR 18/min, Temp 38.5°C, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 12.5 x10^9/L, Hgb 14.0 g/dL, Hct 42%, Plt 250 x10^9/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "45 mg/L", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.0 mmol/L, Cl 102 mmol/L, BUN 12 mg/dL, Cr 0.9 mg/dL", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2305,7 +2832,7 @@
     "medication": ["Ibuprofen 400 mg as needed, helps well"],
     "allergies": ["None known"],
     "familyHistory": ["Father has psoriasis"],
-    "socialHistory": ["Warehouse worker", "Smokes", "Plays football"],
+    "socialHistory": ["Warehouse worker", "Smokes about 10 cigarettes a day, for 6 years", "Plays football", "A glass of wine two or three evenings a week"],
     "diagnosis": "Ankylosing spondylitis",
     "topics": ["musculoskeletal", "rheumatology", "low back pain"],
     "complexity": "medium",
@@ -2320,6 +2847,12 @@
       { "id": "medication-5", "category": "medication", "finding": "Good response to anti-inflammatories" },
       { "id": "family-history-6", "category": "family history", "finding": "Psoriasis in the family" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Bowel symptoms and skin changes" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 72 bpm, RR 14/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.0 x10^9/L, Hb 14.5 g/dL, Hct 43%, Plt 250 x10^9/L", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "CRP 12 mg/L", "abnormal": true, "essential": true },
+      { "testId": "exam-musculoskeletal", "result": "Limited lumbar flexion, buttock pain on compression, no peripheral joint swelling", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2332,7 +2865,7 @@
     "medication": ["Ibuprofen 400 mg as needed"],
     "allergies": ["Sulfonamides (rash)"],
     "familyHistory": ["Sister has an autoimmune thyroid disease"],
-    "socialHistory": ["Nurse", "Non-smoker", "Planning pregnancy"],
+    "socialHistory": ["Nurse", "Non-smoker", "Planning pregnancy", "Drinks rarely, a glass at celebrations"],
     "diagnosis": "Systemic lupus erythematosus",
     "topics": ["rheumatology", "joint pain", "fatigue", "autoimmune disease"],
     "complexity": "high",
@@ -2349,6 +2882,13 @@
       { "id": "allergies-7", "category": "allergies", "finding": "Sulfonamide allergy" },
       { "id": "family-history-8", "category": "family history", "finding": "Autoimmune disease in the family" },
       { "id": "review-of-systems-9", "category": "review of systems", "finding": "Chest pain on breathing and hair loss" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 118/72 mmHg, HR 78 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "urine-dipstick", "result": "Protein +, Blood -, Glucose -, Ketones -, Specific gravity 1.015, pH 6.0", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 10.5 g/dL, WBC 3.8×10^9/L, Platelets 140×10^9/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "2 mg/L", "abnormal": false, "essential": true },
+      { "testId": "pregnancy-test", "result": "Negative", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2361,7 +2901,7 @@
     "medication": ["Paracetamol as needed", "Calcium and vitamin D"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Retired seamstress", "Lives with her husband"],
+    "socialHistory": ["Retired seamstress", "Lives with her husband", "Never smoked", "Two or three beers most evenings, more at the weekend"],
     "diagnosis": "Giant cell arteritis",
     "topics": ["rheumatology", "headache", "vision loss", "geriatrics"],
     "complexity": "high",
@@ -2376,6 +2916,12 @@
       { "id": "pre-existing-conditions-5", "category": "pre-existing conditions", "finding": "Shoulder girdle stiffness" },
       { "id": "pre-existing-conditions-6", "category": "pre-existing conditions", "finding": "Osteoporosis" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Fever, weight loss and fatigue" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 130/80 mmHg, HR 78 bpm, Temp 37.0°C, RR 16/min, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "Hb 11.0 g/dL, WBC 6.5 x10^9/L, Plt 250 x10^9/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "45 mg/L", "abnormal": true, "essential": true },
+      { "testId": "exam-head-neck", "result": "Temporal artery tenderness present; jaw claudication; right eye visual acuity reduced", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2388,7 +2934,7 @@
     "medication": ["Edoxaban 30 mg once daily", "Bisoprolol 2.5 mg once daily", "Zopiclone 7.5 mg at night"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Lives alone in a flat", "Uses a stick", "Has a personal alarm but was not wearing it"],
+    "socialHistory": ["Lives alone in a flat", "Uses a stick", "Has a personal alarm but was not wearing it", "Smokes about 5 cigarettes a day, for 62 years", "A few beers at the weekend"],
     "diagnosis": "Hip fracture after a fall",
     "topics": ["musculoskeletal", "falls", "geriatrics", "trauma"],
     "complexity": "medium",
@@ -2404,6 +2950,14 @@
       { "id": "pre-existing-conditions-6", "category": "pre-existing conditions", "finding": "Osteoporosis and previous falls" },
       { "id": "social-history-7", "category": "social history", "finding": "Mobility aids and home support" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Vision problems" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/85, HR 95, RR 18, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "exam-musculoskeletal", "result": "Right hip shortened, externally rotated, pain on movement, limited ROM", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.5×10^9/L, Hgb 12.0 g/dL, Hct 36%, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.2 mmol/L, Cl 102 mmol/L, BUN 18 mg/dL, Cr 1.0 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "coagulation", "result": "INR 1.2, aPTT 30 s", "abnormal": false, "essential": true },
+      { "testId": "ecg", "result": "Sinus rhythm, HR 95 bpm, no ischemic changes", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2416,7 +2970,7 @@
     "medication": ["Levothyroxine 75 micrograms once daily"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Supermarket cashier", "Non-smoker", "Knits as a hobby"],
+    "socialHistory": ["Supermarket cashier", "Non-smoker", "Knits as a hobby", "Does not drink alcohol"],
     "diagnosis": "Carpal tunnel syndrome",
     "topics": ["musculoskeletal", "neurology", "hand numbness"],
     "complexity": "low",
@@ -2431,6 +2985,11 @@
       { "id": "gynecological-reproductive-5", "category": "gynecological/reproductive", "finding": "Possible pregnancy" },
       { "id": "social-history-6", "category": "social history", "finding": "Repetitive hand activity at work" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "No neck pain" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 72 bpm, Temp 36.8°C, RR 16/min, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "exam-neurological", "result": "Positive Tinel sign at wrist; positive Phalen test; decreased sensation in thumb, index, and middle fingers; normal reflexes", "abnormal": true, "essential": true },
+      { "testId": "exam-musculoskeletal", "result": "Mild wrist swelling; normal range of motion; no deformity; positive Tinel sign noted", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2443,7 +3002,7 @@
     "medication": ["Lisinopril 10 mg once daily", "Aspirin 100 mg once daily, self-started"],
     "allergies": ["None known"],
     "familyHistory": ["Mother had bowel cancer"],
-    "socialHistory": ["Retired mechanic", "Ex-smoker", "Eats meat regularly"],
+    "socialHistory": ["Retired mechanic", "Ex-smoker", "Eats meat regularly", "Does not drink alcohol"],
     "diagnosis": "Iron deficiency anaemia from colorectal cancer",
     "topics": ["haematology", "oncology", "anaemia", "fatigue"],
     "complexity": "medium",
@@ -2459,6 +3018,11 @@
       { "id": "social-history-6", "category": "social history", "finding": "Diet" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Black stools or rectal bleeding" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Previous colonoscopy screening" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 140/90 mmHg, HR 95 bpm, RR 18/min, SpO2 96%, Temp 36.8°C", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "Hb 9.0 g/dL, MCV 70 fL, WBC 6.0×10^9/L, Platelets 250×10^9/L", "abnormal": true, "essential": true },
+      { "testId": "ct-abdomen", "result": "4.0 cm sigmoid colon mass with regional lymphadenopathy", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2471,7 +3035,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Musician", "Smokes", "Drinks at weekends"],
+    "socialHistory": ["Musician", "Smokes about 20 cigarettes a day, for 5 years", "Drinks at weekends"],
     "diagnosis": "Hodgkin lymphoma",
     "topics": ["haematology", "oncology", "lymphadenopathy", "fever"],
     "complexity": "high",
@@ -2487,6 +3051,13 @@
       { "id": "current-complaint-6", "category": "current complaint", "finding": "Pain in the lump after alcohol" },
       { "id": "pre-existing-conditions-7", "category": "pre-existing conditions", "finding": "Previous glandular fever" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Cough or breathlessness" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 88 bpm, RR 16/min, Temp 37.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "Hb 10.5 g/dL, Hct 32%, WBC 4.0×10^9/L, Neutrophils 60%, Lymphocytes 20%, Platelets 250×10^9/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "30 mg/L (elevated)", "abnormal": true, "essential": true },
+      { "testId": "ct-chest", "result": "Multiple enlarged lymph nodes in left supraclavicular region (3 cm) and mediastinum; no pulmonary infiltrates", "abnormal": true, "essential": true },
+      { "testId": "ct-abdomen", "result": "Enlarged para-aortic lymph nodes up to 2.5 cm; no organomegaly", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2499,7 +3070,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["High school student", "Plays volleyball", "Lives with her parents"],
+    "socialHistory": ["High school student", "Plays volleyball", "Lives with her parents", "Does not smoke", "Does not drink alcohol"],
     "diagnosis": "Acute lymphoblastic leukaemia",
     "topics": ["haematology", "oncology", "paediatrics", "bruising"],
     "complexity": "high",
@@ -2514,6 +3085,11 @@
       { "id": "current-complaint-5", "category": "current complaint", "finding": "Bone pain" },
       { "id": "gynecological-reproductive-6", "category": "gynecological/reproductive", "finding": "Heavy menstrual bleeding" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Night sweats and weight loss" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 110/70 mmHg, HR 90 bpm, RR 18/min, Temp 37.0°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "Hb 8.0 g/dL, WBC 3.5×10^9/L, Platelets 45×10^9/L, 60% blasts", "abnormal": true, "essential": true },
+      { "testId": "coagulation", "result": "PT 12 s, aPTT 30 s, INR 1.0", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2526,7 +3102,7 @@
     "medication": ["Hydroxycarbamide 1 g once daily", "Folic acid 5 mg once daily", "Penicillin V 250 mg twice daily"],
     "allergies": ["None known"],
     "familyHistory": ["Both parents are carriers"],
-    "socialHistory": ["Student", "Non-smoker", "Flew back from a family visit yesterday"],
+    "socialHistory": ["Student", "Non-smoker", "Flew back from a family visit yesterday", "A few beers at the weekend"],
     "diagnosis": "Sickle cell vaso-occlusive crisis",
     "topics": ["haematology", "acute pain", "chronic disease"],
     "complexity": "medium",
@@ -2541,6 +3117,12 @@
       { "id": "pre-existing-conditions-5", "category": "pre-existing conditions", "finding": "Previous acute chest syndrome and splenectomy" },
       { "id": "medication-6", "category": "medication", "finding": "Hydroxycarbamide and penicillin prophylaxis" },
       { "id": "medication-7", "category": "medication", "finding": "Usual analgesia that works" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 110/70 mmHg, HR 110 bpm, RR 22/min, Temp 38.5°C, SpO2 94%", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "Hb 7.5 g/dL, Hct 22%, WBC 15,000/µL, Plt 250,000/µL, Retic 12%", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.28, PaCO2 30 mmHg, PaO2 55 mmHg, HCO3- 15 mEq/L, SaO2 88%", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "45 mg/L", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -2553,7 +3135,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["Brother had melanoma"],
-    "socialHistory": ["Retired roofer with decades of outdoor work", "Several severe sunburns in childhood", "Fair skin"],
+    "socialHistory": ["Retired roofer with decades of outdoor work", "Several severe sunburns in childhood", "Fair skin", "Ex-smoker, stopped 14 years ago, used to smoke about 15 a day", "Does not drink alcohol"],
     "diagnosis": "Malignant melanoma",
     "topics": ["dermatology", "oncology", "skin lesion"],
     "complexity": "low",
@@ -2567,6 +3149,10 @@
       { "id": "family-history-4", "category": "family history", "finding": "Melanoma in his brother" },
       { "id": "social-history-5", "category": "social history", "finding": "Occupational sun exposure and sunburns" },
       { "id": "review-of-systems-6", "category": "review of systems", "finding": "Other new lesions or lumps" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 72 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "exam-skin", "result": "Lesion 1.5 cm diameter, irregular border, hyperpigmented, ulcerated surface with recent bleeding", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2579,7 +3165,7 @@
     "medication": ["Methotrexate 15 mg weekly", "Folic acid 5 mg weekly", "Prednisolone 5 mg once daily"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Lives with her daughter, who is pregnant", "Non-smoker"],
+    "socialHistory": ["Lives with her daughter, who is pregnant", "Non-smoker", "Drinks rarely, a glass at celebrations"],
     "diagnosis": "Herpes zoster",
     "topics": ["dermatology", "infectious disease", "pain"],
     "complexity": "low",
@@ -2593,6 +3179,12 @@
       { "id": "pre-existing-conditions-4", "category": "pre-existing conditions", "finding": "Rheumatoid arthritis" },
       { "id": "social-history-5", "category": "social history", "finding": "Contact with a pregnant person" },
       { "id": "review-of-systems-6", "category": "review of systems", "finding": "No eye symptoms" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 37.8°C, BP 120/78 mmHg, HR 88 bpm, RR 18/min, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "exam-skin", "result": "Blistering vesicular rash along left T4 dermatome, non‑crossing midline, painful", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.5×10^9/L, Hb 13.2 g/dL, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "12 mg/L", "abnormal": true, "essential": false }
     ]
   },
   {
@@ -2605,7 +3197,7 @@
     "medication": ["Salbutamol inhaler as needed", "Propranolol 40 mg twice daily for performance anxiety"],
     "allergies": ["Wasp venom suspected"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Landscape gardener", "No adrenaline autoinjector"],
+    "socialHistory": ["Landscape gardener", "No adrenaline autoinjector", "Never smoked", "A glass of wine two or three evenings a week"],
     "diagnosis": "Anaphylaxis after a wasp sting",
     "topics": ["dermatology", "allergy", "emergency medicine"],
     "complexity": "medium",
@@ -2620,6 +3212,11 @@
       { "id": "medication-5", "category": "medication", "finding": "Beta-blocker use" },
       { "id": "social-history-6", "category": "social history", "finding": "Occupational exposure" },
       { "id": "social-history-7", "category": "social history", "finding": "No adrenaline autoinjector" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 90/60 mmHg, HR 120 bpm, RR 28/min, SpO2 92% RA, Temp 36.8°C", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus tachycardia, HR 120 bpm, no ischemic changes", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.38, PaCO2 35 mmHg, PaO2 55 mmHg, HCO3 24 mEq/L, SaO2 90%", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2647,6 +3244,11 @@
       { "id": "pre-existing-conditions-5", "category": "pre-existing conditions", "finding": "Depression" },
       { "id": "social-history-6", "category": "social history", "finding": "Smoking and alcohol" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Eye inflammation or back pain" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 78 bpm, RR 16/min, Temp 36.9°C", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 6.0×10^9/L, Hb 13.5 g/dL, Hct 40%, Plt 250×10^9/L", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "12 mg/L", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2659,7 +3261,7 @@
     "medication": ["Amlodipine 5 mg once daily", "Alendronic acid 70 mg weekly"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Retired teacher", "Lives with her husband", "Worried about falling"],
+    "socialHistory": ["Retired teacher", "Lives with her husband", "Worried about falling", "Ex-smoker, stopped 2 years ago, used to smoke about 5 a day", "Does not drink alcohol"],
     "diagnosis": "Benign paroxysmal positional vertigo",
     "topics": ["ENT", "neurology", "vertigo"],
     "complexity": "medium",
@@ -2674,6 +3276,11 @@
       { "id": "pre-existing-conditions-5", "category": "pre-existing conditions", "finding": "Hypertension" },
       { "id": "social-history-6", "category": "social history", "finding": "Falls risk" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "Recent head injury" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 128/78 mmHg, HR 72 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "exam-neurological", "result": "Positive Dix‑Hallpike maneuver with brief torsional downbeat nystagmus; no other focal deficits", "abnormal": true, "essential": true },
+      { "testId": "ct-head", "result": "No acute intracranial abnormality", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2686,7 +3293,7 @@
     "medication": ["Recently started an over-the-counter cold remedy", "Tamsulosin 0.4 mg once daily"],
     "allergies": ["None known"],
     "familyHistory": ["Mother had glaucoma"],
-    "socialHistory": ["Accountant", "Non-smoker"],
+    "socialHistory": ["Accountant", "Non-smoker", "A glass of wine two or three evenings a week"],
     "diagnosis": "Acute angle-closure glaucoma",
     "topics": ["ophthalmology", "eye pain", "headache", "emergency medicine"],
     "complexity": "medium",
@@ -2701,6 +3308,10 @@
       { "id": "medication-5", "category": "medication", "finding": "Recent cold remedy with anticholinergic effect" },
       { "id": "pre-existing-conditions-6", "category": "pre-existing conditions", "finding": "Long-sightedness" },
       { "id": "family-history-7", "category": "family history", "finding": "Glaucoma in the family" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/78 mmHg, HR 78 bpm, RR 16/min, Temp 36.8°C, SpO2 98% RA", "abnormal": false, "essential": true },
+      { "testId": "exam-head-neck", "result": "Right eye: corneal edema, mid-dilated fixed pupil, shallow anterior chamber, IOP 45 mmHg; left eye normal. Visual acuity 20/200 right, 20/20 left. No afferent pupillary defect.", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2713,7 +3324,7 @@
     "medication": ["None"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Sound technician", "Very stressed at work", "Smokes"],
+    "socialHistory": ["Sound technician", "Very stressed at work", "Smokes about 20 cigarettes a day, for 29 years", "Drinks rarely, a glass at celebrations"],
     "diagnosis": "Sudden sensorineural hearing loss",
     "topics": ["ENT", "hearing loss"],
     "complexity": "low",
@@ -2727,6 +3338,11 @@
       { "id": "current-complaint-4", "category": "current complaint", "finding": "No vertigo or facial weakness" },
       { "id": "social-history-5", "category": "social history", "finding": "Noise exposure" },
       { "id": "medication-6", "category": "medication", "finding": "No ototoxic medication" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/80 mmHg, HR 72 bpm, RR 16/min, Temp 36.8°C, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "exam-head-neck", "result": "Left ear: marked sensorineural hearing loss, tinnitus, fullness; right ear normal; tympanic membranes intact; no otorrhea", "abnormal": true, "essential": true },
+      { "testId": "ct-head", "result": "No acute intracranial hemorrhage, mass, or ischemic changes", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2739,7 +3355,7 @@
     "medication": ["None"],
     "allergies": ["Penicillin (rash)"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Student", "Smokes"],
+    "socialHistory": ["Student", "Smokes about 10 cigarettes a day, for 4 years", "Does not drink alcohol"],
     "diagnosis": "Peritonsillar abscess",
     "topics": ["ENT", "infectious disease", "sore throat"],
     "complexity": "low",
@@ -2754,6 +3370,12 @@
       { "id": "pre-existing-conditions-5", "category": "pre-existing conditions", "finding": "Recurrent tonsillitis" },
       { "id": "allergies-6", "category": "allergies", "finding": "Penicillin allergy" },
       { "id": "gynecological-reproductive-7", "category": "gynecological/reproductive", "finding": "Possible pregnancy" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temperature 38.5°C, HR 110 bpm, BP 120/80 mmHg, RR 20/min, SpO2 98%", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 15.2 ×10^9/L (normal 4–11), neutrophils 80%, lymphocytes 10%, hemoglobin 13.5 g/dL, platelets 250 ×10^9/L", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "CRP 45 mg/L (normal <5 mg/L)", "abnormal": true, "essential": true },
+      { "testId": "exam-head-neck", "result": "Left tonsil bulging, uvula deviated to right, trismus, muffled voice, erythema of left tonsillar pillar", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2781,6 +3403,13 @@
       { "id": "family-history-5", "category": "family history", "finding": "Febrile seizures in the father" },
       { "id": "social-history-6", "category": "social history", "finding": "Vaccination status" },
       { "id": "review-of-systems-7", "category": "review of systems", "finding": "No rash, neck stiffness or vomiting" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 38.5°C, HR 120/min, RR 28/min, BP 90/55 mmHg, SpO2 98%", "abnormal": false, "essential": true },
+      { "testId": "glucose", "result": "5.2 mmol/L", "abnormal": false, "essential": true },
+      { "testId": "cbc", "result": "WBC 12.0×10⁹/L, neutrophils 70%, lymphocytes 25%, Hb 12.5 g/dL, platelets 250×10⁹/L", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "5 mg/L", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.2 mmol/L, Cl 102 mmol/L, BUN 4.5 mmol/L, Cr 0.3 mmol/L", "abnormal": false, "essential": true }
     ]
   },
   {
@@ -2808,6 +3437,13 @@
       { "id": "pre-existing-conditions-5", "category": "pre-existing conditions", "finding": "Born prematurely" },
       { "id": "social-history-6", "category": "social history", "finding": "Sick contacts at home" },
       { "id": "social-history-7", "category": "social history", "finding": "Smoke exposure" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "RR 60/min, SpO2 90% RA, HR 140/min, Temp 38.0°C", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.32, PaCO2 45 mmHg, PaO2 55 mmHg, HCO3 22 mEq/L, SaO2 90%", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 12,000/µL, neutrophils 60%, lymphocytes 30%, platelets 300,000/µL", "abnormal": true, "essential": true },
+      { "testId": "crp", "result": "15 mg/L", "abnormal": true, "essential": true },
+      { "testId": "xray-chest", "result": "Hyperinflation with peribronchial cuffing, no consolidation", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2820,7 +3456,7 @@
     "medication": ["Paracetamol as needed"],
     "allergies": ["None known"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Bus driver", "Lives with wife and two children", "New gas heater in the flat", "Non-smoker"],
+    "socialHistory": ["Bus driver", "Lives with wife and two children", "New gas heater in the flat", "Non-smoker", "Drinks rarely, a glass at celebrations"],
     "diagnosis": "Carbon monoxide poisoning",
     "topics": ["toxicology", "headache", "emergency medicine"],
     "complexity": "high",
@@ -2834,6 +3470,11 @@
       { "id": "social-history-4", "category": "social history", "finding": "Gas heater at home" },
       { "id": "social-history-5", "category": "social history", "finding": "Smoking status" },
       { "id": "review-of-systems-6", "category": "review of systems", "finding": "Confusion, chest pain or loss of consciousness" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "BP 120/80 mmHg, HR 110 bpm, RR 20/min, SpO2 92%", "abnormal": true, "essential": true },
+      { "testId": "blood-gas", "result": "pH 7.45, PaCO2 35 mmHg, PaO2 80 mmHg, HCO3 24 mEq/L, COHb 18%", "abnormal": true, "essential": true },
+      { "testId": "ecg", "result": "Sinus tachycardia, HR 110 bpm, no ST/T changes", "abnormal": true, "essential": true }
     ]
   },
   {
@@ -2846,7 +3487,7 @@
     "medication": ["Levodopa with carbidopa three times daily", "Oxybutynin 5 mg twice daily", "Lorazepam 1 mg at night"],
     "allergies": ["Haloperidol (severe stiffness)"],
     "familyHistory": ["Not relevant"],
-    "socialHistory": ["Lives in a nursing home", "Former farmer", "Daughter is his legal guardian"],
+    "socialHistory": ["Lives in a nursing home", "Former farmer", "Daughter is his legal guardian", "Never smoked", "A glass of wine two or three evenings a week"],
     "diagnosis": "Delirium caused by a urinary tract infection",
     "topics": ["geriatrics", "confusion", "infectious disease", "polypharmacy"],
     "complexity": "high",
@@ -2862,6 +3503,13 @@
       { "id": "allergies-6", "category": "allergies", "finding": "Haloperidol reaction" },
       { "id": "social-history-7", "category": "social history", "finding": "Legal guardian" },
       { "id": "review-of-systems-8", "category": "review of systems", "finding": "Falls, constipation and fever" }
+    ],
+    "investigations": [
+      { "testId": "vitals", "result": "Temp 38.2°C, BP 140/85 mmHg, HR 95 bpm, RR 18/min, SpO2 96%", "abnormal": true, "essential": true },
+      { "testId": "urine-dipstick", "result": "Leukocyte esterase +, Nitrites +, Protein +, Specific gravity 1.015", "abnormal": true, "essential": true },
+      { "testId": "cbc", "result": "WBC 12.5×10^9/L, Hgb 13.0 g/dL, Hct 38%, Plt 250×10^9/L", "abnormal": true, "essential": true },
+      { "testId": "electrolytes", "result": "Na 140 mmol/L, K 4.2 mmol/L, Cl 103 mmol/L, BUN 18 mg/dL, Cr 1.0 mg/dL", "abnormal": false, "essential": true },
+      { "testId": "crp", "result": "CRP 45 mg/L", "abnormal": true, "essential": true }
     ]
   }
 ]

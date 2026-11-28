@@ -303,6 +303,7 @@ export function parseCaseFile(text: string, options: { source?: string } = {}): 
     hardLimitMinutes: hardLimitForComplexity(complexity),
     briefing: scalar(byKey.get("briefing")),
     checklist: parseChecklist(byKey.get("checklist")),
+    investigations: [],
   };
 
   const validated = NewMedicalRecordSchema.safeParse(record);

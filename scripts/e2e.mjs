@@ -304,6 +304,7 @@ async function main() {
 
     await verifyVoiceFlow({ apiBase });
     await verifyDraftFlow({ apiBase });
+    await verifyInvestigationFlow({ apiBase, db, databasePath });
 
     await verifyTimeLimit({ apiBase, databasePath });
     verifyPairs(db, browserUsed);
@@ -577,6 +578,104 @@ async function verifyDraftFlow({ apiBase }) {
   log("draft flow verified: create, reload, start, delete");
 }
 
+/**
+ * Orders tests over HTTP: stored or filler results, the clock penalty, a free
+ * repeat, unknown and too-long tests, no leak of unordered results, and the
+ * ordered and missed tests in the feedback.
+ */
+async function verifyInvestigationFlow({ apiBase, db, databasePath }) {
+  const view = await readJson(
+    await fetch(`${apiBase}/api/sessions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mode: "text" }),
+    }),
+    "start investigation session",
+  );
+  assert.equal(view.penaltyMinutes, 0, "a new session has no test penalty");
+
+  const order = (testId) =>
+    fetch(`${apiBase}/api/sessions/${view.id}/investigations`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ testId }),
+    });
+
+  await apiAsk(apiBase, view.id, "Hello, what brings you in today?");
+
+  const vitalsResponse = await order("vitals");
+  const vitals = await readJson(vitalsResponse, "order vital signs");
+  assert.equal(vitalsResponse.status, 201, "vital signs ordered");
+  assert.ok(vitals.result.length > 0, "vital signs have a result");
+
+  const repeat = await order("vitals");
+  assert.equal(repeat.status, 200, "a repeated order returns the first result");
+
+  const thyroid = await readJson(await order("thyroid"), "order thyroid function");
+  assert.ok(thyroid.result.length > 0, "thyroid function has a result");
+
+  assert.equal((await order("not-a-test")).status, 400, "unknown tests are rejected");
+
+  const detail = await readJson(await fetch(`${apiBase}/api/sessions/${view.id}`), "session detail");
+  assert.equal(detail.session.penaltyMinutes, 1 + 4, "test costs are added to the clock");
+  assert.deepEqual(
+    detail.investigations.map((entry) => entry.testId),
+    ["vitals", "thyroid"],
+    "ordered tests are listed in order",
+  );
+
+  const stored = db
+    .prepare("select investigations from records where id = (select record_id from sessions where id = ?)")
+    .get(view.id);
+  const serialized = JSON.stringify(detail);
+
+  for (const entry of JSON.parse(stored.investigations)) {
+    if (entry.testId !== "vitals" && entry.testId !== "thyroid") {
+      assert.ok(
+        !serialized.includes(entry.result),
+        `the session does not leak the unordered ${entry.testId} result`,
+      );
+    }
+  }
+
+  // Leave 3 minutes: an 8 minute CT no longer fits and is refused.
+  const writer = new DatabaseSync(databasePath, { timeout: 5000 });
+
+  try {
+    writer
+      .prepare("update sessions set started_at = ? where id = ?")
+      .run(Date.now() - (view.hardLimitMinutes - 5 - 3) * 60_000, view.id);
+  } finally {
+    writer.close();
+  }
+
+  const tooLong = await order("ct-head");
+  assert.equal(tooLong.status, 409, "a test that does not fit into the remaining time is refused");
+
+  await fetch(`${apiBase}/api/sessions/${view.id}/end`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      suspectedDiagnosis: "Acute exacerbation of COPD",
+      nextSteps: "Pulse oximetry, blood gas and chest X-ray",
+    }),
+  });
+
+  const feedback = await verifyFeedback(apiBase, view.id, { expectedEvaluator: "jev" });
+  assert.ok(feedback.investigations, "feedback lists investigations");
+  assert.equal(feedback.investigations.ordered.length, 2, "both ordered tests are judged");
+  assert.equal(feedback.investigations.penaltyMinutes, 5, "feedback reports the test time");
+  assert.ok(Array.isArray(feedback.investigations.missed), "feedback lists missed tests");
+  assert.ok(
+    feedback.durationMs >= 5 * 60_000,
+    "the scored duration includes the test time",
+  );
+
+  log(
+    `investigation flow verified: ${feedback.investigations.ordered.map((entry) => `${entry.testId}=${entry.verdict}`).join(", ")}, ${feedback.investigations.missed.length} missed`,
+  );
+}
+
 async function apiAsk(apiBase, sessionId, text) {  const response = await fetch(`${apiBase}/api/sessions/${sessionId}/messages`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -778,6 +877,11 @@ async function verifyLlmFallback({ env, dataDir }) {
 async function assertSessionViewIsHidden(apiBase, db, view) {
   const serialized = JSON.stringify(view);
 
+  if (view.status === "active") {
+    const reveal = await fetch(`${apiBase}/api/sessions/${view.id}/reveal`);
+    assert.equal(reveal.status, 409, "the patient reveal is refused while the session is active");
+  }
+
   assert.ok(!serialized.includes('"diagnosis"'), "SessionView has no diagnosis field");
   assert.ok(!serialized.includes('"checklist"'), "SessionView has no checklist field");
   assert.ok(
@@ -832,9 +936,23 @@ async function verifySessionViews({ apiBase, db }) {
 
     assert.ok(!serialized.includes('"diagnosis"'), "SessionView has no diagnosis");
     assert.ok(!serialized.includes('"checklist"'), "SessionView has no checklist");
+
+    if (detail.session.status === "ended") {
+      const reveal = await readJson(
+        await fetch(`${apiBase}/api/sessions/${row.id}/reveal`),
+        `reveal ${row.id}`,
+      );
+      const hidden = db
+        .prepare("select r.diagnosis as diagnosis from sessions s join records r on r.id = s.record_id where s.id = ?")
+        .get(row.id);
+
+      assert.equal(reveal.record.diagnosis, hidden.diagnosis, "the reveal shows the case diagnosis");
+      assert.ok(!("checklist" in reveal.record), "the reveal leaves the checklist to the feedback");
+      assert.ok(reveal.persona?.id, "the reveal includes the persona");
+    }
   }
 
-  log(`session view leak check covered ${rows.length} sessions`);
+  log(`session view leak check covered ${rows.length} sessions, reveal checked for ended ones`);
 }
 
 function agentBrowser(env, args, { allowFailure = false } = {}) {
@@ -1020,6 +1138,23 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
         await evaluate("document.querySelector('[data-testid=timer]').innerText"),
       );
       assert.notEqual(timerBefore, timerAfter, "the timer keeps running");
+
+      // "/test vital" opens the test overlay pre-filtered instead of messaging.
+      ab(["fill", "[data-testid=chat-input]", "/test vital"]);
+      ab(["press", "Enter"]);
+      await waitFor(exists("[data-testid=investigation-overlay]"), "the test overlay");
+      ab(["click", "[data-testid=investigation-option][data-investigation=vitals]"]);
+      await waitFor(exists("[data-testid=investigation-result]"), "the vital signs result");
+      shot("e2e-03a-test-overlay.png", { full: false });
+      ab(["press", "Escape"]);
+      await waitFor("!document.querySelector('[data-testid=investigation-overlay]')", "the overlay to close");
+      await waitFor(exists("[data-testid=investigation-entry]"), "the test in the conversation");
+      await waitFor(exists("[data-testid=timer-penalty]"), "the test time on the timer");
+      assert.equal(
+        Number(await countPatientMessages()),
+        0,
+        "a slash command does not message the patient",
+      );
     }
 
     const questions =
@@ -1073,6 +1208,15 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     ab(["click", "[data-testid=submit-end]"]);
     await waitFor(exists("[data-testid=feedback-page]"), "the feedback page");
 
+    if (round === 1) {
+      await waitFor(
+        exists("[data-testid=feedback-investigations] [data-testid=investigation-verdict]"),
+        "the judged test in the feedback",
+        30_000,
+      );
+      assert.ok(await present("[data-testid=missed-investigations]"), "missed tests are listed");
+    }
+
     await waitFor(
       "document.querySelectorAll('[data-testid=metric-score]').length >= 4",
       "metric scores",
@@ -1102,6 +1246,8 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     await waitFor(exists("[data-testid=forgotten-items]"), "forgotten items");
     await waitFor(exists("[data-testid=fulfillment-chart]"), "fulfillment chart");
     await waitFor(exists("[data-testid=diagnosis-comparison]"), "diagnosis comparison");
+    ab(["click", "[data-testid=patient-reveal-toggle]"]);
+    await waitFor(exists("[data-testid=patient-reveal-diagnosis]"), "the revealed patient case");
     if (round === 1) {
       if (await present("[data-testid=marker-uncertain]")) {
         log("uncertain transcript marker is visible");
@@ -1120,15 +1266,42 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
 
   log(`briefings differ: ${new Set(briefings).size === 3 ? "yes" : "no (pairs checked in DB)"}`);
 
+  // The desktop dashboard is designed for a 1280x900 window; the browser
+  // window here can be shorter, which would clip the session list.
+  ab(["set", "viewport", "1280", "900"]);
   ab(["open", `${webBase}/dashboard`]);
   await waitFor(exists("[data-testid=dashboard-page]"), "the dashboard");
-  await waitFor(
-    "!!document.querySelector('[data-testid=radar-chart] .recharts-polygon') && !!document.querySelector('[data-testid=trend-chart] .recharts-line-curve')",
-    "the dashboard charts to paint",
-  );
 
-  assert.ok(await present("[data-testid=missed-categories]"), "missed categories");
-  assert.ok(await present("[data-testid=weakest-metric]"), "weakest metric");
+  // One screen: tiles, the case map with the next-case button, the insights
+  // tabs (skills, trends, checklist gaps), the focus area and the sessions.
+  for (const testId of [
+    "dashboard-average-score",
+    "dashboard-session-count",
+    "dashboard-coverage",
+    "dashboard-next-case",
+    "dashboard-case-map",
+    "dashboard-insights",
+    "weakest-metric",
+    "session-list",
+  ]) {
+    assert.ok(await present(`[data-testid=${testId}]`), `dashboard first screen shows ${testId}`);
+  }
+
+  assert.ok(await present("[data-testid=missed-categories]"), "missed categories stay in the DOM");
+  const fits = await evaluate(
+    "document.documentElement.scrollHeight <= window.innerHeight + 1 || window.innerHeight < 800",
+  );
+  assert.ok(fits, "the desktop dashboard fits the viewport without page scrolling");
+  ab(["click", "[data-testid=dashboard-tab-trends]"]);
+  await waitFor(
+    "!!document.querySelector('[data-testid=trend-chart] .recharts-line-curve')",
+    "the trend chart to paint",
+  );
+  ab(["click", "[data-testid=dashboard-tab-skills]"]);
+  await waitFor(
+    "!!document.querySelector('[data-testid=radar-chart] .recharts-polygon')",
+    "the radar chart to paint",
+  );
   await waitFor(exists("[data-testid=case-map]"), "the case map");
   await sleep(600);
   shot("e2e-05-dashboard.png", { full: false });
@@ -1187,7 +1360,11 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
     "session list has three sessions",
   );
 
-  // Open a past session from the dashboard session list.
+  // Open a past session from the dashboard session list. Only that list
+  // scrolls inside its panel, so bring the item into view first.
+  await evaluate(
+    "document.querySelector('[data-testid=session-list-item]')?.scrollIntoView({ block: 'center' })",
+  );
   ab(["click", "[data-testid=session-list-item]"]);
   await waitFor(exists("[data-testid=feedback-page]"), "feedback from the session list");
   await waitFor(exists("[data-testid=transcript]"), "the transcript from the session list");
@@ -1211,13 +1388,28 @@ async function runBrowserFlow({ webBase, apiBase, db, env }) {
   } else {
     log("weakest metric has no transcript markers; using a feedback moment link instead");
     await waitFor(exists("[data-testid=session-list-item]"), "the dashboard session list");
+    await evaluate(
+      "document.querySelector('[data-testid=session-list-item]')?.scrollIntoView({ block: 'center' })",
+    );
     ab(["click", "[data-testid=session-list-item]"]);
     await waitFor(exists("[data-testid=feedback-page]"), "feedback for the moment link");
     await waitFor(
-      "!!document.querySelector(\"a[href*='u=']\")",
+      "!!document.querySelector(\"[data-testid=feedback-moments] a[href*='u=']\")",
       "a transcript moment link",
     );
-    ab(["click", "a[href*='u=']"]);
+    // Moments sit in a collapsed section; open it so the link can be clicked.
+    ab(["click", "[data-testid=feedback-moments] > summary"]);
+    // The expanded section can end below the fold; bring the link into view first.
+    await waitFor(
+      `(() => {
+        const link = document.querySelector("[data-testid=feedback-moments] a[href*='u=']");
+        if (!link) return false;
+        link.scrollIntoView({ block: "center" });
+        return true;
+      })()`,
+      "the moment link scrolled into view",
+    );
+    ab(["click", "[data-testid=feedback-moments] a[href*='u=']"]);
   }
 
   await browser.waitForUrl("u=");

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { InvestigationsFeedbackSchema } from "./investigation.js";
 import { SessionScoreSchema } from "./score.js";
 
 export const MetricKeySchema = z.enum([
@@ -64,6 +65,8 @@ export const TimeEffectivenessDetailsSchema = z.object({
   expectedDurationMs: z.number().int().nonnegative(),
   hardLimitMs: z.number().int().nonnegative(),
   verdict: TimeEffectivenessVerdictSchema,
+  /** Checklist coverage the score was computed from; absent in older feedback. */
+  coveragePercent: z.number().int().min(0).max(100).optional(),
 });
 export type TimeEffectivenessDetails = z.infer<typeof TimeEffectivenessDetailsSchema>;
 
@@ -166,6 +169,77 @@ export const NextStepsAssessmentSchema = z.object({
 });
 export type NextStepsAssessment = z.infer<typeof NextStepsAssessmentSchema>;
 
+/**
+ * One raw answer from the decision model, as it came back before gating.
+ * Kept for debugging why a turn was or was not credited.
+ */
+export const RawDecisionAnswerSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("noul"), noul: z.number().min(0).max(1) }),
+  z.object({
+    type: z.literal("choice"),
+    choice: z.string(),
+    probabilities: z.record(z.string(), z.number()),
+    confidence: z.number().min(0).max(1),
+  }),
+  z.object({
+    type: z.literal("score"),
+    score: z.number(),
+    probabilities: z.record(z.string(), z.number()),
+    confidence: z.number().min(0).max(1),
+  }),
+]);
+export type RawDecisionAnswer = z.infer<typeof RawDecisionAnswerSchema>;
+
+/** Gated per-turn signals of a student turn, plus the raw answers behind them. */
+export const StudentTurnTraceSchema = z.object({
+  utteranceId: z.string(),
+  tone: z.string(),
+  nurse: z.string(),
+  respondsToEmotion: z.boolean(),
+  unexplainedJargon: z.boolean(),
+  coveredItemIds: z.array(z.string()),
+  confidence: z.object({
+    tone: z.number(),
+    nurse: z.number(),
+    jargon: z.number(),
+    coverage: z.record(z.string(), z.number()),
+  }),
+  /** Raw decision answers keyed by question id; absent on the text LLM path. */
+  raw: z.record(z.string(), RawDecisionAnswerSchema).optional(),
+});
+export type StudentTurnTrace = z.infer<typeof StudentTurnTraceSchema>;
+
+export const PatientTurnTraceSchema = z.object({
+  utteranceId: z.string(),
+  isEmotional: z.boolean(),
+  confidence: z.number(),
+  replyUtteranceId: z.string().nullable().optional(),
+  raw: z.record(z.string(), RawDecisionAnswerSchema).optional(),
+});
+export type PatientTurnTrace = z.infer<typeof PatientTurnTraceSchema>;
+
+export const UncertainTraceSchema = z.object({
+  kind: z.string(),
+  utteranceId: z.string(),
+  itemId: z.string().optional(),
+  confidence: z.number(),
+  note: z.string(),
+});
+
+/**
+ * The evaluator's per-turn decisions behind a feedback, stored so a score can
+ * be explained afterwards without re-running the provider. It carries nothing
+ * the feedback does not already reveal after the session.
+ */
+export const EvaluationTraceSchema = z.object({
+  provider: z.enum(["jev", "llm"]),
+  student: z.array(StudentTurnTraceSchema),
+  patient: z.array(PatientTurnTraceSchema),
+  uncertain: z.array(UncertainTraceSchema),
+  empathyFailed: z.boolean().optional(),
+});
+export type EvaluationTrace = z.infer<typeof EvaluationTraceSchema>;
+
 const FeedbackObjectSchema = z.object({
   sessionId: z.string(),
   metrics: z.array(MetricResultSchema),
@@ -183,6 +257,10 @@ const FeedbackObjectSchema = z.object({
   evaluator: z.enum(["jev", "llm"]).optional(),
   /** Weighted session score; absent on feedback stored before it existed (use sessionScoreOf). */
   score: SessionScoreSchema.optional(),
+  /** Per-turn evaluator decisions; absent on feedback stored before it existed. */
+  trace: EvaluationTraceSchema.optional(),
+  /** Ordered and missed investigations; absent on feedback stored before they existed. */
+  investigations: InvestigationsFeedbackSchema.optional(),
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {

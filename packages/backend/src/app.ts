@@ -5,6 +5,7 @@ import { feedbackRoutes } from "./routes/feedback.js";
 import { importRoutes } from "./routes/import.js";
 import { patientSetRoutes } from "./routes/patient-sets.js";
 import { sessionRoutes } from "./routes/session.js";
+import { shareRoutes } from "./routes/share.js";
 
 const app = new Hono()
   .get("/api/health", (c) => c.json({ ok: true }))
@@ -13,6 +14,7 @@ const app = new Hono()
   .route("/api/drafts", draftRoutes)
   .route("/api/sessions", sessionRoutes)
   .route("/api/sessions", feedbackRoutes)
+  .route("/api/shared", shareRoutes)
   .route("/api/dashboard", dashboardRoutes);
 
 export { app };

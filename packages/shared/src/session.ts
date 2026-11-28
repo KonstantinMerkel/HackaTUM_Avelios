@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OrderedInvestigationSchema } from "./investigation.js";
 import { PersonaSchema } from "./persona.js";
 import { MedicalRecordSchema, SexSchema } from "./record.js";
 
@@ -13,6 +14,22 @@ export type EndReason = z.infer<typeof EndReasonSchema>;
 
 export const SpeakerSchema = z.enum(["student", "patient"]);
 export type Speaker = z.infer<typeof SpeakerSchema>;
+
+/**
+ * How the patient looks when the case opens and as the conversation moves.
+ * The initial value comes only from the persona's free-text baseline emotion;
+ * later values come from the decision model reading the visible conversation.
+ * Neither path reads medical fields, so the face leaks nothing about the case.
+ */
+export const PatientDemeanourSchema = z.enum([
+  "neutral",
+  "worried",
+  "scared",
+  "inPain",
+  "relieved",
+  "angry",
+]);
+export type PatientDemeanour = z.infer<typeof PatientDemeanourSchema>;
 
 /**
  * A training conversation. Timestamps are epoch milliseconds. `startedAt` and
@@ -37,6 +54,8 @@ export const SessionSchema = z.object({
   /** Investigations or management the student would do next, free text. */
   nextSteps: z.string().nullable(),
   endReason: EndReasonSchema.nullable(),
+  /** Last mood the decision model assigned; null until the first turn. */
+  mood: PatientDemeanourSchema.nullable(),
 });
 export type Session = z.infer<typeof SessionSchema>;
 
@@ -69,6 +88,10 @@ export const SessionViewSchema = z.object({
   startedAt: z.number().int(),
   endedAt: z.number().int().nullable(),
   hardLimitMinutes: z.number().int().positive(),
+  /** Facial state from the persona's baseline emotion; optional for old views. */
+  demeanour: PatientDemeanourSchema.optional(),
+  /** Virtual minutes added by ordered investigations; they count toward the hard limit. */
+  penaltyMinutes: z.number().int().nonnegative(),
 });
 export type SessionView = z.infer<typeof SessionViewSchema>;
 
@@ -84,9 +107,25 @@ export const SessionDevInfoSchema = z.object({
 });
 export type SessionDevInfo = z.infer<typeof SessionDevInfoSchema>;
 
+/**
+ * The case and the patient behind a finished session, for the reveal card on
+ * the feedback page. Only served once the session has ended, from its own
+ * endpoint, so SessionDetail never carries the diagnosis. The checklist is
+ * left out: feedback already shows it with what was covered.
+ */
+export const SessionRevealSchema = z.object({
+  record: MedicalRecordSchema.omit({ checklist: true }),
+  persona: PersonaSchema,
+  /** The worry the patient was given for this session. */
+  concernsAttachment: z.string(),
+});
+export type SessionReveal = z.infer<typeof SessionRevealSchema>;
+
 export const SessionDetailSchema = z.object({
   session: SessionViewSchema,
   utterances: z.array(UtteranceSchema),
+  /** Investigations the student ordered, with their results, in order. */
+  investigations: z.array(OrderedInvestigationSchema),
   /** Present only in dev mode (`DEV_MODE=1`). */
   dev: SessionDevInfoSchema.optional(),
 });
@@ -104,6 +143,8 @@ export const DraftViewSchema = z.object({
   sex: SexSchema,
   briefing: z.string(),
   hardLimitMinutes: z.number().int().positive(),
+  /** Facial state from the persona's baseline emotion; optional for old views. */
+  demeanour: PatientDemeanourSchema.optional(),
   /** Hidden case data, only sent in dev mode (`DEV_MODE=1`). */
   dev: SessionDevInfoSchema.optional(),
 });
@@ -138,6 +179,8 @@ export type EndSessionRequest = z.infer<typeof EndSessionRequestSchema>;
 /** Server-sent events emitted by POST /api/sessions/:id/messages. */
 export const SessionStreamEventSchema = z.discriminatedUnion("event", [
   z.object({ event: z.literal("token"), token: z.string() }),
+  /** The patient's expression changed after this student turn. */
+  z.object({ event: z.literal("mood"), mood: PatientDemeanourSchema }),
   z.object({ event: z.literal("done"), sessionId: z.string() }),
   z.object({ event: z.literal("error"), message: z.string() }),
 ]);

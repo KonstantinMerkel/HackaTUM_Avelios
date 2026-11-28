@@ -15,7 +15,9 @@
     "db:migrate": "drizzle-kit migrate",
     "import": "tsx --env-file-if-exists=.env src/import/cli.ts",
     "seed": "tsx --env-file-if-exists=.env src/import/seed-cli.ts",
-    "calibrate": "pnpm --filter @app/shared build && tsx scripts/calibrate.ts"
+    "calibrate": "pnpm --filter @app/shared build && tsx scripts/calibrate.ts",
+    "converse": "pnpm --filter @app/shared build && tsx --env-file-if-exists=.env scripts/converse.ts",
+    "backfill:investigations": "pnpm --filter @app/shared build && tsx --env-file-if-exists=.env scripts/backfill-investigations.ts"
   },
   "dependencies": {
     "@app/shared": "workspace:*",

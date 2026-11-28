@@ -11,6 +11,7 @@ import { useExportPatientSets } from "./use-export-patient-sets";
 export function PatientSetRow({ set }: { set: PatientSetWithCount }) {
   const exportOne = useExportPatientSets();
   const facetValues = [
+    ...set.filter.systems,
     ...set.filter.topics,
     ...set.filter.complexity,
     ...set.filter.checklistCategories,

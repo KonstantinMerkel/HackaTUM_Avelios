@@ -26,6 +26,12 @@ const journalEntries = (
 /** Timestamp the pre-merge drafts branch recorded for its `0003_abandoned_sasquatch`. */
 const draftsBranchWhen = 1795872437024;
 
+/** Timestamp the avatar/mood branch recorded for its `0006_natural_bishop`. */
+const moodBranchWhen = 1795879944800;
+
+/** The column that migration added, now `0008_small_slayback`. */
+const moodBranchSql = "ALTER TABLE `sessions` ADD `mood` text;";
+
 /** The table the pre-merge drafts migration created, now `0005_session_drafts`. */
 const draftsBranchSql = `CREATE TABLE \`session_drafts\` (
 	\`id\` text PRIMARY KEY NOT NULL,
@@ -136,6 +142,50 @@ function draftsBranchDatabase(): string {
   return path;
 }
 
+function insertSession(db: SqliteDatabase, mood?: string): void {
+  const columns =
+    "id, record_id, persona_id, patient_name, voice, concerns_attachment, mode, started_at, hard_limit_minutes";
+  const values = [
+    "session-1",
+    "record-1",
+    "persona-1",
+    "Anna Weber",
+    "marin",
+    "no attachment",
+    "text",
+    1_795_000_000_000,
+    18,
+  ];
+
+  if (mood === undefined) {
+    db.prepare(`insert into sessions (${columns}) values (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      ...values,
+    );
+    return;
+  }
+
+  db.prepare(`insert into sessions (${columns}, mood) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    ...values,
+    mood,
+  );
+}
+
+/** A database that applied `0000` to `0005` plus the old mood-branch migration. */
+function moodBranchDatabase(): string {
+  const path = databasePath();
+  const db = new Database(path);
+  applyMigrations(
+    db,
+    journalEntries.slice(0, 6).map((entry) => entry.tag),
+  );
+  execStatements(db, moodBranchSql);
+  recordMigration(db, moodBranchSql, moodBranchWhen);
+  db.pragma("foreign_keys = OFF");
+  insertSession(db, "worried");
+  db.close();
+  return path;
+}
+
 describe("database startup migrations", () => {
   it("applies the whole chain to a fresh database", () => {
     const path = databasePath();
@@ -146,6 +196,9 @@ describe("database startup migrations", () => {
       expect.arrayContaining(["patient_sets", "session_drafts"]),
     );
     expect(columnNames(db, "sessions")).toContain("next_steps");
+    expect(columnNames(db, "sessions")).toContain("mood");
+    expect(columnNames(db, "sessions")).toContain("share_token");
+    expect(columnNames(db, "records")).toContain("investigations");
     expect(migrationTimestamps(db)).toHaveLength(journalEntries.length);
     expect(Math.max(...migrationTimestamps(db))).toBe(
       journalEntries.at(-1)?.when as number,
@@ -218,5 +271,60 @@ describe("database startup migrations", () => {
     const repaired = new Database(path, { readonly: true });
     expect(migrationTimestamps(repaired)).toHaveLength(timestamps.length);
     repaired.close();
+  });
+
+  it("extends the old mood-branch database to the merged chain without losing data", () => {
+    const path = moodBranchDatabase();
+
+    startApplication(path);
+
+    const db = new Database(path, { readonly: true });
+    // The mood column was already there; the upstream migrations still apply.
+    expect(columnNames(db, "sessions")).toContain("mood");
+    expect(columnNames(db, "sessions")).toContain("share_token");
+    expect(tableNames(db)).toContain("session_investigations");
+    expect(columnNames(db, "records")).toContain("investigations");
+    expect(db.prepare("select mood from sessions").all()).toEqual([{ mood: "worried" }]);
+
+    const timestamps = migrationTimestamps(db);
+    // The stale natural_bishop row stays behind; every current migration is recorded.
+    expect(timestamps).toEqual(
+      expect.arrayContaining([
+        ...journalEntries.map((entry) => entry.when),
+        moodBranchWhen,
+      ]),
+    );
+    expect(Math.max(...timestamps)).toBe(journalEntries.at(-1)?.when as number);
+    db.close();
+
+    // The repair runs on every startup, so it must stay a no-op afterwards.
+    startApplication(path);
+    const repaired = new Database(path, { readonly: true });
+    expect(migrationTimestamps(repaired)).toHaveLength(timestamps.length);
+    expect(repaired.prepare("select mood from sessions").all()).toEqual([{ mood: "worried" }]);
+    repaired.close();
+  });
+
+  it("adds the mood column to a database on upstream's chain", () => {
+    const path = databasePath();
+    const fixture = new Database(path);
+    applyMigrations(
+      fixture,
+      journalEntries.slice(0, 7).map((entry) => entry.tag),
+    );
+    fixture.pragma("foreign_keys = OFF");
+    insertSession(fixture);
+    fixture.close();
+
+    startApplication(path);
+    const db = new Database(path, { readonly: true });
+
+    expect(columnNames(db, "sessions")).toContain("mood");
+    expect(db.prepare("select patient_name, mood from sessions").all()).toEqual([
+      { patient_name: "Anna Weber", mood: null },
+    ]);
+    expect(migrationTimestamps(db)).toHaveLength(journalEntries.length);
+
+    db.close();
   });
 });

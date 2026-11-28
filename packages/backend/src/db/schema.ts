@@ -3,6 +3,7 @@ import type {
   Complexity,
   Feedback,
   PatientSetFilter,
+  RecordInvestigation,
   SchedulerState,
   Sex,
 } from "@app/shared";
@@ -36,6 +37,11 @@ export const records = sqliteTable("records", {
   hardLimitMinutes: integer("hard_limit_minutes").notNull(),
   briefing: text("briefing").notNull(),
   checklist: text("checklist", { mode: "json" }).$type<ChecklistItem[]>().notNull(),
+  /** Significant and essential tests of the case; other tests return fillers. */
+  investigations: text("investigations", { mode: "json" })
+    .$type<RecordInvestigation[]>()
+    .notNull()
+    .default(sql`'[]'`),
   createdAt,
 });
 
@@ -74,6 +80,12 @@ export const sessions = sqliteTable(
     /** Free-text investigations or management the student would do next. */
     nextSteps: text("next_steps"),
     endReason: text("end_reason", { enum: ["student", "time_limit"] }),
+    /** Last mood from the decision model; null means use the persona baseline. */
+    mood: text("mood", {
+      enum: ["neutral", "worried", "scared", "inPain", "relieved", "angry"],
+    }),
+    /** Unguessable read token, minted on the first share of a finished session. */
+    shareToken: text("share_token").unique(),
     createdAt,
   },
   (table) => [
@@ -121,6 +133,29 @@ export const utterances = sqliteTable(
     createdAt,
   },
   (table) => [index("utterances_session_id_index").on(table.sessionId)],
+);
+
+/**
+ * Tests ordered during a session. The result is frozen at order time, so a
+ * later record change does not rewrite what the student saw. `orderedAtMs` is
+ * relative to sessions.startedAt; `costMinutes` feeds the session clock.
+ */
+export const sessionInvestigations = sqliteTable(
+  "session_investigations",
+  {
+    id: text("id").primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id),
+    testId: text("test_id").notNull(),
+    result: text("result").notNull(),
+    costMinutes: integer("cost_minutes").notNull(),
+    orderedAtMs: integer("ordered_at_ms").notNull(),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex("session_investigations_session_test_unique").on(table.sessionId, table.testId),
+  ],
 );
 
 export const feedback = sqliteTable("feedback", {

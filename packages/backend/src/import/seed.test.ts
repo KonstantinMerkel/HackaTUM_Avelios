@@ -65,6 +65,22 @@ describe("seed dataset", () => {
     expect(complexities).toEqual(new Set(["low", "medium", "high"]));
   });
 
+  it("gives every patient from 12 years a smoking and an alcohol history", () => {
+    // Every history asks about both; without a fact the patient could only say "I don't know".
+    const smoking = /smok|cigarette|pack-year|tobacco|cannabis/i;
+    const alcohol = /alcohol|beer|wine|vodka|schnapps|spirits|binge|drinks (rarely|occasionally|socially|at weekends|more)|rarely drinks/i;
+
+    for (const record of db.select().from(records).all()) {
+      if (record.age < 12) {
+        continue;
+      }
+      const social = record.socialHistory.join(" ");
+      expect(social, `${record.diagnosis}: smoking`).toMatch(smoking);
+      expect(social, `${record.diagnosis}: alcohol`).toMatch(alcohol);
+      expect(social, `${record.diagnosis}: amount`).not.toMatch(/(^|, )Smokes($|,)/);
+    }
+  });
+
   it("loads the same records through the dataset adapter", async () => {
     const loaded = [];
 

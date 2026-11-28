@@ -46,6 +46,7 @@ type Listener = (arg?: unknown) => void;
 
 class FakeSocket {
   readonly listeners = new Map<string, Listener[]>();
+  readonly sent: string[] = [];
   closed = false;
 
   constructor(
@@ -63,6 +64,10 @@ class FakeSocket {
     for (const listener of this.listeners.get(event) ?? []) {
       listener(arg);
     }
+  }
+
+  send(data: string): void {
+    this.sent.push(data);
   }
 
   close(): void {
@@ -140,6 +145,27 @@ describe("openAiVoiceFor", () => {
 });
 
 describe("OpenAI realtime client", () => {
+  it("replaces the instructions over the sideband and ignores unknown calls", async () => {
+    const { sockets, client } = harness();
+
+    const call = await client.createCall({
+      sdp: "v=0\r\noffer",
+      session: sessionConfig,
+      signal: new AbortController().signal,
+      onPatientTranscript: () => {},
+    });
+
+    await client.updateInstructions(call.callId, "New instructions with test results.");
+    await client.updateInstructions("rtc_unknown", "ignored");
+
+    expect(sockets[0]?.sent.map((data) => JSON.parse(data))).toEqual([
+      {
+        type: "session.update",
+        session: { type: "realtime", instructions: "New instructions with test results." },
+      },
+    ]);
+  });
+
   it("creates a call, posts the multipart session and opens the sideband", async () => {
     const { fetchMock, sockets, client } = harness();
 
@@ -169,12 +195,8 @@ describe("OpenAI realtime client", () => {
       audio: {
         input: {
           noise_reduction: { type: "near_field" },
-          turn_detection: {
-            type: "semantic_vad",
-            eagerness: "low",
-            create_response: true,
-            interrupt_response: true,
-          },
+          // Push-to-talk: the browser commits turns itself.
+          turn_detection: null,
         },
         output: { voice: "marin" },
       },
@@ -239,6 +261,67 @@ describe("OpenAI realtime client", () => {
     socket.emit("message", Buffer.from(JSON.stringify({ type: "error" })));
 
     expect(events).toEqual([]);
+  });
+
+  it("handles turn diagnostic events and logs the turn gap", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      const { sockets, client, clock } = harness();
+      const events: PatientTranscriptEvent[] = [];
+
+      await client.createCall({
+        sdp: "offer",
+        session: sessionConfig,
+        signal: new AbortController().signal,
+        onPatientTranscript: (event) => events.push(event),
+      });
+
+      const socket = sockets[0]!;
+      clock.value = 1_500;
+      socket.emit(
+        "message",
+        JSON.stringify({ type: "input_audio_buffer.speech_started", item_id: "item_1" }),
+      );
+      clock.value = 2_000;
+      socket.emit(
+        "message",
+        JSON.stringify({ type: "input_audio_buffer.speech_stopped", item_id: "item_1" }),
+      );
+      clock.value = 2_100;
+      socket.emit(
+        "message",
+        JSON.stringify({ type: "input_audio_buffer.committed", item_id: "item_1" }),
+      );
+      clock.value = 2_500;
+      socket.emit(
+        "message",
+        JSON.stringify({ type: "response.created", response: { id: "resp_1" } }),
+      );
+      socket.emit(
+        "message",
+        JSON.stringify({ type: "response.done", response: { id: "resp_1", status: "completed" } }),
+      );
+
+      expect(events).toEqual([]);
+      expect(info).toHaveBeenCalledWith(
+        expect.stringContaining("call rtc_abc"),
+        expect.objectContaining({ itemId: "item_1", sinceSpeechStoppedMs: 100 }),
+      );
+      expect(info).toHaveBeenCalledWith(
+        expect.stringContaining("response.created on call rtc_abc"),
+        expect.objectContaining({ responseId: "resp_1", turnGapMs: 500 }),
+      );
+      expect(info).toHaveBeenCalledWith(
+        expect.stringContaining("response.done on call rtc_abc"),
+        expect.objectContaining({ status: "completed" }),
+      );
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      info.mockRestore();
+      warn.mockRestore();
+    }
   });
 
   it("hangs up and closes the sideband when the signal aborts", async () => {

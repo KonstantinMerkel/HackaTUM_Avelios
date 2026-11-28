@@ -1,5 +1,6 @@
 import {
   EndSessionRequestSchema,
+  OrderInvestigationRequestSchema,
   SendMessageRequestSchema,
   StartSessionRequestSchema,
   VoiceAudioUploadQuerySchema,
@@ -13,6 +14,9 @@ import {
   endSession,
   getSession,
   getSessionDetail,
+  getSessionReveal,
+  orderInvestigation,
+  shareSession,
   sendStudentMessage,
   startSession,
   startVoiceCall,
@@ -55,6 +59,31 @@ export const sessionRoutes = new Hono()
 
     return c.json(detail);
   })
+  .get("/:id/reveal", (c) => {
+    try {
+      return c.json(getSessionReveal(c.req.param("id")));
+    } catch (error) {
+      return respondWithSessionError(c, error);
+    }
+  })
+  .post("/:id/share", (c) => {
+    try {
+      return c.json({ token: shareSession(c.req.param("id")) });
+    } catch (error) {
+      return respondWithSessionError(c, error);
+    }
+  })
+  .post("/:id/investigations", zValidator("json", OrderInvestigationRequestSchema), (c) => {
+    try {
+      const { investigation, created } = orderInvestigation(
+        c.req.param("id"),
+        c.req.valid("json").testId,
+      );
+      return c.json(investigation, created ? 201 : 200);
+    } catch (error) {
+      return respondWithSessionError(c, error);
+    }
+  })
   .post("/:id/messages", zValidator("json", SendMessageRequestSchema), (c) => {
     const sessionId = c.req.param("id");
     const session = getSession(sessionId);
@@ -71,11 +100,18 @@ export const sessionRoutes = new Hono()
 
     return streamSSE(c, async (stream) => {
       try {
-        for await (const token of sendStudentMessage(sessionId, text)) {
-          await stream.writeSSE({
-            event: "token",
-            data: JSON.stringify({ token }),
-          });
+        for await (const event of sendStudentMessage(sessionId, text)) {
+          if (event.type === "token") {
+            await stream.writeSSE({
+              event: "token",
+              data: JSON.stringify({ token: event.token }),
+            });
+          } else {
+            await stream.writeSSE({
+              event: "mood",
+              data: JSON.stringify({ mood: event.mood }),
+            });
+          }
         }
 
         await stream.writeSSE({

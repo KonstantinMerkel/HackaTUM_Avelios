@@ -1,14 +1,21 @@
-import type {
-  DraftView,
-  EndReason,
-  Session,
-  SessionDetail,
-  SessionDevInfo,
-  SessionMode,
-  SessionView,
-  Transcription,
-  Utterance,
+import {
+  fillerResult,
+  findInvestigation,
+  type DraftView,
+  type EndReason,
+  type OrderedInvestigation,
+  type PatientDemeanour,
+  type Persona,
+  type Session,
+  type SessionDetail,
+  type SessionDevInfo,
+  type SessionReveal,
+  type SessionMode,
+  type SessionView,
+  type Transcription,
+  type Utterance,
 } from "@app/shared";
+import { randomBytes } from "node:crypto";
 import { evaluateSession, getFeedback } from "../evaluation/index.js";
 import { getLlm } from "../llm/index.js";
 import { getPatientSet, matchingRecordIds } from "../patient-sets/index.js";
@@ -24,7 +31,9 @@ import {
   type SelectedPair,
 } from "../scheduler/index.js";
 import { generateConcernsAttachment, patientNameFor, voiceFor } from "./details.js";
+import { demeanourFromEmotion } from "./demeanour.js";
 import { SessionError } from "./errors.js";
+import { assessMoodDetailed, type MoodAssessment } from "./mood.js";
 import {
   deleteDraft,
   deleteDraftsOlderThan,
@@ -32,13 +41,19 @@ import {
   findPersona,
   findRecord,
   findSessionRow,
+  findSessionRowByShareToken,
   insertDraft,
   insertSession,
+  insertSessionInvestigation,
   insertUtterance,
+  listSessionInvestigations,
   listUtterances,
   markSessionEnded,
   rowToSession,
+  sessionPenaltyMinutes,
   setNextSteps,
+  setSessionMood,
+  setShareToken,
   setSuspectedDiagnosis,
   type SessionDraftRecord,
 } from "./repository.js";
@@ -55,6 +70,12 @@ export interface StartSessionInput {
 export interface CreateDraftInput {
   /** Scopes the draw to one patient set. Absent means the whole library. */
   patientSetId?: string;
+  /**
+   * Starts from an explicit record/persona pair instead of a scheduler draw.
+   * Used by the backend conversation driver and the `converse` script, never by
+   * the HTTP route. The scheduler's no-repeat rule still applies at start.
+   */
+  pair?: { recordId: string; personaId: string };
 }
 
 const MINUTE_MS = 60_000;
@@ -141,6 +162,18 @@ function getSession(sessionId: string): Session | undefined {
   return row ? rowToSession(row) : undefined;
 }
 
+/**
+ * The session clock: real time since the start plus the virtual minutes of
+ * ordered investigations. The hard limit and the scored duration use it.
+ */
+export function sessionClockMs(session: Session, now = Date.now()): number {
+  return Math.max(0, now - session.startedAt) + sessionPenaltyMinutes(session.id) * MINUTE_MS;
+}
+
+function hardLimitReached(session: Session, now = Date.now()): boolean {
+  return sessionClockMs(session, now) >= session.hardLimitMinutes * MINUTE_MS;
+}
+
 function noPairError(): SessionError {
   return new SessionError(
     "No unused record and persona pair is available. Import more records or personas to continue.",
@@ -187,6 +220,23 @@ function resolvePair(patientSetId?: string): Promise<SelectedPair> {
   return selectNextPair(getStudentProfile(), resolveAllowedRecordIds(patientSetId));
 }
 
+/** Explicit pair for the conversation driver; the ids must exist. */
+function resolveExplicitPair(pair: { recordId: string; personaId: string }): SelectedPair {
+  const record = findRecord(pair.recordId);
+
+  if (!record) {
+    throw new SessionError("Record not found", "not_found", 404);
+  }
+
+  const persona = findPersona(pair.personaId);
+
+  if (!persona) {
+    throw new SessionError("Persona not found", "not_found", 404);
+  }
+
+  return { recordId: record.id, personaId: persona.id };
+}
+
 function isUniqueViolation(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -225,6 +275,7 @@ async function createSession(
     suspectedDiagnosis: null,
     nextSteps: null,
     endReason: null,
+    mood: null,
   };
 
   insertSession(session);
@@ -270,7 +321,9 @@ export async function createDraft(input: CreateDraftInput = {}): Promise<DraftVi
   deleteDraftsOlderThan(Date.now() - DRAFT_TTL_MS);
 
   const draftId = crypto.randomUUID();
-  const pair = await resolvePair(input.patientSetId);
+  const pair = input.pair
+    ? resolveExplicitPair(input.pair)
+    : await resolvePair(input.patientSetId);
   const draft = await buildDraftRecord(draftId, pair);
 
   insertDraft(draft);
@@ -297,6 +350,7 @@ export function getDraft(draftId: string): DraftView | undefined {
     return undefined;
   }
 
+  const persona = findPersona(draft.personaId);
   const dev = isDevMode() ? toDevInfo(draft) : undefined;
 
   return {
@@ -306,6 +360,7 @@ export function getDraft(draftId: string): DraftView | undefined {
     sex: record.sex,
     briefing: record.briefing,
     hardLimitMinutes: draft.hardLimitMinutes,
+    demeanour: persona ? demeanourFromEmotion(persona.baselineEmotion) : "neutral",
     ...(dev ? { dev } : {}),
   };
 }
@@ -357,6 +412,7 @@ function createSessionFromDraft(
     suspectedDiagnosis: null,
     nextSteps: null,
     endReason: null,
+    mood: null,
   };
 
   try {
@@ -485,10 +541,7 @@ function stopVoiceCall(sessionId: string): void {
 }
 
 function armHardLimitTimer(sessionId: string, session: Session): ReturnType<typeof setTimeout> {
-  const remainingMs = Math.max(
-    0,
-    session.startedAt + session.hardLimitMinutes * MINUTE_MS - Date.now(),
-  );
+  const remainingMs = Math.max(0, session.hardLimitMinutes * MINUTE_MS - sessionClockMs(session));
 
   const timer = setTimeout(() => {
     try {
@@ -500,6 +553,30 @@ function armHardLimitTimer(sessionId: string, session: Session): ReturnType<type
 
   unrefTimer(timer);
   return timer;
+}
+
+/**
+ * Re-assesses the patient's face after a new visible patient turn. Runs in the
+ * background: the realtime callback must never wait for a decision provider.
+ */
+function refreshMoodAfterPatientTurn(session: Session): void {
+  const persona = findPersona(session.personaId);
+  const record = findRecord(session.recordId);
+
+  if (!persona || !record) {
+    return;
+  }
+
+  const current = getSession(session.id) ?? session;
+
+  void startMoodAssessment(
+    current,
+    persona,
+    record.briefing,
+    listUtterances(session.id),
+  ).catch((error) => {
+    console.error(`[session] voice mood assessment for ${session.id} failed`, error);
+  });
 }
 
 function persistPatientTranscript(session: Session, event: PatientTranscriptEvent): void {
@@ -520,6 +597,8 @@ function persistPatientTranscript(session: Session, event: PatientTranscriptEven
     startMs,
     endMs,
   });
+
+  refreshMoodAfterPatientTurn(session);
 }
 
 
@@ -559,7 +638,7 @@ export function endSession(
     sessionId,
     Date.now(),
     // An explicit end that happens after the hard limit is still a time-limit end.
-    Date.now() - session.startedAt >= session.hardLimitMinutes * MINUTE_MS ? "time_limit" : reason,
+    hardLimitReached(session) ? "time_limit" : reason,
     suspectedDiagnosis ?? session.suspectedDiagnosis,
     nextSteps ?? session.nextSteps,
   );
@@ -592,7 +671,7 @@ function autoEndExpired(session: Session): Session {
     return session;
   }
 
-  if (Date.now() - session.startedAt < session.hardLimitMinutes * MINUTE_MS) {
+  if (!hardLimitReached(session)) {
     return session;
   }
 
@@ -610,6 +689,8 @@ export function toSessionView(session: Session): SessionView {
     throw new SessionError("The record for this session is no longer available", "unavailable", 500);
   }
 
+  const persona = findPersona(session.personaId);
+
   return {
     id: session.id,
     patientName: session.patientName,
@@ -621,6 +702,10 @@ export function toSessionView(session: Session): SessionView {
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     hardLimitMinutes: session.hardLimitMinutes,
+    demeanour:
+      session.mood ??
+      (persona ? demeanourFromEmotion(persona.baselineEmotion) : "neutral"),
+    penaltyMinutes: sessionPenaltyMinutes(session.id),
   };
 }
 
@@ -641,7 +726,102 @@ export function getSessionDetail(sessionId: string): SessionDetail | undefined {
   return {
     session: toSessionView(session),
     utterances: listUtterances(sessionId),
+    investigations: listSessionInvestigations(sessionId),
     ...(dev ? { dev } : {}),
+  };
+}
+
+/**
+ * The full case and persona behind an ended session, for the feedback reveal.
+ * An active session is a 409 so the reveal cannot be used to peek mid-case.
+ */
+export function getSessionReveal(sessionId: string): SessionReveal {
+  const found = getSession(sessionId);
+
+  if (!found) {
+    throw new SessionError("Session not found", "not_found", 404);
+  }
+
+  const session = autoEndExpired(found);
+
+  if (session.status !== "ended") {
+    throw new SessionError("The case is revealed once the session has ended.", "active", 409);
+  }
+
+  const record = findRecord(session.recordId);
+  const persona = findPersona(session.personaId);
+
+  if (!record || !persona) {
+    throw new SessionError("The case for this session is no longer available", "unavailable", 500);
+  }
+
+  const { checklist: _checklist, ...revealed } = record;
+
+  return { record: revealed, persona, concernsAttachment: session.concernsAttachment };
+}
+
+/**
+ * Mints the share token for a finished session, or returns the one it already
+ * has. Sharing is idempotent so a second click hands out the same link rather
+ * than invalidating the one already sent. An unfinished session has nothing to
+ * share, and the token is the only credential: anyone holding it may read this
+ * session's feedback.
+ */
+export function shareSession(sessionId: string): string {
+  const found = getSession(sessionId);
+
+  if (!found) {
+    throw new SessionError("Session not found", "not_found", 404);
+  }
+
+  const session = autoEndExpired(found);
+
+  if (session.status !== "ended") {
+    throw new SessionError("A session can be shared once it has ended.", "active", 409);
+  }
+
+  const row = findSessionRow(sessionId);
+
+  if (row?.shareToken) {
+    return row.shareToken;
+  }
+
+  const token = randomBytes(16).toString("base64url");
+
+  setShareToken(sessionId, token);
+
+  return token;
+}
+
+/**
+ * Everything a shared link shows, without the feedback: the caller adds that,
+ * because producing it on first read is the feedback route's job. Returns
+ * undefined for an unknown token so the route can 404 without leaking whether
+ * any session exists. Dev info is never included; a shared link is not a dev
+ * surface.
+ */
+export function getSharedSessionBase(token: string):
+  | { sessionId: string; session: SessionView; utterances: Utterance[]; reveal: SessionReveal }
+  | undefined {
+  const row = findSessionRowByShareToken(token);
+
+  if (!row) {
+    return undefined;
+  }
+
+  const session = autoEndExpired(rowToSession(row));
+
+  // Only an ended session can hold a token, so this is defensive: treat the
+  // impossible state as a missing link rather than letting the reveal throw.
+  if (session.status !== "ended") {
+    return undefined;
+  }
+
+  return {
+    sessionId: session.id,
+    session: toSessionView(session),
+    utterances: listUtterances(session.id),
+    reveal: getSessionReveal(session.id),
   };
 }
 
@@ -688,15 +868,135 @@ function resumeVoiceEvaluation(session: Session): void {
   runPostSessionPipeline(session.id, "voice");
 }
 
+/** One event of a student turn: reply text or a mood update. */
+export type StudentTurnEvent =
+  | { type: "token"; token: string }
+  | { type: "mood"; mood: PatientDemeanour };
+
+/** How long the reply waits for a mood before `done` is sent anyway. */
+const MOOD_DONE_WAIT_MS = 2_500;
+
+/**
+ * Per-session sequence of mood assessments. Assessment runs concurrently, so a
+ * slow one must never overwrite a newer result; only the latest started may
+ * persist (and, in text mode, be emitted).
+ */
+const moodAssessmentSequence = new Map<string, number>();
+
+const MOOD_TRACE_LIMIT = 50;
+const MOOD_TRACE_SESSION_LIMIT = 200;
+
+/** Latest assessments per session, oldest first. Inspected by tests and the driver. */
+const moodTraces = new Map<string, MoodAssessment[]>();
+
+/**
+ * The mood assessments kept for one session, oldest first, at most the last
+ * 50. An empty array means no assessment ran in this process. In-memory only:
+ * a restart clears the trace, just like the voice call state.
+ */
+export function getMoodTrace(sessionId: string): MoodAssessment[] {
+  return [...(moodTraces.get(sessionId) ?? [])];
+}
+
+function recordMoodAssessment(sessionId: string, assessment: MoodAssessment): void {
+  const entries = moodTraces.get(sessionId) ?? [];
+
+  entries.push(assessment);
+  moodTraces.delete(sessionId);
+  moodTraces.set(sessionId, entries.slice(-MOOD_TRACE_LIMIT));
+
+  if (moodTraces.size > MOOD_TRACE_SESSION_LIMIT) {
+    const oldest = moodTraces.keys().next().value;
+
+    if (oldest !== undefined) {
+      moodTraces.delete(oldest);
+    }
+  }
+
+  const confidence =
+    assessment.confidence === undefined ? "n/a" : assessment.confidence.toFixed(2);
+  const score = assessment.score === undefined ? "n/a" : assessment.score.toFixed(2);
+  const error = assessment.error ? ` error=${assessment.error.replace(/\s+/g, " ")}` : "";
+
+  console.info(
+    `[session] mood ${sessionId}: ${assessment.previousMood} -> ${assessment.mood} ` +
+      `(${assessment.provider}, choice=${assessment.rawChoice ?? "none"}, confidence=${confidence}, score=${score}, ` +
+      `outcome=${assessment.outcome}, ${assessment.latencyMs}ms, context=${assessment.contextLines})${error}`,
+  );
+}
+
+function nextMoodAssessmentSequence(sessionId: string): number {
+  const next = (moodAssessmentSequence.get(sessionId) ?? 0) + 1;
+  moodAssessmentSequence.set(sessionId, next);
+
+  if (moodAssessmentSequence.size > MOOD_TRACE_SESSION_LIMIT) {
+    const oldest = moodAssessmentSequence.keys().next().value;
+
+    if (oldest !== undefined && oldest !== sessionId) {
+      moodAssessmentSequence.delete(oldest);
+    }
+  }
+
+  return next;
+}
+
+function isLatestMoodAssessment(sessionId: string, sequence: number): boolean {
+  return moodAssessmentSequence.get(sessionId) === sequence;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    unrefTimer(timer);
+  });
+}
+
+/**
+ * Starts the mood assessment and persists the result when it arrives. The
+ * returned promise never rejects, so a slow or failing provider can never
+ * break the reply or the voice call.
+ */
+function startMoodAssessment(
+  session: Session,
+  persona: Persona | null,
+  briefing: string,
+  utterances: Utterance[],
+): Promise<PatientDemeanour | null> {
+  const sequence = nextMoodAssessmentSequence(session.id);
+  const previousMood =
+    session.mood ?? (persona ? demeanourFromEmotion(persona.baselineEmotion) : "neutral");
+
+  return assessMoodDetailed({ persona, briefing, previousMood, utterances }).then((assessment) => {
+    recordMoodAssessment(session.id, assessment);
+
+    if (!isLatestMoodAssessment(session.id, sequence)) {
+      console.info(
+        `[session] dropping stale mood "${assessment.mood}" for ${session.id} (sequence ${sequence})`,
+      );
+      return null;
+    }
+
+    try {
+      setSessionMood(session.id, assessment.mood);
+    } catch (error) {
+      console.error(`[session] storing the mood for ${session.id} failed`, error);
+    }
+
+    return assessment.mood;
+  });
+}
+
 /**
  * Persists the student utterance, runs the patient turn and streams the patient
- * reply token by token. The patient utterance is persisted once the stream ends,
- * with startMs/endMs relative to the session start.
+ * reply token by token. A mood assessment runs concurrently with the reply and
+ * is yielded as soon as it resolves, so the face can react to bad news while
+ * the patient is still answering. The patient utterance is persisted once the
+ * stream ends, with startMs/endMs relative to the session start.
  */
 export async function* sendStudentMessage(
   sessionId: string,
   text: string,
-): AsyncIterable<string> {
+): AsyncIterable<StudentTurnEvent> {
   const session = getSession(sessionId);
 
   if (!session) {
@@ -707,7 +1007,7 @@ export async function* sendStudentMessage(
     throw new SessionError("Session has ended", "ended", 409);
   }
 
-  if (Date.now() - session.startedAt >= session.hardLimitMinutes * MINUTE_MS) {
+  if (hardLimitReached(session)) {
     endSession(sessionId, "time_limit");
     throw new SessionError(
       "The time limit has been reached, so the session has ended.",
@@ -735,38 +1035,108 @@ export async function* sendStudentMessage(
     endMs: receivedAtMs,
   });
 
+  // Starts after the new student turn is persisted, so the mood covers the bad
+  // news the patient is about to hear, not just the turns before it. Re-read the
+  // row so a concurrent assessment that just landed is the new baseline.
+  const currentSession = getSession(sessionId) ?? session;
+  const moodPromise = startMoodAssessment(
+    currentSession,
+    persona,
+    record.briefing,
+    listUtterances(sessionId),
+  );
+
   const patientStartMs = Math.max(0, Date.now() - session.startedAt);
   let reply = "";
 
-  for await (const token of runPatientTurn({
+  const iterator = runPatientTurn({
     record,
     persona,
     session,
     history,
     studentMessage: text,
-  })) {
-    reply += token;
-    yield token;
+    investigations: listSessionInvestigations(sessionId),
+  })[Symbol.asyncIterator]();
+
+  let pending: Promise<IteratorResult<string>> | null = null;
+  let mood: PatientDemeanour | null = null;
+  let moodSettled = false;
+  let moodEmitted = false;
+  const never = new Promise<never>(() => {});
+
+  const moodObserver = moodPromise.then(
+    (value) => {
+      mood = value;
+      moodSettled = true;
+      return value;
+    },
+    () => {
+      moodSettled = true;
+      return null;
+    },
+  );
+  const moodBranch = moodObserver.then((value) => ({ kind: "mood" as const, value }));
+
+  try {
+    for (;;) {
+      pending ??= iterator.next();
+      const winner = await Promise.race([
+        pending.then((result) => ({ kind: "token" as const, result })),
+        moodEmitted ? never : moodBranch,
+      ]);
+
+      if (winner.kind === "mood") {
+        moodEmitted = true;
+
+        if (winner.value) {
+          yield { type: "mood", mood: winner.value };
+        }
+
+        continue;
+      }
+
+      if (winner.result.done) {
+        break;
+      }
+
+      const token = winner.result.value;
+      pending = null;
+      reply += token;
+      yield { type: "token", token };
+    }
+  } finally {
+    await iterator.return?.();
   }
 
   const trimmed = reply.trim();
 
-  if (!trimmed) {
-    return;
+  if (trimmed) {
+    const patientEndMs = Math.max(patientStartMs, Date.now() - session.startedAt);
+
+    const patientUtterance: Utterance = {
+      id: crypto.randomUUID(),
+      sessionId,
+      speaker: "patient",
+      text: trimmed,
+      startMs: patientStartMs,
+      endMs: patientEndMs,
+    };
+
+    insertUtterance(patientUtterance);
   }
 
-  const patientEndMs = Math.max(patientStartMs, Date.now() - session.startedAt);
+  // Give a slow provider a short grace period so the mood usually lands before
+  // done, but never hold the reply longer than that. The assessment keeps
+  // running and still persists if this wait times out.
+  if (!moodEmitted) {
+    if (!moodSettled) {
+      await Promise.race([moodObserver, delay(MOOD_DONE_WAIT_MS)]);
+    }
 
-  const patientUtterance: Utterance = {
-    id: crypto.randomUUID(),
-    sessionId,
-    speaker: "patient",
-    text: trimmed,
-    startMs: patientStartMs,
-    endMs: patientEndMs,
-  };
-
-  insertUtterance(patientUtterance);
+    if (!moodEmitted && mood) {
+      yield { type: "mood", mood };
+    }
+  }
 }
 
 /**
@@ -792,7 +1162,7 @@ export async function startVoiceCall(
     throw new SessionError("Session has ended", "ended", 409);
   }
 
-  if (Date.now() - session.startedAt >= session.hardLimitMinutes * MINUTE_MS) {
+  if (hardLimitReached(session)) {
     endSession(sessionId, "time_limit");
     throw new SessionError(
       "The time limit has been reached, so the session has ended.",
@@ -836,7 +1206,12 @@ export async function startVoiceCall(
     call = await getRealtime().createCall({
       sdp: sdpOffer,
       session: {
-        instructions: buildVoiceInstructions(record, persona, session),
+        instructions: buildVoiceInstructions(
+          record,
+          persona,
+          session,
+          listSessionInvestigations(sessionId),
+        ),
         voice: openAiVoiceFor(session.voice),
       },
       signal: controller.signal,
@@ -1018,4 +1393,125 @@ function persistStudentTranscript(
   }
 
   return groups.length;
+}
+
+export type { MoodAssessment, MoodContext } from "./mood.js";
+export {
+  simulateConversation,
+  SIMULATED_SDP_OFFER,
+  type SimulateConversationInput,
+  type SimulatedConversation,
+  type SimulatedTurn,
+} from "./simulate.js";
+
+/**
+ * Orders one catalogue test. The result is frozen at order time: the record's
+ * stored result when it lists the test, otherwise the filler. The cost is
+ * added to the session clock, so a test that does not fit into the remaining
+ * time is refused. Ordering the same test again returns the first order and
+ * costs nothing. A voice call gets updated instructions and a re-armed
+ * hard-limit timer.
+ */
+export function orderInvestigation(
+  sessionId: string,
+  testId: string,
+): { investigation: OrderedInvestigation; created: boolean } {
+  const test = findInvestigation(testId);
+
+  if (!test) {
+    throw new SessionError(`Unknown investigation "${testId}"`, "unknown_test", 400);
+  }
+
+  const found = getSession(sessionId);
+
+  if (!found) {
+    throw new SessionError("Session not found", "not_found", 404);
+  }
+
+  const session = autoEndExpired(found);
+
+  if (session.status === "ended") {
+    throw new SessionError("Session has ended", "ended", 409);
+  }
+
+  const existing = listSessionInvestigations(sessionId).find((entry) => entry.testId === testId);
+
+  if (existing) {
+    return { investigation: existing, created: false };
+  }
+
+  const remainingMs = session.hardLimitMinutes * MINUTE_MS - sessionClockMs(session);
+
+  // A test that would use up the rest of the time is refused as well: it
+  // would end the session the moment its result arrives.
+  if (test.costMinutes * MINUTE_MS >= remainingMs) {
+    throw new SessionError(
+      `${test.name} takes ${test.costMinutes} min, which does not fit into the remaining time.`,
+      "insufficient_time",
+      409,
+    );
+  }
+
+  const record = findRecord(session.recordId);
+
+  if (!record) {
+    throw new SessionError("The record for this session is no longer available", "unavailable", 500);
+  }
+
+  const stored = record.investigations.find((entry) => entry.testId === testId);
+  const id = crypto.randomUUID();
+
+  insertSessionInvestigation({
+    id,
+    sessionId,
+    testId,
+    result: stored?.result ?? fillerResult(test, sessionId),
+    costMinutes: test.costMinutes,
+    orderedAtMs: Math.max(0, Date.now() - session.startedAt),
+  });
+
+  if (session.mode === "voice") {
+    refreshVoiceCall(session);
+  }
+
+  const investigation = listSessionInvestigations(sessionId).find((entry) => entry.id === id);
+
+  if (!investigation) {
+    throw new SessionError("The investigation could not be stored", "unavailable", 500);
+  }
+
+  return { investigation, created: true };
+}
+
+/** Re-arms the hard-limit timer and tells the voice patient about new results. */
+function refreshVoiceCall(session: Session): void {
+  const state = voiceCalls.get(session.id);
+
+  if (!state) {
+    return;
+  }
+
+  clearTimeout(state.timer);
+  state.timer = armHardLimitTimer(session.id, session);
+
+  const callId = state.call?.callId;
+  const record = findRecord(session.recordId);
+  const persona = findPersona(session.personaId);
+
+  if (!callId || !record || !persona) {
+    return;
+  }
+
+  const instructions = buildVoiceInstructions(
+    record,
+    persona,
+    session,
+    listSessionInvestigations(session.id),
+  );
+
+  void getRealtime()
+    .updateInstructions(callId, instructions)
+    .catch((error: unknown) => {
+      console.error(`[session] voice instructions update failed for session ${session.id}`, error);
+    });
 }

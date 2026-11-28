@@ -40,6 +40,7 @@ export {
   emitMockPatientTranscript,
   getMockCalls,
   getMockHangups,
+  getMockInstructionUpdates,
   resetRealtimeMock,
   type MockCallInfo,
 } from "./mock.js";

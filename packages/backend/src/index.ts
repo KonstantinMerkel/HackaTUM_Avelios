@@ -1,11 +1,21 @@
 import { serve } from "@hono/node-server";
 import { app } from "./app.js";
 import { syncEmbeddings } from "./embedding/index.js";
-import { seedIfEmpty } from "./import/index.js";
+import { seedIfEmpty, syncSeedInvestigations } from "./import/index.js";
 
 const port = Number(process.env.PORT ?? 3000);
 
 await seedIfEmpty();
+
+try {
+  const updated = await syncSeedInvestigations();
+
+  if (updated > 0) {
+    console.log(`[import] added investigations to ${updated} stored seed records`);
+  }
+} catch (error) {
+  console.error("[import] syncing seed investigations failed; those tests return fillers", error);
+}
 
 try {
   const started = Date.now();
