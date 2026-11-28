@@ -108,7 +108,7 @@ pnpm dlx shadcn@latest add <component>
 
 ## End-to-end check
 
-`pnpm e2e` runs `scripts/e2e.mjs`. It rebuilds shared, picks free ports, starts the API and Vite against a temporary SQLite database with `LLM_MOCK=1` and `DECISION_MOCK=1`, verifies seeding (30 records, 15 personas), imports `case-acute-chest-pain.pdf`, then runs three sessions through the UI with `agent-browser`: briefing, eight questions, end with a suspected diagnosis, feedback, dashboard, session list, transcript deep link, and a mobile viewport. It also verifies the timer, the time-limit auto-end, that no record/persona pair repeats, and that `SessionView` exposes no diagnosis or checklist. Every scored session must report `feedback.evaluator === "jev"`. A second short-lived API process, started without `DECISION_MOCK` and against its own temporary database, scores one session through the text LLM mock and must report `feedback.evaluator === "llm"`, so both evaluation paths are exercised. The browser flow also checks the Jev evaluator note and an uncertain transcript marker on the feedback page. Screenshots land in `.e2e/` (gitignored); server logs from the last failure go to `.e2e/last-failure.log`.
+`pnpm e2e` runs `scripts/e2e.mjs`. It rebuilds shared, picks free ports, starts the API and Vite against a temporary SQLite database with `LLM_MOCK=1` and `DECISION_MOCK=1`, verifies seeding (30 records, 15 personas), imports `case-acute-chest-pain.pdf`, then runs three sessions through the UI with `agent-browser`: briefing, eight questions, end with a suspected diagnosis, feedback, dashboard, session list, transcript deep link, and a mobile viewport. It also verifies the timer and its hard-limit countdown, the time-limit auto-end, the dashboard time-effectiveness card, that no record/persona pair repeats, and that `SessionView` exposes neither the diagnosis nor the checklist nor the expected duration. Every scored session must report `feedback.evaluator === "jev"`. A second short-lived API process, started without `DECISION_MOCK` and against its own temporary database, scores one session through the text LLM mock and must report `feedback.evaluator === "llm"`, so both evaluation paths are exercised. The browser flow also checks the Jev evaluator note and an uncertain transcript marker on the feedback page. Screenshots land in `.e2e/` (gitignored); server logs from the last failure go to `.e2e/last-failure.log`.
 
 The script uses the HTTP flow when agent-browser cannot launch a browser, and says why. Switches: `E2E_MODE=api` (force HTTP), `E2E_KEEP=1` (keep the temporary database and logs), `E2E_HEADFUL=1` (show the browser). On machines where Chromium is missing shared libraries, point `LD_LIBRARY_PATH`/`FONTCONFIG_FILE` at a user-space library prefix or use `E2E_MODE=api`; do not install system packages as part of the test. The Vite proxy target is `VITE_API_PROXY_TARGET` (default `http://localhost:3000`), which is how the E2E app reaches its random backend port.
 
@@ -138,9 +138,10 @@ There is no `/api/patients` endpoint; records and personas replace the old patie
 
 - Shared domain types and schemas live in `@app/shared` as Zod schemas; do not duplicate them in packages or define response shapes in routes.
 - Absolute session timestamps (`startedAt`, `endedAt`, dashboard `startedAt`) are epoch milliseconds. Utterance `startMs`/`endMs` are milliseconds relative to the session start. Feedback `durationMs`/`tMs` follow the same relative convention.
+- Each record has a hidden `expectedDurationMinutes` and a `hardLimitMinutes`, both derived from complexity (expected: low 8, medium 12, high 15; hard: low 12, medium 18, high 23). Only the hard limit is exposed during a session; `SessionView` carries `hardLimitMinutes` and never the expected duration. Time effectiveness is scored from actual duration, the expected duration, the hard limit and the end reason, and is never mixed with checklist coverage.
 - A medical record holds all medical facts, the diagnosis and the case checklist. A persona holds only how the patient talks. A session combines one record with one persona; the pair is unique for the single local student.
 - `SessionView` is the only session shape the student may see. It omits diagnosis, checklist and raw record fields; the chief complaint is only revealed through `briefing`.
-- Skill scores require positive evidence. Empathy is neutral (50), never 100, when the patient showed no emotion; it drops to 0 without substantive student turns or when the evaluator fails. Rude, dismissive, mocking, off-topic and gibberish turns are penalised in empathy and goal-directedness. Lay comprehensibility and time management are capped for near-empty or very short conversations. Do not restore a perfect score as a fallback anywhere in evaluation.
+- Skill scores require positive evidence. Empathy is neutral (50), never 100, when the patient showed no emotion; it drops to 0 without substantive student turns or when the evaluator fails. Rude, dismissive, mocking, off-topic and gibberish turns are penalised in empathy and goal-directedness. Lay comprehensibility is capped for near-empty or very short conversations. Time effectiveness is 100 at or before the expected duration, falls linearly from 50 to 0 between expected and hard limit, and is 0 for a time-limit end; fewer than three substantive student turns cap it at 20. Do not restore a perfect score as a fallback anywhere in evaluation.
 - Expectation: the patient runner and evaluator only use `getLlm()`, never Groq directly. Evaluation prefers `getDecider()` when configured and only writes `Feedback.evaluator` for the provider that actually produced the signals. The web feedback page shows an evaluator note when that field is set, and marks transcript signals gated by low confidence with an `uncertain` badge in the transcript, the feedback moment cards and the dashboard focus area.
 
 ## Module ownership
@@ -152,12 +153,12 @@ Each backend module is owned by one feature agent. Keep changes inside your modu
 - `src/runner`: patient system prompt, structured case-data block, deterministic runner mock and patient token stream.
 - `src/evaluation`: standard checklist, session scoring, diagnosis comparison, persisted feedback. Provider-neutral `SessionSignals` (`signals.ts`) come from `fromDecider` (typed questions, one request per student turn, per patient turn and one diagnosis request) or `fromLlm`; metrics consume only signals. Signals below the noul (0.7/0.3) or choice (0.6) confidence thresholds are gated to the conservative reading and marked `uncertain` on transcript markers. A throwing decider falls back to the text LLM.
 - `src/scheduler`: single local `student_profile`, pair selection and pattern-based spaced repetition. Patterns are skills (`skill:<metric>`), checklist categories and record topics, each with strength, ease, interval, due session and review count. `selectPair` never repeats a record/persona pair, `updateProfileAfterFeedback` is idempotent per session id, and `getSchedulerSummary` exposes a debug view.
-- `src/dashboard`: long-term aggregates.
+- `src/dashboard`: long-term aggregates, including the global time-effectiveness card over all evaluated sessions.
 - `src/routes`: thin HTTP adapters; validate with shared schemas and call module functions.
 - `src/llm`: provider seam and mock registry; owned by the foundation.
 - `src/decision`: typed decision-question seam (`getDecider`), TypeSafe Jev adapter and decision mock registry; owned by the foundation.
 - `src/db`: schema and client; owned by the foundation. Generate migrations, never hand-edit `drizzle/`.
-- `packages/shared`: contracts; owned by the foundation. Add, do not fork, domain shapes.
+- `packages/shared`: contracts; owned by the foundation. Add, do not fork, domain shapes. `FeedbackSchema` drops legacy time-management fields so feedback stored before that metric was removed still parses.
 
 ## Database
 
@@ -165,7 +166,7 @@ Each backend module is owned by one feature agent. Keep changes inside your modu
 - `src/db/client.ts` runs Drizzle migrations when imported. `pnpm --filter @app/backend db:migrate` remains available for explicit runs.
 - JSON columns use Drizzle text mode `json`; list and object fields are stored as JSON, not as joined tables.
 - `records.content_hash` and `personas.content_hash` are unique. `sessions` has a unique `(record_id, persona_id)` index.
-- Schema changes: edit `src/db/schema.ts`, run `pnpm --filter @app/backend db:generate`, commit the generated SQL and meta files.
+- Schema changes: edit `src/db/schema.ts`, run `pnpm --filter @app/backend db:generate`, commit the generated SQL and meta files. SQLite cannot add a NOT NULL column to a populated table without a default, so the `hard_limit_minutes` migration adds it with a temporary default and backfills `ceil(expected_duration_minutes * 1.5)`.
 
 ## LLM and environment
 

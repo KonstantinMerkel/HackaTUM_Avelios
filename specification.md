@@ -44,7 +44,8 @@ Any persona can be combined with any medical record. The patient runner is alway
   "diagnosis": "string",             // hidden from the student, compared with the suspected diagnosis
   "topics": ["string"],              // underlying patterns, e.g. "acute chest pain", "cardiology"
   "complexity": "low" | "medium" | "high",
-  "expectedDurationMinutes": 0,      // derived from complexity, used for time management
+  "expectedDurationMinutes": 0,      // hidden target duration, derived from complexity
+  "hardLimitMinutes": 0,             // hard session time limit, derived from complexity
   "briefing": "string",              // setting and reason for visit shown before the session
   "checklist": [
     { "id": "string", "category": "string", "finding": "string" }
@@ -106,11 +107,12 @@ At session start the backend builds the session patient:
 - Spaced repetition works on underlying patterns, not on concrete records or personas: weak skills, often-missed checklist categories, and topics the student struggled with come back sooner.
 - For the next session a record is picked from the database that covers these weak patterns disproportionately often, combined with a persona the student has not seen with that record. Concrete conversations are never repeated, so cases cannot be memorised.
 
-### 4. Timer and time management
-- A timer is visible to the student during the conversation.
-- Each record has an expected duration derived from its complexity.
-- The session ends when the student ends it or when a hard time limit is reached.
-- The time management score is computed from the actual duration relative to the expected duration (see Feedback).
+### 4. Timer and time effectiveness
+- A timer is visible to the student during the conversation. It shows the elapsed time and the time remaining until the hard limit, and warns the student as the limit approaches.
+- Each record has an expected duration and a hard time limit, both derived from its complexity. The expected duration is hidden from the student and is only used for scoring.
+- The session ends when the student ends it or when the hard time limit is reached.
+- Time effectiveness depends only on when and how the session ended: ending at or before the expected duration scores 100, ending after it but before the hard limit falls linearly from 50 to 0, and a hard-limit end scores 0. Fewer than three substantive student turns cap the score at 20.
+- Later: weight by checklist items covered within the time.
 
 ### 5. Dashboards
 - Direct feedback right after each conversation.
@@ -141,11 +143,12 @@ At session start the backend builds the session patient:
 | **Empathy** | Whether the student responds to the patient's emotions and concerns | An LLM rates the student's replies at emotional moments (e.g. using the NURSE scheme: Naming, Understanding, Respecting, Supporting, Exploring); missed opportunities are flagged | Score 0-100, plus markers on the transcript |
 | **Goal-directedness** | Whether the questions are structured and lead to relevant findings | Share of questions that uncover checklist items, redundant or repeated questions, and how well the order follows a standard history structure | Score 0-100, plus a list of redundant questions |
 | **Lay comprehensibility** | Whether the patient can understand the student's language | Detects medical jargon not explained in plain words, measures sentence length and readability | Score 0-100, plus flagged terms with plain-language alternatives |
-| **Time management** | Whether the student used an appropriate amount of time for the case | Actual duration relative to the record's expected duration, combined with how much of the checklist was covered in that time | Score 0-100, plus actual vs. expected duration |
+| **Time effectiveness** | Whether the student finished the case in a sensible amount of time | Actual duration against the hidden expected duration and the hard limit: at or before expected 100, after expected falls linearly from 50 to 0, hard-limit end 0; fewer than three substantive turns cap at 20 | Score 0-100, plus a plain-language verdict and the actual duration |
 | **Fulfillment** | When the student found what | Cumulative percentage of checklist items uncovered, plotted over session time (message timestamps in text mode) | Step-line chart (x: time, y: % of checklist), each step labelled with the finding; missed items listed below |
 
 ### Long-term dashboard
-- A radar chart of the skill scores (conversation balance, empathy, goal-directedness, lay comprehensibility, time management), averaged over recent sessions. Conversation balance only includes voice sessions.
+- A radar chart of the skill scores (conversation balance, empathy, goal-directedness, lay comprehensibility, time effectiveness), averaged over recent sessions. Conversation balance only includes voice sessions.
+- A time effectiveness card over all evaluated sessions: average score, share finished within the expected duration, and counts per verdict.
 - A trend line per metric across sessions, including fulfillment.
 - Checklist categories the student misses most often (e.g. "medication asked about in only 40% of sessions").
 - A session list: selecting a session opens its direct feedback, including its fulfillment graph.
