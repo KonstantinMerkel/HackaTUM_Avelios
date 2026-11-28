@@ -187,6 +187,8 @@ Environment variables (see `packages/backend/.env.example`):
 | `GROQ_MODEL_EXTRACTOR` | Model for PDF/data extraction | `openai/gpt-oss-20b` |
 | `LLM_MOCK` | Force the deterministic mock with `1` | unset |
 
+Evaluator requests to gpt-oss models are sent with `reasoning_effort: "low"` and `include_reasoning: false`, so a long reasoning pass does not consume the JSON answer. The evaluator prompt carries a rubric and must cite transcript utterance ids; invalid output fails conservatively in the evaluation module.
+
 ## Conventions
 
 - pnpm only, never npm or yarn.

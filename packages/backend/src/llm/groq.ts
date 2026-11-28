@@ -30,6 +30,9 @@ interface CompletionRequest {
   max_tokens?: number;
   stream?: boolean;
   response_format?: { type: "json_object" };
+  /** Groq reasoning budget; kept low for evaluator JSON so the answer fits. */
+  reasoning_effort?: "low" | "medium" | "high";
+  include_reasoning?: boolean;
 }
 
 const CompletionSchema = z.object({
@@ -90,13 +93,23 @@ async function complete(
   opts: LlmOptions,
   json: boolean,
 ): Promise<string> {
+  const model = modelForRole(opts.role);
+  // gpt-oss reasons before it answers. For evaluator JSON a medium budget can
+  // consume the completion and leave no JSON behind, so ask for a short
+  // reasoning pass and keep the reasoning out of the response content.
+  const reasoning =
+    opts.role === "evaluator" && model.includes("gpt-oss")
+      ? { reasoning_effort: "low" as const, include_reasoning: false }
+      : {};
+
   const response = await post(
     {
-      model: modelForRole(opts.role),
+      model,
       messages,
       temperature: opts.temperature,
       max_tokens: opts.maxTokens,
       response_format: json ? { type: "json_object" } : undefined,
+      ...reasoning,
     },
     opts.signal,
   );
