@@ -1,0 +1,248 @@
+import type { SessionView, Utterance } from "@app/shared";
+import { cn } from "cn";
+import { CircleAlertIcon, SendIcon, SquareIcon } from "lucide-react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import type { PendingStudentMessage } from "./use-session-chat";
+import { SessionTimer } from "./session-timer";
+import { formatClock, sexLabel } from "./time";
+
+export interface ConversationScreenProps {
+  session: SessionView;
+  utterances: Utterance[];
+  pendingStudent: PendingStudentMessage | null;
+  streamedReply: string | null;
+  isStreaming: boolean;
+  elapsedMs: number;
+  error: string | null;
+  ended: boolean;
+  onSend: (text: string) => void;
+  onEnd: () => void;
+  onDismissError: () => void;
+}
+
+export function ConversationScreen({
+  session,
+  utterances,
+  pendingStudent,
+  streamedReply,
+  isStreaming,
+  elapsedMs,
+  error,
+  ended,
+  onSend,
+  onEnd,
+  onDismissError,
+}: ConversationScreenProps) {
+  const [draft, setDraft] = useState("");
+  const endRef = useRef<HTMLDivElement>(null);
+  const inputDisabled = isStreaming || ended;
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({
+      behavior: isStreaming ? "auto" : "smooth",
+      block: "end",
+    });
+  }, [utterances.length, pendingStudent, streamedReply, isStreaming]);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = draft.trim();
+
+    if (!text || inputDisabled) {
+      return;
+    }
+
+    setDraft("");
+    onSend(text);
+  }
+
+  return (
+    <div className="flex h-[calc(100dvh-9rem)] min-h-[32rem] flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-lg leading-tight font-medium">{session.patientName}</h1>
+          <p className="text-xs text-muted-foreground">
+            {session.age} years / {sexLabel(session.sex)} / text consultation
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <SessionTimer
+            elapsedMs={elapsedMs}
+            expectedDurationMs={session.expectedDurationMinutes * 60_000}
+            hardLimitMs={session.hardLimitMinutes * 60_000}
+            ended={ended}
+          />
+          <Button
+            data-testid="end-conversation"
+            variant="outline"
+            onClick={onEnd}
+            disabled={isStreaming || ended}
+          >
+            <SquareIcon data-icon="inline-start" />
+            End conversation
+          </Button>
+        </div>
+      </div>
+
+      <Separator />
+
+      {error ? (
+        <Alert variant={ended ? "default" : "destructive"}>
+          <CircleAlertIcon />
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            <span>{error}</span>
+            {ended ? (
+              <Link
+                to="/session/$sessionId/feedback"
+                params={{ sessionId: session.id }}
+                className="font-medium underline underline-offset-4"
+              >
+                Open feedback
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={onDismissError}
+                className="font-medium underline underline-offset-4"
+              >
+                Dismiss
+              </button>
+            )}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      <div className="flex-1 overflow-y-auto rounded-xl bg-muted/30 p-3" aria-live="polite">
+        {utterances.length === 0 && !pendingStudent && streamedReply === null ? (
+          <div className="flex h-full items-center justify-center p-6 text-center">
+            <p className="max-w-sm text-sm text-muted-foreground">
+              The patient is waiting. Start by asking about the reason for the visit.
+            </p>
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-4">
+          {utterances.map((utterance) => (
+            <MessageBubble
+              key={utterance.id}
+              speaker={utterance.speaker}
+              text={utterance.text}
+              timeMs={utterance.startMs}
+              patientName={session.patientName}
+            />
+          ))}
+
+          {pendingStudent ? (
+            <MessageBubble
+              speaker="student"
+              text={pendingStudent.text}
+              timeMs={Math.max(0, pendingStudent.startMs - session.startedAt)}
+              patientName={session.patientName}
+              pending
+            />
+          ) : null}
+
+          {streamedReply !== null ? (
+            <MessageBubble
+              speaker="patient"
+              text={streamedReply}
+              timeMs={Math.max(0, Date.now() - session.startedAt)}
+              patientName={session.patientName}
+              streaming
+            />
+          ) : null}
+
+          <div ref={endRef} />
+        </div>
+      </div>
+
+      <form onSubmit={submit} className="flex items-center gap-2">
+        <Input
+          data-testid="chat-input"
+          className="h-10"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder={
+            ended
+              ? "The conversation has ended"
+              : isStreaming
+                ? "Waiting for the patient..."
+                : "Ask the patient a question..."
+          }
+          disabled={inputDisabled}
+          autoComplete="off"
+          autoFocus
+          aria-label="Message to the patient"
+        />
+        <Button
+          data-testid="send-message"
+          type="submit"
+          size="lg"
+          disabled={inputDisabled || draft.trim().length === 0}
+        >
+          <SendIcon data-icon="inline-start" />
+          Send
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+interface MessageBubbleProps {
+  speaker: Utterance["speaker"];
+  text: string;
+  timeMs: number;
+  patientName: string;
+  pending?: boolean;
+  streaming?: boolean;
+}
+
+function MessageBubble({
+  speaker,
+  text,
+  timeMs,
+  patientName,
+  pending = false,
+  streaming = false,
+}: MessageBubbleProps) {
+  const isStudent = speaker === "student";
+
+  return (
+    <div
+      data-testid={isStudent ? "student-message" : "patient-message"}
+      data-pending={pending ? "true" : undefined}
+      className={cn("flex flex-col gap-1", isStudent ? "items-end" : "items-start")}
+    >
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="font-medium">{isStudent ? "You" : patientName}</span>
+        {pending ? (
+          <span>Sending</span>
+        ) : (
+          <span className="font-mono tabular-nums">{formatClock(timeMs)}</span>
+        )}
+      </div>
+      <div
+        className={cn(
+          "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap",
+          isStudent
+            ? "rounded-br-md bg-primary text-primary-foreground"
+            : "rounded-bl-md bg-background text-foreground ring-1 ring-foreground/10",
+          pending && "opacity-60",
+        )}
+      >
+        {text}
+        {streaming && text.length > 0 ? (
+          <span className="ml-0.5 inline-block h-4 w-1 animate-pulse bg-current align-text-bottom" />
+        ) : null}
+        {streaming && text.length === 0 ? (
+          <span className="text-muted-foreground">Patient is replying...</span>
+        ) : null}
+      </div>
+    </div>
+  );
+}

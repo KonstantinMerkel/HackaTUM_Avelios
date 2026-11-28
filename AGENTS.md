@@ -51,6 +51,10 @@ colloquium-medicum/
       src/main.tsx      QueryClient + router
       src/routeTree.gen.ts  generated, committed
       src/routes/       file-based routes
+      src/routes/session.$sessionId.index.tsx     briefing and text conversation
+      src/routes/session.$sessionId.feedback.tsx  direct feedback page
+      src/components/session/     briefing, conversation, timer, end dialog, queries
+      src/components/feedback/    direct feedback views (metrics, fulfillment, transcript)
       src/components/ui/    shadcn components
       src/lib/api.ts    typed hc client
       src/lib/sse.ts    POST SSE consumer for patient replies
@@ -77,6 +81,8 @@ pnpm --filter @app/backend dev
 pnpm --filter @app/backend test
 pnpm --filter @app/backend db:generate
 pnpm --filter @app/backend db:migrate
+pnpm --filter @app/backend run import <file.pdf...>   # `run` avoids pnpm's built-in import command
+pnpm --filter @app/backend seed
 pnpm --filter @app/shared build
 pnpm --filter @app/web dev
 ```
@@ -119,9 +125,9 @@ There is no `/api/patients` endpoint; records and personas replace the old patie
 
 Each backend module is owned by one feature agent. Keep changes inside your module and expose what routes or other modules need through that module's `index.ts`. Do not edit another module's files; if a contract is missing, add it to `@app/shared` and update this file.
 
-- `src/import`: PDF and dataset import, pseudonymisation, deduplication by `contentHash`, `getImportStats`.
-- `src/session`: session lifecycle, transcript persistence, student-visible views.
-- `src/runner`: patient system prompt and patient token stream.
+- `src/import`: PDF and dataset import, pseudonymisation, deduplication by `contentHash`, `getImportStats`. Case-file format in `src/import/FORMAT.md`, sample PDFs in `fixtures/`, synthetic dataset in `seed/`, adapters and `seedIfEmpty` exported from the module.
+- `src/session`: session lifecycle, transcript persistence, time-limit auto-end, student-visible views, post-session evaluation/scheduler hooks.
+- `src/runner`: patient system prompt, structured case-data block, deterministic runner mock and patient token stream.
 - `src/evaluation`: standard checklist, metric scoring, diagnosis comparison, persisted feedback.
 - `src/scheduler`: single local `student_profile`, pair selection and spaced-repetition state.
 - `src/dashboard`: long-term aggregates.

@@ -11,6 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as SessionSessionIdRouteImport } from './routes/session.$sessionId'
+import { Route as SessionSessionIdIndexRouteImport } from './routes/session.$sessionId.index'
+import { Route as SessionSessionIdFeedbackRouteImport } from './routes/session.$sessionId.feedback'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +25,68 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SessionSessionIdRoute = SessionSessionIdRouteImport.update({
+  id: '/session/$sessionId',
+  path: '/session/$sessionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SessionSessionIdIndexRoute = SessionSessionIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SessionSessionIdRoute,
+} as any)
+const SessionSessionIdFeedbackRoute =
+  SessionSessionIdFeedbackRouteImport.update({
+    id: '/feedback',
+    path: '/feedback',
+    getParentRoute: () => SessionSessionIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
+  '/session/$sessionId': typeof SessionSessionIdRouteWithChildren
+  '/session/$sessionId/feedback': typeof SessionSessionIdFeedbackRoute
+  '/session/$sessionId/': typeof SessionSessionIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
+  '/session/$sessionId/feedback': typeof SessionSessionIdFeedbackRoute
+  '/session/$sessionId': typeof SessionSessionIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
+  '/session/$sessionId': typeof SessionSessionIdRouteWithChildren
+  '/session/$sessionId/feedback': typeof SessionSessionIdFeedbackRoute
+  '/session/$sessionId/': typeof SessionSessionIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/dashboard'
+  fullPaths:
+    | '/'
+    | '/dashboard'
+    | '/session/$sessionId'
+    | '/session/$sessionId/feedback'
+    | '/session/$sessionId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dashboard'
-  id: '__root__' | '/' | '/dashboard'
+  to:
+    '/' | '/dashboard' | '/session/$sessionId/feedback' | '/session/$sessionId'
+  id:
+    | '__root__'
+    | '/'
+    | '/dashboard'
+    | '/session/$sessionId'
+    | '/session/$sessionId/feedback'
+    | '/session/$sessionId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DashboardRoute: typeof DashboardRoute
+  SessionSessionIdRoute: typeof SessionSessionIdRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +105,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/session/$sessionId': {
+      id: '/session/$sessionId'
+      path: '/session/$sessionId'
+      fullPath: '/session/$sessionId'
+      preLoaderRoute: typeof SessionSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/session/$sessionId/': {
+      id: '/session/$sessionId/'
+      path: '/'
+      fullPath: '/session/$sessionId/'
+      preLoaderRoute: typeof SessionSessionIdIndexRouteImport
+      parentRoute: typeof SessionSessionIdRoute
+    }
+    '/session/$sessionId/feedback': {
+      id: '/session/$sessionId/feedback'
+      path: '/feedback'
+      fullPath: '/session/$sessionId/feedback'
+      preLoaderRoute: typeof SessionSessionIdFeedbackRouteImport
+      parentRoute: typeof SessionSessionIdRoute
+    }
   }
 }
+
+interface SessionSessionIdRouteChildren {
+  SessionSessionIdFeedbackRoute: typeof SessionSessionIdFeedbackRoute
+  SessionSessionIdIndexRoute: typeof SessionSessionIdIndexRoute
+}
+
+const SessionSessionIdRouteChildren: SessionSessionIdRouteChildren = {
+  SessionSessionIdFeedbackRoute: SessionSessionIdFeedbackRoute,
+  SessionSessionIdIndexRoute: SessionSessionIdIndexRoute,
+}
+
+const SessionSessionIdRouteWithChildren =
+  SessionSessionIdRoute._addFileChildren(SessionSessionIdRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DashboardRoute: DashboardRoute,
+  SessionSessionIdRoute: SessionSessionIdRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
