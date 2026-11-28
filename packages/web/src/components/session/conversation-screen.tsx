@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { DevPanel } from "./dev-panel";
 import type { PendingStudentMessage } from "./use-session-chat";
+import { PatientAvatar } from "./patient-avatar";
 import { SessionTimer } from "./session-timer";
 import { formatClock, sexLabel } from "./time";
 
@@ -44,6 +45,8 @@ export function ConversationScreen({
   const [draft, setDraft] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const inputDisabled = isStreaming || ended;
+  // The patient's mouth moves while the reply is streaming in.
+  const patientSpeaking = isStreaming && streamedReply !== null && streamedReply.length > 0;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({
@@ -94,6 +97,14 @@ export function ConversationScreen({
       <Separator />
 
       {dev ? <DevPanel dev={dev} className="shrink-0" /> : null}
+
+      <div className="patient-stage flex items-center gap-4 rounded-xl border bg-muted/40 p-3">
+        <PatientAvatar age={session.age} sex={session.sex} speaking={patientSpeaking} />
+        <div className="text-sm text-muted-foreground">
+          <p className="font-medium text-foreground">{session.patientName}</p>
+          <p>{patientSpeaking ? "Speaking..." : "Listening"}</p>
+        </div>
+      </div>
 
       {error ? (
         <Alert variant={ended ? "default" : "destructive"}>

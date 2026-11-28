@@ -70,6 +70,8 @@ colloquium-medicum/
       src/routes/session.$sessionId.index.tsx     text or voice conversation
       src/routes/session.$sessionId.feedback.tsx  direct feedback page (pending state for voice)
       src/components/session/     draft briefing, conversation, voice screen/hook, timer, end dialog, dev panel, queries
+      src/components/session/patient-avatar.tsx  patient figure above the chat; mouth moves while the reply streams
+      src/components/session/patient-figure.ts   SVG drawing and appearance pick (age group and sex from the record)
       src/components/feedback/    direct feedback views (metrics, fulfillment, transcript)
       src/components/dashboard/   radar, trends, weakest metric, session list, case map
       src/components/patient-sets/ set picker, facet controls, builder with live preview, export/import, queries
