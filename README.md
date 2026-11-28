@@ -57,7 +57,15 @@ pnpm typecheck   # shared build, then strict tsc in every package
 pnpm test        # shared build, then Vitest
 pnpm build       # shared, backend and web production build
 pnpm e2e         # end-to-end flow against a fresh temporary database
+LLM_MOCK=1 DECISION_MOCK=1 pnpm --filter @app/backend calibrate
 ```
+
+The calibration command scores `packages/backend/fixtures/evaluation-scenarios.json`
+through the decision model and the text LLM path on a temporary database. It
+prints every metric score per scenario and provider, plus the number of
+uncertain transcript markers, which is useful when comparing evaluation
+changes. Mocks are used unless `TYPESAFE_API_KEY` or `GROQ_API_KEY` is set; with
+live keys the command calls the real provider.
 
 `pnpm e2e` builds shared, starts the API and web app with a temporary SQLite
 database in mock mode, imports a fixture PDF, and drives three training

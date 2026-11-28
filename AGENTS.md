@@ -46,7 +46,8 @@ colloquium-medicum/
       vitest.config.ts  node env, in-memory DB, LLM_MOCK=1
       drizzle.config.ts
       drizzle/          generated migrations, committed
-      fixtures/         sample case PDFs and their generator
+      fixtures/         sample case PDFs, generator, evaluation calibration scenarios
+      scripts/          calibrate.ts, the provider comparison
       seed/             synthetic records and personas
       .env.example      backend env template
     web/                React browser app
@@ -92,6 +93,7 @@ pnpm --filter @app/backend db:generate
 pnpm --filter @app/backend db:migrate
 pnpm --filter @app/backend run import <file.pdf...>   # `run` avoids pnpm's built-in import command
 pnpm --filter @app/backend seed
+LLM_MOCK=1 DECISION_MOCK=1 pnpm --filter @app/backend calibrate
 pnpm --filter @app/shared build
 pnpm --filter @app/web dev
 ```
@@ -106,9 +108,13 @@ pnpm dlx shadcn@latest add <component>
 
 ## End-to-end check
 
-`pnpm e2e` runs `scripts/e2e.mjs`. It rebuilds shared, picks free ports, starts the API and Vite against a temporary SQLite database with `LLM_MOCK=1`, verifies seeding (30 records, 15 personas), imports `case-acute-chest-pain.pdf`, then runs three sessions through the UI with `agent-browser`: briefing, eight questions, end with a suspected diagnosis, feedback, dashboard, session list, transcript deep link, and a mobile viewport. It also verifies the timer, the time-limit auto-end, that no record/persona pair repeats, and that `SessionView` exposes no diagnosis or checklist. Screenshots land in `.e2e/` (gitignored); server logs from the last failure go to `.e2e/last-failure.log`.
+`pnpm e2e` runs `scripts/e2e.mjs`. It rebuilds shared, picks free ports, starts the API and Vite against a temporary SQLite database with `LLM_MOCK=1` and `DECISION_MOCK=1`, verifies seeding (30 records, 15 personas), imports `case-acute-chest-pain.pdf`, then runs three sessions through the UI with `agent-browser`: briefing, eight questions, end with a suspected diagnosis, feedback, dashboard, session list, transcript deep link, and a mobile viewport. It also verifies the timer, the time-limit auto-end, that no record/persona pair repeats, and that `SessionView` exposes no diagnosis or checklist. Every scored session must report `feedback.evaluator === "jev"`. A second short-lived API process, started without `DECISION_MOCK` and against its own temporary database, scores one session through the text LLM mock and must report `feedback.evaluator === "llm"`, so both evaluation paths are exercised. The browser flow also checks the Jev evaluator note and an uncertain transcript marker on the feedback page. Screenshots land in `.e2e/` (gitignored); server logs from the last failure go to `.e2e/last-failure.log`.
 
 The script uses the HTTP flow when agent-browser cannot launch a browser, and says why. Switches: `E2E_MODE=api` (force HTTP), `E2E_KEEP=1` (keep the temporary database and logs), `E2E_HEADFUL=1` (show the browser). On machines where Chromium is missing shared libraries, point `LD_LIBRARY_PATH`/`FONTCONFIG_FILE` at a user-space library prefix or use `E2E_MODE=api`; do not install system packages as part of the test. The Vite proxy target is `VITE_API_PROXY_TARGET` (default `http://localhost:3000`), which is how the E2E app reaches its random backend port.
+
+## Evaluation calibration
+
+`LLM_MOCK=1 DECISION_MOCK=1 pnpm --filter @app/backend calibrate` scores every scenario in `packages/backend/fixtures/evaluation-scenarios.json` through the decision path and the text LLM path against a temporary SQLite database. It prints all metric scores per scenario and provider plus the number of uncertain transcript markers. The fixture holds a structured control conversation and adversarial shortcuts (rude, nonsense, single message, no emotion, low confidence), so the table shows whether a provider change distorts strong or weak sessions. The script needs a decider (`DECISION_MOCK=1` or `TYPESAFE_API_KEY`); it uses the deterministic mocks unless `TYPESAFE_API_KEY` or `GROQ_API_KEY` is set, in which case it calls the real provider. Do not run it with live keys casually.
 
 ## API
 
@@ -135,7 +141,7 @@ There is no `/api/patients` endpoint; records and personas replace the old patie
 - A medical record holds all medical facts, the diagnosis and the case checklist. A persona holds only how the patient talks. A session combines one record with one persona; the pair is unique for the single local student.
 - `SessionView` is the only session shape the student may see. It omits diagnosis, checklist and raw record fields; the chief complaint is only revealed through `briefing`.
 - Skill scores require positive evidence. Empathy is neutral (50), never 100, when the patient showed no emotion; it drops to 0 without substantive student turns or when the evaluator fails. Rude, dismissive, mocking, off-topic and gibberish turns are penalised in empathy and goal-directedness. Lay comprehensibility and time management are capped for near-empty or very short conversations. Do not restore a perfect score as a fallback anywhere in evaluation.
-- Expectation: the patient runner and evaluator only use `getLlm()`, never Groq directly. Evaluation prefers `getDecider()` when configured and only writes `Feedback.evaluator` for the provider that actually produced the signals.
+- Expectation: the patient runner and evaluator only use `getLlm()`, never Groq directly. Evaluation prefers `getDecider()` when configured and only writes `Feedback.evaluator` for the provider that actually produced the signals. The web feedback page shows an evaluator note when that field is set, and marks transcript signals gated by low confidence with an `uncertain` badge in the transcript, the feedback moment cards and the dashboard focus area.
 
 ## Module ownership
 
