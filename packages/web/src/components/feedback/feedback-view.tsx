@@ -53,7 +53,6 @@ export function FeedbackView({
         <SummaryStat
           label="Session"
           value="Completed"
-          hint={session.mode === "text" ? "Text mode" : "Voice mode"}
         />
       </div>
 
@@ -114,15 +113,13 @@ export function FeedbackView({
 interface SummaryStatProps {
   label: string;
   value: string;
-  hint?: string;
 }
 
-function SummaryStat({ label, value, hint }: SummaryStatProps) {
+function SummaryStat({ label, value }: SummaryStatProps) {
   return (
     <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="font-heading text-xl font-semibold">{value}</p>
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      <p className="mt-1 font-heading text-3xl font-semibold tracking-tight">{value}</p>
     </div>
   );
 }
