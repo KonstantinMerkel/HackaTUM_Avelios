@@ -2,6 +2,7 @@ import type { TranscriptMarker, Utterance } from "@app/shared";
 import { cn } from "cn";
 import { useEffect, useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
+import { UncertainBadge } from "@/components/uncertain-badge";
 import { METRIC_LABELS } from "./metric-scores";
 import { formatClock } from "@/components/session/time";
 
@@ -117,6 +118,7 @@ export function TranscriptView({
                           {METRIC_LABELS[marker.metric]}
                         </span>
                         <span className="text-muted-foreground">{marker.note}</span>
+                        {marker.uncertain ? <UncertainBadge /> : null}
                       </li>
                     ))}
                   </ul>

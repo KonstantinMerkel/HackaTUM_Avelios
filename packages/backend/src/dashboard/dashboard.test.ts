@@ -258,6 +258,7 @@ describe("buildDashboard", () => {
             metric: "conversationBalance",
             kind: "negative",
             note: "Interrupted the patient twice",
+            uncertain: true,
           },
           {
             utteranceId: "voice-empathy",
@@ -301,6 +302,7 @@ describe("buildDashboard", () => {
           utteranceId: "voice-balance",
           kind: "negative",
           note: "Interrupted the patient twice",
+          uncertain: true,
         },
       ],
     });

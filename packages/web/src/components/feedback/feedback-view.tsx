@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
+import { UncertainBadge } from "@/components/uncertain-badge";
 import {
   Card,
   CardContent,
@@ -58,6 +59,14 @@ export function FeedbackView({
           hint={session.mode === "text" ? "Text mode" : "Voice mode"}
         />
       </div>
+
+      {feedback.evaluator ? (
+        <p data-testid="evaluator-note" className="text-xs text-muted-foreground">
+          {feedback.evaluator === "jev"
+            ? "Scored with Jev decision model"
+            : "Scored with LLM evaluator"}
+        </p>
+      ) : null}
 
       <MetricScores metrics={feedback.metrics} />
 
@@ -189,6 +198,7 @@ function FeedbackMomentsCard({
                       {marker.kind === "positive" ? "Strength" : "Improve"}
                     </Badge>
                     <span className="text-xs text-muted-foreground">{marker.note}</span>
+                    {marker.uncertain ? <UncertainBadge /> : null}
                   </div>
                 </Link>
               );

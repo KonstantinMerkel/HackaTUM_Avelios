@@ -44,6 +44,8 @@ export const DashboardWeakestMarkerSchema = z.object({
   utteranceId: z.string(),
   kind: TranscriptMarkerKindSchema,
   note: z.string(),
+  /** True when the signal behind this marker was below the confidence threshold. */
+  uncertain: z.boolean().optional(),
 });
 export type DashboardWeakestMarker = z.infer<typeof DashboardWeakestMarkerSchema>;
 

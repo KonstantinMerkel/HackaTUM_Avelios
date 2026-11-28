@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { UncertainBadge } from "@/components/uncertain-badge";
 import {
   METRIC_LABELS,
   formatSessionDate,
@@ -82,11 +83,12 @@ export function WeakestMetricCard({
                       <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-destructive" />
                       <span>
                         <span className="block">{marker.note}</span>
-                        {startedAt === undefined ? null : (
-                          <span className="mt-0.5 block text-xs text-muted-foreground">
-                            {formatSessionDate(startedAt)}
-                          </span>
-                        )}
+                        <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          {startedAt === undefined ? null : (
+                            <span>{formatSessionDate(startedAt)}</span>
+                          )}
+                          {marker.uncertain ? <UncertainBadge /> : null}
+                        </span>
                       </span>
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground group-hover:text-foreground">

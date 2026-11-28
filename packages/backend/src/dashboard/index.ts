@@ -144,6 +144,7 @@ function weakestMetric(
           utteranceId: marker.utteranceId,
           kind: marker.kind,
           note: marker.note,
+          uncertain: marker.uncertain ? true : undefined,
         })),
     );
 
