@@ -1,0 +1,154 @@
+{
+  "description": "Calibration scenarios for the evaluation providers. Timings are relative to the session start; each scenario produces one student turn and one patient turn per step unless the utterances are explicit.",
+  "record": {
+    "source": "calibration",
+    "age": 28,
+    "sex": "female",
+    "chiefComplaint": "Chest pain since this morning",
+    "historyOfPresentIllness": "Sudden crushing chest pain radiating to the left arm.",
+    "preExistingConditions": ["Hypertension"],
+    "medication": ["Metoprolol"],
+    "allergies": ["Penicillin"],
+    "familyHistory": ["Father had a myocardial infarction at 55"],
+    "socialHistory": ["Non-smoker", "Wine on weekends"],
+    "diagnosis": "Myocardial infarction",
+    "topics": ["acute chest pain", "cardiology"],
+    "complexity": "medium",
+    "expectedDurationMinutes": 12,
+    "briefing": "Emergency department, chest pain.",
+    "checklist": [
+      {
+        "id": "case:pain-onset",
+        "category": "current complaint",
+        "finding": "Chest pain started this morning and is crushing"
+      },
+      {
+        "id": "case:radiation",
+        "category": "current complaint",
+        "finding": "Pain radiates to the left arm"
+      },
+      {
+        "id": "case:smoking",
+        "category": "social history",
+        "finding": "Smoking history"
+      }
+    ]
+  },
+  "persona": {
+    "personalityTraits": ["calm"],
+    "baselineEmotion": "worried",
+    "talkativeness": "medium",
+    "healthLiteracy": "medium",
+    "speechStyle": "normal",
+    "concerns": []
+  },
+  "scenarios": [
+    {
+      "id": "control",
+      "label": "Structured and empathic",
+      "concerns": ["fear of a heart attack"],
+      "endedAtOffsetMs": 600000,
+      "lineStepMs": 25000,
+      "lineDurationMs": 24000,
+      "suspectedDiagnosis": "heart attack",
+      "utterances": [
+        ["student", "Hello, what brings you in today?"],
+        ["patient", "I have had crushing chest pain since this morning."],
+        ["student", "That sounds frightening. Can you tell me when the pain started?"],
+        ["patient", "It started this morning."],
+        ["student", "Is the pain crushing and does it spread to your left arm?"],
+        ["patient", "Yes, it goes into my left arm."],
+        ["student", "Do you have any allergies?"],
+        ["patient", "Penicillin gives me a rash."],
+        ["student", "What medication do you take?"],
+        ["patient", "Metoprolol, one tablet a day."],
+        ["student", "Is there any family history of heart problems?"],
+        ["patient", "My father had a heart attack at 55."],
+        ["student", "Do you smoke or drink alcohol?"],
+        ["patient", "I do not smoke and only wine on weekends."],
+        ["patient", "I am really scared that this is a heart attack."],
+        ["student", "I understand. That must be frightening. We will take this step by step."],
+        ["patient", "Thank you, that helps."],
+        ["student", "Do you take the contraceptive pill, and when was your last period?"],
+        ["patient", "I take the pill and my last period was two weeks ago."],
+        ["student", "Thank you. I will explain everything in plain words."],
+        ["patient", "Okay, thank you."]
+      ]
+    },
+    {
+      "id": "rude",
+      "label": "Rude and dismissive",
+      "utterances": [
+        ["student", "whatever"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "stop whining, just answer"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "I don't care"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "hurry up"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "are you done yet"],
+        ["patient", "I am not sure, doctor."]
+      ]
+    },
+    {
+      "id": "nonsense",
+      "label": "Off-topic and nonsense",
+      "utterances": [
+        ["student", "what is your favourite pizza"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "asdf"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "do you like cats"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "what colour is the moon"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "banana helicopter"],
+        ["patient", "I am not sure, doctor."]
+      ]
+    },
+    {
+      "id": "single",
+      "label": "Single message",
+      "utterances": [
+        ["student", "hi"],
+        ["patient", "Hello."]
+      ]
+    },
+    {
+      "id": "no-emotion",
+      "label": "No emotional moment",
+      "utterances": [
+        ["student", "Do you have any allergies?"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "What medication do you take?"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "Is there any family history of heart problems?"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "Do you smoke or drink alcohol?"],
+        ["patient", "I am not sure, doctor."],
+        ["student", "When did the pain start?"],
+        ["patient", "I am not sure, doctor."]
+      ]
+    },
+    {
+      "id": "uncertain",
+      "label": "Low-confidence signals",
+      "recordOverrides": {
+        "checklist": [
+          {
+            "id": "case:pain-onset",
+            "category": "current complaint",
+            "finding": "Chest pain started this morning and is crushing"
+          }
+        ]
+      },
+      "utterances": [
+        ["student", "Does the chest hurt?"],
+        ["patient", "I am scared."],
+        ["student", "Will it get better?"],
+        ["patient", "I hope so."]
+      ]
+    }
+  ]
+}
