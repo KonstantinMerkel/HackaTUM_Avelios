@@ -1,11 +1,33 @@
-import type {
-  ImportPdfResult,
-  ImportPersonaResult,
-  ImportRecordResult,
-  ImportStats,
-  NewMedicalRecord,
-  NewPersona,
-} from "@app/shared";
+import type { ImportPdfResult, NewMedicalRecord } from "@app/shared";
+import { CaseImportError } from "./errors.js";
+import { extractRecordWithLlm } from "./llm.js";
+import { parseCaseFile } from "./parse.js";
+import { extractPdfText } from "./pdf.js";
+import { pseudonymise } from "./pseudonymise.js";
+import { importRecord } from "./store.js";
+
+export { CaseImportError } from "./errors.js";
+export { parseCaseFile } from "./parse.js";
+export { extractPdfText } from "./pdf.js";
+export {
+  pseudonymise,
+  pseudonymisePersona,
+  pseudonymiseRecord,
+  shiftRecordAge,
+} from "./pseudonymise.js";
+export { getImportStats, importPersona, importRecord } from "./store.js";
+export { seedAll, seedIfEmpty } from "./seed.js";
+export type { SeedResult, SeedSummary } from "./seed.js";
+export {
+  JsonPersonaAdapter,
+  JsonRecordAdapter,
+  SEED_SOURCE,
+  seedPersonaAdapter,
+  seedRecordAdapter,
+} from "./adapters.js";
+export type { DatasetAdapter, PersonaDatasetAdapter } from "./adapters.js";
+export { extractRecordWithLlm, EXTRACTOR_SYSTEM_PROMPT } from "./llm.js";
+export { mockExtractRecord, registerImportMockHandler } from "./mock.js";
 
 /**
  * Import pipeline. Owns PDF extraction, pseudonymisation and deduplication.
@@ -18,31 +40,20 @@ export async function importPdf(
   buffer: Uint8Array,
   sourceName: string,
 ): Promise<ImportPdfResult> {
-  throw new Error("importPdf is not implemented");
-}
+  const text = pseudonymise(await extractPdfText(buffer));
 
-/**
- * Stores a record unless an equivalent one already exists. Returns the
- * existing id with status "duplicate" instead of inserting a second row.
- */
-export async function importRecord(input: NewMedicalRecord): Promise<ImportRecordResult> {
-  throw new Error("importRecord is not implemented");
-}
+  let record: NewMedicalRecord;
 
-/** Stores a persona unless an equivalent one already exists. */
-export async function importPersona(input: NewPersona): Promise<ImportPersonaResult> {
-  throw new Error("importPersona is not implemented");
-}
+  try {
+    record = parseCaseFile(text, { source: sourceName });
+  } catch (error) {
+    if (!(error instanceof CaseImportError)) {
+      throw error;
+    }
 
-/**
- * Replaces direct identifiers in free text with stable placeholders. Must be
- * deterministic enough that deduplication still works after pseudonymisation.
- */
-export function pseudonymise(text: string): string {
-  throw new Error("pseudonymise is not implemented");
-}
+    // The fixed format did not match; let the extractor model salvage the case.
+    record = await extractRecordWithLlm(text, sourceName);
+  }
 
-/** Counts used by the import screen. */
-export function getImportStats(): ImportStats {
-  throw new Error("getImportStats is not implemented");
+  return importRecord(record);
 }

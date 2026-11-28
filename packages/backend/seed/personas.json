@@ -1,0 +1,122 @@
+[
+  {
+    "personalityTraits": ["anxious", "polite", "reassurance-seeking"],
+    "baselineEmotion": "worried",
+    "talkativeness": "high",
+    "healthLiteracy": "low",
+    "speechStyle": "Rambles and keeps returning to the same worry",
+    "concerns": ["Fears the pain means a heart attack", "Worries about missing work and letting the team down"]
+  },
+  {
+    "personalityTraits": ["stoic", "reserved"],
+    "baselineEmotion": "calm",
+    "talkativeness": "low",
+    "healthLiteracy": "medium",
+    "speechStyle": "Short factual answers, downplays symptoms",
+    "concerns": ["Does not want to appear weak", "Is concerned about the cost of treatment"]
+  },
+  {
+    "personalityTraits": ["impatient", "blunt"],
+    "baselineEmotion": "irritated",
+    "talkativeness": "medium",
+    "healthLiteracy": "medium",
+    "speechStyle": "Sighs and interrupts when a question is repeated",
+    "concerns": ["Feels dismissed by doctors before", "Wants a quick solution so they can return to work"]
+  },
+  {
+    "personalityTraits": ["joking", "extroverted"],
+    "baselineEmotion": "cheerful",
+    "talkativeness": "high",
+    "healthLiteracy": "medium",
+    "speechStyle": "Deflects with jokes before answering seriously",
+    "concerns": ["Is afraid of bad news", "Does not want to burden the family"]
+  },
+  {
+    "personalityTraits": ["sensitive", "trusting"],
+    "baselineEmotion": "sad",
+    "talkativeness": "low",
+    "healthLiteracy": "medium",
+    "speechStyle": "Speaks quietly and pauses often",
+    "concerns": ["Fears losing independence", "Feels guilty about past lifestyle choices"]
+  },
+  {
+    "personalityTraits": ["organised", "assertive"],
+    "baselineEmotion": "calm",
+    "talkativeness": "medium",
+    "healthLiteracy": "high",
+    "speechStyle": "Uses precise terms and asks for explanations",
+    "concerns": ["Wants the full picture before agreeing to a plan", "Is worried about a hereditary condition in the family"]
+  },
+  {
+    "personalityTraits": ["forgetful", "friendly"],
+    "baselineEmotion": "uncertain",
+    "talkativeness": "medium",
+    "healthLiteracy": "low",
+    "speechStyle": "Loses the thread and repeats stories",
+    "concerns": ["Fears dementia", "Worries about who will care for their spouse"]
+  },
+  {
+    "personalityTraits": ["guarded", "self-conscious"],
+    "baselineEmotion": "uneasy",
+    "talkativeness": "low",
+    "healthLiteracy": "low",
+    "speechStyle": "Monosyllabic answers, avoids eye contact",
+    "concerns": ["Does not want parents informed", "Fears being judged for lifestyle choices"]
+  },
+  {
+    "personalityTraits": ["tired", "caring"],
+    "baselineEmotion": "exhausted",
+    "talkativeness": "high",
+    "healthLiteracy": "medium",
+    "speechStyle": "Talks quickly about the family before talking about themself",
+    "concerns": ["Worries about the children at home", "Feels there is no time to be ill"]
+  },
+  {
+    "personalityTraits": ["doubtful", "independent"],
+    "baselineEmotion": "sceptical",
+    "talkativeness": "medium",
+    "healthLiteracy": "high",
+    "speechStyle": "Questions each recommendation and asks for evidence",
+    "concerns": ["Thinks medication is unnecessary", "Distrusts hospitals after a bad experience"]
+  },
+  {
+    "personalityTraits": ["expressive", "emotional"],
+    "baselineEmotion": "frightened",
+    "talkativeness": "high",
+    "healthLiteracy": "low",
+    "speechStyle": "Describes pain with vivid gestures and superlatives",
+    "concerns": ["Fears dying", "Wants constant reassurance that nothing is seriously wrong"]
+  },
+  {
+    "personalityTraits": ["quiet", "private"],
+    "baselineEmotion": "flat",
+    "talkativeness": "low",
+    "healthLiteracy": "medium",
+    "speechStyle": "Answers briefly and volunteers little",
+    "concerns": ["Fears the diagnosis", "Does not want to discuss home life"]
+  },
+  {
+    "personalityTraits": ["optimistic", "casual"],
+    "baselineEmotion": "relaxed",
+    "talkativeness": "high",
+    "healthLiteracy": "low",
+    "speechStyle": "Laughs off symptoms and changes the subject",
+    "concerns": ["Does not believe the symptoms are serious", "Worries about interrupting the gym routine"]
+  },
+  {
+    "personalityTraits": ["formal", "courteous"],
+    "baselineEmotion": "polite",
+    "talkativeness": "medium",
+    "healthLiteracy": "low",
+    "speechStyle": "Formal phrasing with literal translations, asks for plain words",
+    "concerns": ["Fears a language barrier will cause mistakes", "Worries about paperwork and their residence status"]
+  },
+  {
+    "personalityTraits": ["apologetic", "honest"],
+    "baselineEmotion": "ashamed",
+    "talkativeness": "medium",
+    "healthLiteracy": "medium",
+    "speechStyle": "Apologises often and needs prompting to continue",
+    "concerns": ["Blames themself for the illness", "Fears being lectured about their habits"]
+  }
+]

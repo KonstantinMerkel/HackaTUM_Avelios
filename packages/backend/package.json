@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "import": "tsx --env-file-if-exists=.env src/import/cli.ts",
+    "seed": "tsx --env-file-if-exists=.env src/import/seed-cli.ts"
   },
   "dependencies": {
     "@app/shared": "workspace:*",
@@ -21,12 +23,14 @@
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
+    "unpdf": "^2.2.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
     "drizzle-kit": "^0.31.11",
+    "pdf-lib": "^1.17.1",
     "tsx": "^4.23.15",
     "vitest": "^5.1.2"
   }
