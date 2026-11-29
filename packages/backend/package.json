@@ -17,6 +17,7 @@
     "seed": "tsx --env-file-if-exists=.env src/import/seed-cli.ts",
     "calibrate": "pnpm --filter @app/shared build && tsx scripts/calibrate.ts",
     "converse": "pnpm --filter @app/shared build && tsx --env-file-if-exists=.env scripts/converse.ts",
+    "seed:dev-history": "pnpm --filter @app/shared build && tsx --env-file-if-exists=.env scripts/seed-dev-history.ts",
     "backfill:investigations": "pnpm --filter @app/shared build && tsx --env-file-if-exists=.env scripts/backfill-investigations.ts"
   },
   "dependencies": {

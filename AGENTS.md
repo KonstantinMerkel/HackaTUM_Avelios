@@ -57,7 +57,7 @@ colloquium-medicum/
       drizzle.config.ts
       drizzle/          generated migrations, committed
       fixtures/         sample case PDFs, generator, evaluation calibration scenarios, mood-scenarios/ for the conversation driver
-      scripts/          calibrate.ts, converse.ts, backfill-investigations.ts (seed investigations)
+      scripts/          calibrate.ts, converse.ts, backfill-investigations.ts (seed investigations), seed-dev-history.ts (synthetic dashboard history)
       seed/             synthetic records and personas
       .env.example      backend env template
     web/                React browser app
@@ -117,6 +117,7 @@ pnpm --filter @app/backend seed
 LLM_MOCK=1 DECISION_MOCK=1 pnpm --filter @app/backend calibrate
 pnpm --filter @app/backend converse <scenario.json> [--mode text|voice] [--student-visible] [--json]
 pnpm --filter @app/backend backfill:investigations [--force] [--limit N]   # writes seed/records.json; Groq when GROQ_API_KEY is set
+pnpm --filter @app/backend seed:dev-history [--force] [--count N] [--days N] [--seed N]  # synthetic history in the dev DB
 pnpm --filter @app/shared build
 pnpm --filter @app/web dev
 ```
@@ -146,6 +147,10 @@ The script uses the HTTP flow when agent-browser cannot launch a browser, and sa
 The script loads `.env`, seeds an empty fresh temporary SQLite database (never `app.db`; `CONVERSE_DATABASE_URL` reuses a file, `CONVERSE_KEEP=1` keeps the temporary one), defaults `EMBEDDINGS=hash`, and always sets `REALTIME_MOCK=1` because patient transcripts cannot be injected into a real call. With `LLM_MOCK=1 DECISION_MOCK=1 REALTIME_MOCK=1` it runs fully offline; because the generic decision mock always answers the first option, the script installs a small keyword mood mock (on stderr) so the scenarios differ. With provider keys in `.env` the real runner, decider and LLM answer the reply and the mood question. The voice path generates the patient reply with the text runner and delivers it through `emitMockPatientTranscript` without storing the student utterance, which is what a live call sees; `--student-visible` adds the student line for comparison.
 
 `simulateConversation` in `src/session/simulate.ts` is the driver behind the script and is reused by Vitest with the decision mock. It returns one row per turn plus the session's mood trace.
+
+## Synthetic dashboard history
+
+`pnpm --filter @app/backend seed:dev-history [--force] [--count N] [--days N] [--seed N]` fills the default dev database (`packages/backend/data/app.db`, or `DATABASE_URL`) with about five weeks of ended text and voice sessions so the dashboard, trend chart, focus panel and case map show a realistic student. It seeds the bundled library when the records table is empty, then drives every session through the real module functions (`createDraft`, `startSession`, `sendStudentMessage`, `orderInvestigation`, `endSession`) and lets evaluation and the scheduler run, so feedback, scores, profile, embeddings and the case map stay consistent. A registered decision mock handler answers from a per-session quality profile, which is what gives the history varied coverage, diagnosis outcomes, next steps, empathy and time use, with a mild improving trend and deliberately weak areas (empathy and two checklist categories). About a quarter of the sessions, mostly early ones, are bad voice sessions (low coverage, wrong or missing diagnosis, empty or shotgun next steps, no empathy, lopsided talk time) so conversation balance appears on the radar; they go through the real voice path (`startVoiceCall` on the realtime mock, `emitMockPatientTranscript`, `submitVoiceAudio` with a registered `transcriber` mock) and keep the recorded speaking time when backdated. Every session uses an explicit `createDraft` pair and no record is played twice, so each poor session stays its record's latest mark on the case map. Bad sessions draw their records from three compact regions (abdomen, chest, neuro; `FOCUS_REGIONS`) and text sessions keep a clinical floor away from them, so the weak topics form 2-3 separated focus clusters instead of one averaged circle; the summary prints the focus model. Sessions are backdated: the session row, transcript and test timestamps are moved into the past before the deferred evaluation reads the duration, so the stored feedback carries the backdated duration. The script forces `LLM_MOCK=1`, `DECISION_MOCK=1` and `REALTIME_MOCK=1` and removes the provider keys, so it never calls Groq, Jev or OpenAI. It refuses to run when sessions already exist unless `--force` is passed, which clears sessions, feedback, drafts and the scheduler profile first and leaves records, personas and embeddings alone. It is meant for local demos; `pnpm e2e` never runs it.
 
 ## API
 
