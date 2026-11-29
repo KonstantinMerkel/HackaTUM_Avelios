@@ -225,7 +225,7 @@ export function VoiceScreen({ session }: VoiceScreenProps) {
                 <SpeakerIndicator
                   testId="voice-student-speaking"
                   label="You"
-                  speaking={voice.studentSpeaking}
+                  speaking={voice.talking}
                   tone="student"
                 />
                 <SpeakerIndicator
