@@ -626,10 +626,6 @@ h1, h2, [data-slot="card-title"], [data-slot="dialog-title"] {
     height: 11.5rem;
   }
 
-  .dashboard-insight [data-testid="radar-chart"] [data-slot="chart"] {
-    max-height: 9rem;
-  }
-
   .dashboard-insight [data-testid="trend-chart"] [data-slot="chart"] {
     height: 8rem;
   }

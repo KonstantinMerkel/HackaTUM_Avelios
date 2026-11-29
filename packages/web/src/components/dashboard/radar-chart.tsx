@@ -12,6 +12,7 @@ import {
   type BaseTickContentProps,
 } from "recharts";
 import { cn } from "cn";
+import { useEffect, useState } from "react";
 import {
   ChartContainer,
   ChartTooltip,
@@ -101,6 +102,24 @@ interface RadarDatum {
   score: number;
 }
 
+/** Desktop panels are wide and short, so the radar fills their height; phones keep the square. */
+function useWidePanel(): boolean {
+  const query = "(min-width: 1024px)";
+  const [wide, setWide] = useState(() =>
+    typeof window === "undefined" ? false : window.matchMedia(query).matches,
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setWide(media.matches);
+    media.addEventListener("change", update);
+    update();
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  return wide;
+}
+
 interface RadarTooltipProps {
   active?: boolean;
   payload?: { payload?: RadarDatum }[];
@@ -161,6 +180,7 @@ export function SkillRadarChart({
   points: DashboardRadarPoint[];
   timeEffectiveness: DashboardTimeEffectiveness;
 }) {
+  const wide = useWidePanel();
   const data: RadarDatum[] = points.flatMap((point) =>
     point.average === null
       ? []
@@ -173,11 +193,8 @@ export function SkillRadarChart({
         ],
   );
 
-  const balanceMissing =
-    points.some((point) => point.key === "conversationBalance" && point.average === null);
-
   return (
-    <div data-testid="radar-chart" className="space-y-2">
+    <div data-testid="radar-chart" className="h-full min-h-0">
       {data.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">
           Skills appear after your first evaluated session.
@@ -185,9 +202,16 @@ export function SkillRadarChart({
       ) : (
         <ChartContainer
           config={scoreConfig}
-          className="mx-auto aspect-square max-h-[340px] w-full"
+          className={cn(
+            "w-full",
+            wide ? "aspect-auto h-full min-h-0" : "mx-auto aspect-square max-h-[340px]",
+          )}
         >
-          <RadarChart data={data} outerRadius="50%">
+          <RadarChart
+            data={data}
+            outerRadius={wide ? "70%" : "50%"}
+            margin={wide ? { top: 0, right: 0, bottom: 0, left: 0 } : undefined}
+          >
             <ChartTooltip
               cursor={false}
               content={<RadarTooltip timeEffectiveness={timeEffectiveness} />}
@@ -206,18 +230,6 @@ export function SkillRadarChart({
           </RadarChart>
         </ChartContainer>
       )}
-      {balanceMissing ? (
-        <p className="text-center text-xs text-muted-foreground">
-          Conversation balance only counts voice sessions.
-        </p>
-      ) : null}
-      <p
-        data-testid="radar-scope-note"
-        className={cn("text-center text-xs text-muted-foreground")}
-      >
-        Time effectiveness covers all evaluated sessions; the other skills cover the recent
-        window.
-      </p>
     </div>
   );
 }
