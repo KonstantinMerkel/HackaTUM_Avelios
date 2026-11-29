@@ -8,7 +8,8 @@ import type {
 import { cn } from "cn";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis, usePlotArea } from "recharts";
+import { useEffect, useState } from "react";
+import { Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -20,12 +21,85 @@ const config = {
 } satisfies ChartConfig;
 
 const PADDING = 0.12;
+const MARGIN = { top: 16, right: 40, bottom: 16, left: 40 };
 
-/** Axis range fitted to the data, so the cloud fills the card. */
-function domainOf(values: number[]): [number, number] {
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  return [Math.round((low - PADDING) * 100) / 100, Math.round((high + PADDING) * 100) / 100];
+interface Bounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/** Fitted data bounds, padded and widened by every focus area so none is clipped. */
+function boundsOf(map: CaseMap): Bounds {
+  const xs = map.points.map((point) => point.x);
+  const ys = map.points.map((point) => point.y);
+
+  for (const area of map.focus) {
+    xs.push(area.x - area.radius, area.x + area.radius);
+    ys.push(area.y - area.radius, area.y + area.radius);
+  }
+
+  return {
+    minX: Math.min(...xs) - PADDING,
+    maxX: Math.max(...xs) + PADDING,
+    minY: Math.min(...ys) - PADDING,
+    maxY: Math.max(...ys) + PADDING,
+  };
+}
+
+/**
+ * Widen the narrower axis around its centre so both axes share the same
+ * pixels per map unit. Recharts must not nice these domains, or the spans
+ * drift apart again.
+ */
+function uniformDomains(bounds: Bounds, plotWidth: number, plotHeight: number) {
+  const spanX = Math.max(bounds.maxX - bounds.minX, 1e-3);
+  const spanY = Math.max(bounds.maxY - bounds.minY, 1e-3);
+  const scale = Math.max(spanX / plotWidth, spanY / plotHeight);
+  const width = scale * plotWidth;
+  const height = scale * plotHeight;
+  const centreX = (bounds.minX + bounds.maxX) / 2;
+  const centreY = (bounds.minY + bounds.maxY) / 2;
+
+  return {
+    domainX: [centreX - width / 2, centreX + width / 2] as [number, number],
+    domainY: [centreY - height / 2, centreY + height / 2] as [number, number],
+    scale,
+  };
+}
+
+/** Plot area size: the chart container's box minus the ScatterChart margin. */
+function usePlotSize() {
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+
+  useEffect(() => {
+    if (!element || typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      const rect = element.getBoundingClientRect();
+      const width = rect.width - MARGIN.left - MARGIN.right;
+      const height = rect.height - MARGIN.top - MARGIN.bottom;
+
+      if (width <= 0 || height <= 0) {
+        return;
+      }
+
+      setSize((previous) =>
+        previous && Math.abs(previous.width - width) < 1 && Math.abs(previous.height - height) < 1
+          ? previous
+          : { width, height },
+      );
+    });
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+
+  return [setElement, size] as const;
 }
 
 async function fetchCaseMap(): Promise<CaseMap> {
@@ -55,7 +129,7 @@ export function patternLabel(key: string): string {
   return kind === "category" ? `${name} (checklist)` : name;
 }
 
-type FocusDatum = CaseMapFocus & { kind: "focus"; spanX: number; spanY: number };
+type FocusDatum = CaseMapFocus & { kind: "focus"; radiusPx: number };
 type PointDatum = CaseMapPoint & { kind: "point" };
 type LabelDatum = CaseMapGroupLabel & { kind: "label" };
 type Datum = FocusDatum | PointDatum | LabelDatum;
@@ -137,20 +211,17 @@ function PointShape({ cx = 0, cy = 0, payload }: ShapeProps) {
   );
 }
 
-/** Rendered as an element so it can read the plot area; radius is in map units. */
+/** Radius comes from the uniform map scale, so the area stays a circle. */
 function FocusShape({ cx = 0, cy = 0, payload }: ShapeProps) {
-  const plot = usePlotArea();
-
-  if (!payload || payload.kind !== "focus" || !plot) {
+  if (!payload || payload.kind !== "focus") {
     return null;
   }
 
   return (
-    <ellipse
+    <circle
       cx={cx}
       cy={cy}
-      rx={Math.max(18, (payload.radius * plot.width) / payload.spanX)}
-      ry={Math.max(18, (payload.radius * plot.height) / payload.spanY)}
+      r={Math.max(18, payload.radiusPx)}
       fill="var(--map-focus)"
       fillOpacity={0.16}
       stroke="var(--map-focus)"
@@ -259,6 +330,7 @@ function LegendMark({ kind, label }: { kind: MarkKind; label: string }) {
 export function CaseMapView({ fill = false }: { fill?: boolean } = {}) {
   const navigate = useNavigate();
   const query = useQuery({ queryKey: ["case-map"], queryFn: fetchCaseMap });
+  const [plotRef, plotSize] = usePlotSize();
 
   if (query.isPending) {
     return (
@@ -286,14 +358,10 @@ export function CaseMapView({ fill = false }: { fill?: boolean } = {}) {
   const unplayed = points.filter((point) => point.sessions.length === 0);
   const played = points.filter((point) => point.sessions.length > 0);
   const countKind = (kind: MarkKind) => points.filter((point) => markKind(point) === kind).length;
-  const domainX = domainOf(map.points.map((point) => point.x));
-  const domainY = domainOf(map.points.map((point) => point.y));
-  const focus: FocusDatum[] = map.focus.map((item) => ({
-    ...item,
-    kind: "focus",
-    spanX: domainX[1] - domainX[0],
-    spanY: domainY[1] - domainY[0],
-  }));
+  const domains = plotSize ? uniformDomains(boundsOf(map), plotSize.width, plotSize.height) : null;
+  const focus: FocusDatum[] = domains
+    ? map.focus.map((item) => ({ ...item, kind: "focus", radiusPx: item.radius / domains.scale }))
+    : [];
   const labels: LabelDatum[] = map.groups.map((group) => ({ ...group, kind: "label" }));
 
   const openPoint = (datum: unknown) => {
@@ -312,47 +380,64 @@ export function CaseMapView({ fill = false }: { fill?: boolean } = {}) {
     >
       {/* With fill, the map takes the height its panel leaves on large screens. */}
       <ChartContainer
+        ref={plotRef}
         config={config}
         className={cn(
           "aspect-auto h-[340px] w-full sm:h-[460px]",
           fill && "lg:h-auto lg:min-h-[260px] lg:flex-1",
         )}
       >
-        <ScatterChart margin={{ top: 16, right: 40, bottom: 16, left: 40 }}>
-          <XAxis type="number" dataKey="x" domain={domainX} hide />
-          <YAxis type="number" dataKey="y" domain={domainY} hide />
-          <ZAxis zAxisId="points" type="number" range={[64, 64]} />
-          <Tooltip content={<MapTooltip />} cursor={false} isAnimationActive={false} />
-          <Scatter
-            name="Focus area"
-            data={focus}
-            zAxisId="points"
-            shape={(props: ShapeProps) => <FocusShape {...props} />}
-            isAnimationActive={false}
-          />
-          <Scatter
-            name="Not played yet"
-            data={unplayed}
-            zAxisId="points"
-            shape={PointShape}
-            isAnimationActive={false}
-          />
-          <Scatter
-            name="Played"
-            data={played}
-            zAxisId="points"
-            shape={PointShape}
-            onClick={openPoint}
-            isAnimationActive={false}
-          />
-          <Scatter
-            name="Groups"
-            data={labels}
-            zAxisId="points"
-            shape={LabelShape}
-            isAnimationActive={false}
-          />
-        </ScatterChart>
+        {domains ? (
+          <ScatterChart margin={MARGIN}>
+            <XAxis
+              type="number"
+              dataKey="x"
+              domain={domains.domainX}
+              allowDataOverflow
+              niceTicks="none"
+              hide
+            />
+            <YAxis
+              type="number"
+              dataKey="y"
+              domain={domains.domainY}
+              allowDataOverflow
+              niceTicks="none"
+              hide
+            />
+            <ZAxis zAxisId="points" type="number" range={[64, 64]} />
+            <Tooltip content={<MapTooltip />} cursor={false} isAnimationActive={false} />
+            <Scatter
+              name="Focus area"
+              data={focus}
+              zAxisId="points"
+              shape={(props: ShapeProps) => <FocusShape {...props} />}
+              isAnimationActive={false}
+            />
+            <Scatter
+              name="Not played yet"
+              data={unplayed}
+              zAxisId="points"
+              shape={PointShape}
+              isAnimationActive={false}
+            />
+            <Scatter
+              name="Played"
+              data={played}
+              zAxisId="points"
+              shape={PointShape}
+              onClick={openPoint}
+              isAnimationActive={false}
+            />
+            <Scatter
+              name="Groups"
+              data={labels}
+              zAxisId="points"
+              shape={LabelShape}
+              isAnimationActive={false}
+            />
+          </ScatterChart>
+        ) : null}
       </ChartContainer>
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
